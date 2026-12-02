@@ -28,10 +28,10 @@ images:
 - digest: sha256:2dc0b4af129dba2ab25a3e9b295ba5a2fe8a8f6caacb06ef022336273c16ec45
   name: ghcr.io/madfam-org/yantra4d/backend
   newName: ghcr.io/madfam-org/yantra4d/backend
-- digest: sha256:2fc869c363eb771c1474cf341cf708aff892244a63ea7c33053305102d3dda95
+- digest: sha256:442890c49f704228a2a2973856b76cd38f4f4c569ef368390cea3ed510ca4e60
   name: ghcr.io/madfam-org/yantra4d/landing
   newName: ghcr.io/madfam-org/yantra4d/landing
-- digest: sha256:29e45a7de4d23439084cc2e278cd748c4667fc3d28834fb05aeff54281cb01cd
+- digest: sha256:315dc5dfa7f29921c3d149356c7d84c4dae21a80c3f12b52a1a5879e7b28e245
   name: ghcr.io/madfam-org/yantra4d/studio
   newName: ghcr.io/madfam-org/yantra4d/studio
 

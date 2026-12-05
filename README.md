@@ -219,6 +219,11 @@ The compose stack runs with authentication off and renders as the top tier, so e
 
 ---
 
+## Model Context Protocol
+
+Search the public project catalog from a local MCP client. See the
+[Yantra4D MCP setup](scripts/mcp-server/README.md).
+
 ## 🤝 Community & License
 Yantra4D is licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**. Our hyperobjects are always released under the **CERN-OHL-W-2.0** (Weakly Reciprocal) open hardware license.
 

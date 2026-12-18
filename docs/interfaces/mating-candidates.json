@@ -19,55 +19,55 @@
   "graph_baseline": {
     "note": "the live graph's own rule replayed over the in-scope manifests; see baseline_graph_pairs() for why get_graph() is not called directly",
     "graph_nodes": 222,
-    "edges": 373,
-    "isolated_graph_nodes": 67,
-    "density_pct_over_graph_nodes": 1.5205,
-    "density_pct_over_catalog": 0.2851,
-    "author_declared_pairs_reproduced": 167,
-    "author_declared_pairs_missing": 134,
-    "author_declared_pairs_without_shared_family": 111
+    "edges": 357,
+    "isolated_graph_nodes": 68,
+    "density_pct_over_graph_nodes": 1.4553,
+    "density_pct_over_catalog": 0.2729,
+    "author_declared_pairs_reproduced": 164,
+    "author_declared_pairs_missing": 137,
+    "author_declared_pairs_without_shared_family": 114
   },
   "tier_summary": {
     "corroborated": 26,
-    "plausible": 52,
-    "speculative": 29
+    "plausible": 51,
+    "speculative": 27
   },
   "projection": [
     {
       "tranche": "corroborated",
       "rules": 26,
       "new_edges_in_tranche": 146,
-      "edges_after": 519,
-      "author_declared_pairs_explained": 180,
-      "author_declared_pairs_explained_pct": 59.8,
+      "edges_after": 503,
+      "author_declared_pairs_explained": 177,
+      "author_declared_pairs_explained_pct": 58.8,
       "graph_nodes": 222,
-      "isolated_graph_nodes_after": 63,
-      "density_pct_over_graph_nodes": 2.1157,
-      "density_pct_over_catalog": 0.3967
+      "isolated_graph_nodes_after": 64,
+      "density_pct_over_graph_nodes": 2.0505,
+      "density_pct_over_catalog": 0.3845
     },
     {
       "tranche": "plausible",
-      "rules": 52,
+      "rules": 51,
       "new_edges_in_tranche": 15,
-      "edges_after": 534,
-      "author_declared_pairs_explained": 190,
-      "author_declared_pairs_explained_pct": 63.12,
+      "edges_after": 518,
+      "author_declared_pairs_explained": 187,
+      "author_declared_pairs_explained_pct": 62.13,
       "graph_nodes": 222,
-      "isolated_graph_nodes_after": 52,
-      "density_pct_over_graph_nodes": 2.1768,
-      "density_pct_over_catalog": 0.4082
+      "isolated_graph_nodes_after": 53,
+      "density_pct_over_graph_nodes": 2.1116,
+      "density_pct_over_catalog": 0.396
     },
     {
       "tranche": "speculative",
-      "rules": 29,
-      "new_edges_in_tranche": 99,
-      "edges_after": 633,
-      "author_declared_pairs_explained": 190,
-      "author_declared_pairs_explained_pct": 63.12,
+      "rules": 27,
+      "new_edges_in_tranche": 98,
+      "edges_after": 616,
+      "author_declared_pairs_explained": 187,
+      "author_declared_pairs_explained_pct": 62.13,
       "graph_nodes": 222,
-      "isolated_graph_nodes_after": 40,
-      "density_pct_over_graph_nodes": 2.5804,
-      "density_pct_over_catalog": 0.4839
+      "isolated_graph_nodes_after": 41,
+      "density_pct_over_graph_nodes": 2.5111,
+      "density_pct_over_catalog": 0.4709
     }
   ],
   "rejected_interfaces": {
@@ -3954,145 +3954,6 @@
           "b_standard": "24T Futaba / 25T Spektrum",
           "author_declared": true,
           "already_in_graph": false
-        }
-      ]
-    },
-    {
-      "rule_id": "t-slot-extrusion:grid+profile",
-      "claim": "objects declaring standard family 't-slot-extrusion' in role 'grid' mate with objects declaring it in role 'profile'",
-      "family": "t-slot-extrusion",
-      "role_a": "grid",
-      "role_b": "profile",
-      "symmetric": false,
-      "confidence": "plausible",
-      "reason": "3 author-declared compatible_with link(s) assert grid<->profile, but one role is declared by a single object — the rule cannot be generalised from one side",
-      "one_sided": true,
-      "members": {
-        "objects_role_a": 1,
-        "objects_role_b": 16,
-        "objects_total": 17,
-        "objects_both_roles": 0
-      },
-      "claimed_pairs": 16,
-      "pairs_already_in_graph": 16,
-      "new_edges": 0,
-      "evidence": {
-        "author_declared_pairs": 3,
-        "author_declared_examples": [
-          [
-            "featherboard",
-            "seed-tray"
-          ],
-          [
-            "linear-wheel",
-            "seed-tray"
-          ],
-          [
-            "seed-tray",
-            "tslot-2020"
-          ]
-        ],
-        "graph_rule_admits": "mates_with",
-        "graph_agrees": true,
-        "bridge_objects": 0,
-        "bridge_consumers": 0,
-        "standards_observed": [
-          "1020 tray",
-          "2020 6 mm slot (MISUMI HFS5): a 5.8 tongue 2 high on the pad's top face, along the C",
-          "2020 T-slot extrusion, 6 mm slot; the key in the slot opening, M5 screws into T-nuts on the slot line",
-          "2020 T-slot extrusion, M5 T-nuts on the slot centre-line",
-          "2020 series-5 slot (6 mm opening); D's bottom face rests on the saddle; the frame sits 10 from D's end (its slot station)",
-          "2020 series-5 slot (6 mm opening); the arm bears on the rear beam's top face, at the slot station 10 from its end",
-          "2020 series-5 slot (6 mm opening); the base bears on the C's top face behind the rail, at the slot station 10 from its rear end",
-          "2020 series-5 slot (6 mm opening); the block bears on the C's top face, at the slot station 10 from its front end",
-          "2020 series-5 slot (6 mm opening); the end face bears on the horizontal's side, 10 from its butted end",
-          "2020 series-5 slot (6 mm opening); the heel bears on the upright's inner face, 30 below its top",
-          "2020 series-5 slot (6 mm opening); the mount face bears on the extrusion face",
-          "2020 series-5 slot (6 mm opening); the plate's underside bears on the bed extrusion's top face, 10 from its butted end",
-          "2020 series-5 slot (6 mm opening); the plate's underside bears on the horizontal's top face",
-          "2020 series-5 slot (6 mm opening); the top face bears on the horizontal's bottom face, 10 from its butted end",
-          "2020 series-5 slot (6 mm opening); the top face bears on the perpendicular horizontal's bottom face, 10 from its butted end",
-          "2020/2040 extrusion (20 mm module, 6 mm slot, M5)",
-          "A 6 mm groove 2.5 deep along z for a 5.8 tongue, as a 2020 slot's opening (MISUMI HFS5); framed on the backer's face",
-          "OpenBuilds V-slot",
-          "T-slot / 3/4in miter",
-          "T-slot 20/30/40 series (e.g. Bosch Rexroth / OpenBuilds / Misumi HFS)",
-          "T-slot extrusion slot, adjustable bolt slot on the slot centre-line (2020: 6 mm slot)",
-          "T-slot extrusion slot, one bolt on the slot centre-line (2020/2040: 6 mm slot, M5)"
-        ]
-      },
-      "falsification_handles": {
-        "role_a_parameters": [
-          "cell_top",
-          "cols",
-          "depth",
-          "rows"
-        ],
-        "role_b_parameters": [
-          "base_len",
-          "bolt_dia",
-          "bracket_leg",
-          "bracket_thick",
-          "c_end",
-          "c_inboard",
-          "d_end",
-          "e_end",
-          "feather_n",
-          "finger_ang",
-          "finger_len",
-          "foot_len"
-        ]
-      },
-      "examples": [
-        {
-          "a": "seed-tray",
-          "a_interface": "seed_cell_array",
-          "a_standard": "1020 tray",
-          "b": "featherboard",
-          "b_interface": "featherboard_fingers",
-          "b_standard": "T-slot / 3/4in miter",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "seed-tray",
-          "a_interface": "seed_cell_array",
-          "a_standard": "1020 tray",
-          "b": "linear-wheel",
-          "b_interface": "vslot_wheel_groove",
-          "b_standard": "OpenBuilds V-slot",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "seed-tray",
-          "a_interface": "seed_cell_array",
-          "a_standard": "1020 tray",
-          "b": "tslot-2020",
-          "b_interface": "corner_bracket_leg_a",
-          "b_standard": "T-slot extrusion slot, adjustable bolt slot on the slot centre-line (2020: 6 mm slot)",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "seed-tray",
-          "a_interface": "seed_cell_array",
-          "a_standard": "1020 tray",
-          "b": "ab-drive",
-          "b_interface": "ab_drive_c_key",
-          "b_standard": "2020 series-5 slot (6 mm opening); the base bears on the C's top face behind the rail, at the slot station 10 from its rear end",
-          "author_declared": false,
-          "already_in_graph": true
-        },
-        {
-          "a": "seed-tray",
-          "a_interface": "seed_cell_array",
-          "a_standard": "1020 tray",
-          "b": "ab-front-idler",
-          "b_interface": "front_idler_top_key",
-          "b_standard": "2020 series-5 slot (6 mm opening); the block bears on the C's top face, at the slot station 10 from its front end",
-          "author_declared": false,
-          "already_in_graph": true
         }
       ]
     },
@@ -8386,111 +8247,6 @@
       ]
     },
     {
-      "rule_id": "t-slot-extrusion:bolt_pattern+grid",
-      "claim": "objects declaring standard family 't-slot-extrusion' in role 'bolt_pattern' mate with objects declaring it in role 'grid'",
-      "family": "t-slot-extrusion",
-      "role_a": "bolt_pattern",
-      "role_b": "grid",
-      "symmetric": false,
-      "confidence": "speculative",
-      "reason": "co-declaration only: objects share the standard family in roles bolt_pattern<->grid, with no author-declared link and no geometry rule admitting the pairing",
-      "one_sided": true,
-      "members": {
-        "objects_role_a": 6,
-        "objects_role_b": 1,
-        "objects_total": 7,
-        "objects_both_roles": 0
-      },
-      "claimed_pairs": 6,
-      "pairs_already_in_graph": 5,
-      "new_edges": 1,
-      "evidence": {
-        "author_declared_pairs": 0,
-        "author_declared_examples": [],
-        "graph_rule_admits": null,
-        "graph_agrees": true,
-        "bridge_objects": 0,
-        "bridge_consumers": 0,
-        "standards_observed": [
-          "1020 tray",
-          "20mm T-slot (2020)",
-          "M5 screw through the bracket into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm slot; framed on the mount face",
-          "M5 screw through the clamp into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm slot; framed on the mount face",
-          "M5 screw through the housing's top plate into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm slot; framed on the top face, which bears on the horizontal's bottom face",
-          "M5 screw through the pad into an M5 T-nut in a 2020 6 mm slot; framed on the pad's top face, which bears on the C's bottom face",
-          "M5 screw through the plate into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm top slot; framed on the plate's underside, which bears on the extrusion's top face"
-        ]
-      },
-      "falsification_handles": {
-        "role_a_parameters": [
-          "c_end",
-          "c_inboard",
-          "mirrored",
-          "mount_pitch",
-          "screw_offset",
-          "thickness"
-        ],
-        "role_b_parameters": [
-          "cell_top",
-          "cols",
-          "depth",
-          "rows"
-        ]
-      },
-      "examples": [
-        {
-          "a": "bed-extrusion-mount",
-          "a_interface": "bed_mount_bed",
-          "a_standard": "M5 screw through the plate into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm top slot; framed on the plate's underside, which bears on the extrusion's top face",
-          "b": "seed-tray",
-          "b_interface": "seed_cell_array",
-          "b_standard": "1020 tray",
-          "author_declared": false,
-          "already_in_graph": true
-        },
-        {
-          "a": "corner-idler-bracket",
-          "a_interface": "corner_idler_mount_a",
-          "a_standard": "M5 screw through the bracket into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm slot; framed on the mount face",
-          "b": "seed-tray",
-          "b_interface": "seed_cell_array",
-          "b_standard": "1020 tray",
-          "author_declared": false,
-          "already_in_graph": true
-        },
-        {
-          "a": "psu-mount",
-          "a_interface": "extrusion_tslot",
-          "a_standard": "20mm T-slot (2020)",
-          "b": "seed-tray",
-          "b_interface": "seed_cell_array",
-          "b_standard": "1020 tray",
-          "author_declared": false,
-          "already_in_graph": false
-        },
-        {
-          "a": "z-belt-clamp",
-          "a_interface": "z_belt_clamp_mount",
-          "a_standard": "M5 screw through the clamp into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm slot; framed on the mount face",
-          "b": "seed-tray",
-          "b_interface": "seed_cell_array",
-          "b_standard": "1020 tray",
-          "author_declared": false,
-          "already_in_graph": true
-        },
-        {
-          "a": "z-drive-housing",
-          "a_interface": "z_drive_mount_a",
-          "a_standard": "M5 screw through the housing's top plate into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in a 2020 6 mm slot; framed on the top face, which bears on the horizontal's bottom face",
-          "b": "seed-tray",
-          "b_interface": "seed_cell_array",
-          "b_standard": "1020 tray",
-          "author_declared": false,
-          "already_in_graph": true
-        }
-      ]
-    },
-    {
       "rule_id": "t-slot-extrusion:bolt_pattern+rail",
       "claim": "objects declaring standard family 't-slot-extrusion' in role 'bolt_pattern' mate with objects declaring it in role 'rail'",
       "family": "t-slot-extrusion",
@@ -9357,61 +9113,6 @@
           "b": "dovetail-slide",
           "b_interface": "optics_dovetail_60",
           "b_standard": "optics dovetail (60°, Thorlabs RC/XT class)",
-          "author_declared": false,
-          "already_in_graph": true
-        }
-      ]
-    },
-    {
-      "rule_id": "t-slot-extrusion:grid+rail",
-      "claim": "objects declaring standard family 't-slot-extrusion' in role 'grid' mate with objects declaring it in role 'rail'",
-      "family": "t-slot-extrusion",
-      "role_a": "grid",
-      "role_b": "rail",
-      "symmetric": false,
-      "confidence": "speculative",
-      "reason": "co-declaration only: objects share the standard family in roles grid<->rail, with no author-declared link and no geometry rule admitting the pairing",
-      "one_sided": true,
-      "members": {
-        "objects_role_a": 1,
-        "objects_role_b": 1,
-        "objects_total": 2,
-        "objects_both_roles": 0
-      },
-      "claimed_pairs": 1,
-      "pairs_already_in_graph": 1,
-      "new_edges": 0,
-      "evidence": {
-        "author_declared_pairs": 0,
-        "author_declared_examples": [],
-        "graph_rule_admits": null,
-        "graph_agrees": true,
-        "bridge_objects": 0,
-        "bridge_consumers": 0,
-        "standards_observed": [
-          "1020 tray",
-          "2020 T-slot (6 mm slot)"
-        ]
-      },
-      "falsification_handles": {
-        "role_a_parameters": [
-          "cell_top",
-          "cols",
-          "depth",
-          "rows"
-        ],
-        "role_b_parameters": [
-          "mount"
-        ]
-      },
-      "examples": [
-        {
-          "a": "seed-tray",
-          "a_interface": "seed_cell_array",
-          "a_standard": "1020 tray",
-          "b": "roller-bracket",
-          "b_interface": "extrusion_tab",
-          "b_standard": "2020 T-slot (6 mm slot)",
           "author_declared": false,
           "already_in_graph": true
         }

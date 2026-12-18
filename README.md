@@ -87,12 +87,12 @@ Counts below are generated from the manifests, not maintained by hand — see
 
 | | |
 | :-- | --: |
-| Cartridges | 512 |
-| With declared CDG interfaces | 502 |
-| Carrying an explicit license | 512 |
+| Cartridges | 622 |
+| With declared CDG interfaces | 537 |
+| Carrying an explicit license | 622 |
 | Dual-engine (CadQuery B-Rep + OpenSCAD CSG) | 20 |
-| Distinct external standards referenced | 416 |
-| Licensed CERN-OHL-W-2.0 | 512 of 512 |
+| Distinct external standards referenced | 467 |
+| Licensed CERN-OHL-W-2.0 | 622 of 622 |
 
 <!-- END COMMONS_COUNTS -->
 

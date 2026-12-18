@@ -71,7 +71,11 @@ _FAMILY_PATTERNS: list[tuple[str, str]] = [
     (r"m22\s*x?\s*1|m24\s*x?\s*1|aerator", "aerator-m22-m24"),
     (r"pg7|pg9|pg11|pg13|pg16|pg21|cable gland", "cable-gland"),
     (r"gt2|htd|timing belt", "timing-belt"),
-    (r"\b2020\b|2040|v-?slot|t-?slot|1020|extrusion", "t-slot-extrusion"),
+    # The 1020 propagation tray (10 x 20 in nominal, about 273 x 533-540 mm outside) is a
+    # seed-starting footprint, not an extrusion. A bare "1020" alternative in the T-slot
+    # pattern once captured "1020 tray" and paired seed-tray with T-slot parts.
+    (r"1020\s*(tray|flat)|10\s*x\s*20\s*in", "tray-1020"),
+    (r"\b2020\b|2040|v-?slot|t-?slot|extrusion", "t-slot-extrusion"),
     (r"miter|t-?track|19mm", "miter-ttrack"),
     (r"ws2812|neopixel|sk6812", "addressable-led"),
     # "16x16 / 19x19 / 9x9 brushless motor mount" is the FPV motor bolt square, not an

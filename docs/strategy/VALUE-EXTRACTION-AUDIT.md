@@ -77,7 +77,7 @@ Recomputed over **512 cartridges** (`docs/commons-catalog.json` `counts.cartridg
 | …of which declare `shrinkage_compensation` | 68 | 512 | 13.3% | 30 / 326 = 9.2% | +4.1 pp |
 | …of which declare `recycled_material_toggle` | 98 | 512 | 19.1% | 16 / 326 = 4.9% | +14.2 pp |
 | Cartridges declaring an `animations` block | 20 | 512 | 3.9% | 1 / 326 = 0.3% | +3.6 pp |
-| CDG family keys with ≥1 member in the commons | 113 | 116 | 97.4% | 55 / 61 = 90.2% | +7.2 pp |
+| CDG family keys with ≥1 member in the commons | 114 | 117 | 97.4% | 55 / 61 = 90.2% | +7.3 pp |
 | Cartridges resolving to ≥1 CDG standard family | 222 | 512 | 43.4% | ~98 / 326 = 30.1% | +13.3 pp |
 | Studio strings translated across de/fr/pt/zh | 2408 | 2408 | 100.0% | ~992 / 1308 = 75.8% | +24.2 pp |
 | Studio locale files carrying the full key set | 6 | 6 | 100.0% | 6 / 6 = 100.0% | +0.0 pp |

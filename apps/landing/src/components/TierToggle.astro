@@ -1,9 +1,10 @@
 ---
 /**
- * The visible "Lite mode" control. The tier is decided automatically (see
- * src/lib/tier-core.js); this button is how a person overrules that decision
- * in either direction. A choice is stored without expiry and wins over
- * measurements — never over `?tier=`, which is QA's.
+ * The visible "Lite mode" control. The tier is decided automatically (the
+ * ecosystem's shared scene-tier, bound in src/lib/tier.ts); this button is
+ * how a person overrules that decision in either direction. A choice is
+ * stored without expiry and wins over measurements — never over `?tier=`,
+ * which is QA's.
  *
  * Hidden until its script runs: without JavaScript there is no 3D to turn off.
  */

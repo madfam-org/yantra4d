@@ -207,7 +207,7 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
 
 <script>
   import { HERO_SWEEP, sweepFrameUrl, sweepPictureUrl } from '../data/hero-sweep';
-  import { currentTier, settleTier, TIER_CHANGE_EVENT, type Tier } from '../lib/tier';
+  import { currentTier, readCheapSignals, settleTier, TIER_CHANGE_EVENT, type Tier } from '../lib/tier';
 
   type Stage = { show(index: number): void; setPaused(paused: boolean): void; dispose(): void };
 
@@ -220,11 +220,14 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
   const range = root?.querySelector<HTMLInputElement>('[data-hero-sweep-range]');
   const pause = root?.querySelector<HTMLButtonElement>('[data-hero-sweep-pause]');
   const view3d = root?.querySelector<HTMLButtonElement>('[data-hero-sweep-3d]');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Today's preferences, read the way the tier reads them (the shared scene-tier, `lib/tier.ts`).
+  const preferences = readCheapSignals(window);
+  const reduced = preferences.reducedMotion;
   let index = HERO_SWEEP.restFrame;
-  // Visitors who asked for less data get the rest picture and the slider, never an automatic download.
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-  let paused = reduced || saveData;
+  // Visitors who asked for less data (Save-Data or prefers-reduced-data) get the rest picture and
+  // the slider, never an automatic download.
+  const reducedData = preferences.reducedData;
+  let paused = reduced || reducedData;
   let driven = false;
   let timer = 0;
   let stage: Stage | null = null;
@@ -385,7 +388,7 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
   const warm = () =>
     whenIdle(() => {
       // Warm the same candidate the visible picture will pick, or the warmed files are never shown.
-      if (!saveData) {
+      if (!reducedData) {
         HERO_SWEEP.values.forEach((_, i) => {
           const img = new Image();
           if (still) img.sizes = still.sizes;

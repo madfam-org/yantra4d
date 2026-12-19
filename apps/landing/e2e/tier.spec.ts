@@ -1,10 +1,13 @@
 /**
- * Device tier: the `<html data-tier data-tier-source>` contract.
+ * Device tier: the `<html data-tier data-tier-source>` contract, decided by the
+ * ecosystem's shared @madfam/scene-tier (src/vendor/scene-tier).
  *
- *   override > stored record > cheap signals; the markup ships `still` and only
- *   JavaScript can raise it. `?tier=` is QA's and is never persisted. A visitor's
- *   choice (the toggle) is stored under TIER_STORAGE_KEY with `user: true` and
- *   wins over measurements but never over `?tier=`.
+ *   override > visitor choice > stored measurement under today's preferences >
+ *   cheap signals; the markup ships `still` and only JavaScript can raise it.
+ *   `?tier=` is QA's and is never persisted. A visitor's choice (the toggle) is
+ *   stored under TIER_STORAGE_KEY with `user: true` and wins over measurements
+ *   but never over `?tier=`. A measurement stores the device's capability only:
+ *   reduced motion and reduced data are read live on every load.
  *
  * `data-tier-source` vocabulary exercised here: override, signals, stored, user,
  * and the no-JavaScript case where the attribute is absent (the markup default).
@@ -55,8 +58,12 @@ test.describe('device tier', () => {
   test('a stored measured record is honoured for a week, then the signals decide again', async ({ page }) => {
     await seedTierRecord(page, { version: TIER_VERSION, tier: 'lite', at: Date.now(), probed: true });
     await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('data-tier', 'lite');
-    await expect(page.locator('html')).toHaveAttribute('data-tier-source', 'stored');
+    // The stored capability, lowered by what this browser's live signals say
+    // today (the still profile's reduced motion makes it `still`).
+    const live = await signalTier(page);
+    const expected = live === 'still' ? 'still' : 'lite';
+    await expect(page.locator('html')).toHaveAttribute('data-tier', expected);
+    await expect(page.locator('html')).toHaveAttribute('data-tier-source', expected === 'lite' ? 'stored' : 'signals');
 
     await seedTierRecord(page, { version: TIER_VERSION, tier: 'lite', at: Date.now() - WEEK_MS - 60_000, probed: true });
     await page.goto('/');
@@ -65,6 +72,16 @@ test.describe('device tier', () => {
     // Another schema version is not this page's business.
     await seedTierRecord(page, { version: TIER_VERSION + 1, tier: 'lite', at: Date.now(), probed: true });
     await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-tier-source', 'signals');
+  });
+
+  test('a stored full does not outlive reduced motion turned on since', async ({ page }) => {
+    // The origin trusted the stored tier for up to the 7-day TTL; the shared
+    // package reads reduced motion live and applies it on top.
+    await seedTierRecord(page, { version: TIER_VERSION, tier: 'full', at: Date.now(), probed: true });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-tier', 'still');
     await expect(page.locator('html')).toHaveAttribute('data-tier-source', 'signals');
   });
 

@@ -81,14 +81,21 @@ The landing renders one of three experiences, decided **before first paint**:
 | `lite` | phones, few cores, little memory | one light 3D scene, DPR 1 |
 | `full` | everything else (unknown signals never demote) | the 3D stage |
 
-- `src/lib/tier-core.js` is the pure classifier. It is evaluated **twice on purpose**:
-  as a module (islands, tests) and inline in `<head>` (`tier-inline.js` appended by
-  `tier-bootstrap.ts`, injected by `BaseLayout.astro`). `src/lib/tier.test.ts` pins both
-  evaluations to the same table.
-- `src/lib/tier.ts` settles the tier right before any 3D could load (WebGL probe with
-  `failIfMajorPerformanceCaveat`; it can only demote) and stores a measured or chosen tier
-  in `localStorage['y4d.landing_tier.v1']`. `?tier=still|lite|full` overrides for QA and is
-  never stored. `TierToggle.astro` is the visible "Lite mode" control.
+- The decision is the ecosystem's shared `@madfam/scene-tier` (solarpunk-foundry
+  `packages/scene-tier`, which began here as `tier-core.js`), vendored unedited in
+  `src/vendor/scene-tier/` with a `SOURCE.json` of hashes. Re-run the foundry's
+  `scripts/vendor-scene-tier.sh` to update it; never edit the copy.
+- Its pure classifier is evaluated **twice on purpose**: as a module (islands, tests) and
+  inline in `<head>` (`buildSceneTierBootstrap({ storageKey })`, injected by
+  `BaseLayout.astro`). `src/lib/tier.test.ts` pins both evaluations to the same table and
+  fails when a vendored file no longer matches its hash.
+- `src/lib/tier.ts` is the landing's binding: it settles the tier right before any 3D could
+  load (WebGL probe with `failIfMajorPerformanceCaveat`; it can only demote) and stores a
+  measured or chosen tier in `localStorage['y4d.landing_tier.v1']`. A measurement holds the
+  device's capability only; reduced motion, reduced data and crawler status are read live on
+  every load. `?tier=still|lite|full` overrides for QA and is never stored. Islands hear a
+  change as `madfam:scene-tier-change` (`TIER_CHANGE_EVENT`). `TierToggle.astro` is the
+  visible "Lite mode" control.
 - `<html data-tier="still">` is the markup default, so no JavaScript means no 3D.
 
 **Budgets** live in `perf-budgets.json` — the one source the CI bundle step, Lighthouse CI,

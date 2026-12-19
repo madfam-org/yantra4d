@@ -1,29 +1,45 @@
+/* eslint-disable no-var -- a classic inline script: `var` may be declared twice, `let`/`const` at top level may not */
 /**
- * Device tier for the landing: which rendering experience a visitor gets.
+ * @madfam/scene-tier — which rendering experience a visitor's device gets for a
+ * 3D scene. ONE answer for every MADFAM surface that draws one.
  *
- *   still — posters and CSS only. Zero 3D bytes. What crawlers, no-WebGL
- *           browsers, reduced-motion / save-data visitors and very small
- *           devices get. Also the no-JS default (the <html> element ships with
- *           data-tier="still" and this code only ever UPGRADES it).
- *   lite  — one light 3D scene, device pixel ratio 1, no post-processing.
- *   full  — the immersive stage.
+ *   still — the drawn page: posters, CSS and SVG only. Zero 3D bytes. What
+ *           crawlers, no-WebGL2 browsers, software renderers, reduced-motion and
+ *           reduced-data visitors and very small devices get. Also the no-JS
+ *           default: the <html> element ships with data-tier="still" and the
+ *           code only ever UPGRADES it.
+ *   lite  — one light 3D scene: device pixel ratio at most 1, no post-processing,
+ *           light models, fewer segments.
+ *   full  — the immersive scene.
  *
- * THIS FILE IS EVALUATED TWICE, DELIBERATELY. Once as an ES module (imported by
- * `tier.ts` and the tests), and once INLINE in <head> before first paint
- * (BaseLayout strips the `export ` keywords and injects the text, followed by
- * `tier-inline.js`). That is why it uses no imports, no optional chaining, no
- * `??`, no template literals and no top-level names that could collide with
- * browser globals: a syntax error in an old engine must fail closed to `still`,
- * not take the page down. `tier.test.ts` pins the two evaluations to the same
- * answers.
+ * Origin: Yantra4D's landing (`apps/landing/src/lib/tier-core.js`, read on
+ * yantra4d main 32d12807, 2026-12-18), which states the same discipline as its
+ * Studio's `renderCapability.ts`. Moved here unchanged in its rules so every
+ * scene in the ecosystem asks the same question the same way.
+ *
+ * THIS FILE IS EVALUATED TWICE, DELIBERATELY. Once as an ES module (what the
+ * package exports), and once INLINE in <head> before first paint
+ * (`buildSceneTierBootstrap()` strips the `export ` keywords and adds
+ * `bootstrap.js`). That is why it uses no imports, no optional chaining, no `??`,
+ * no template literals and only `var` at the top level: a syntax error in an old
+ * engine must fail closed to `still`, not take the page down. The parity tests
+ * pin the two evaluations to the same answers.
  *
  * UNKNOWN IS UNKNOWN. A signal the browser withholds never demotes a device.
  * `deviceMemory` does not exist on Firefox or Safari; absent means "we do not
- * know", not "4 GB". Same discipline as the Studio's renderCapability.ts.
+ * know", not "4 GB".
+ *
+ * PREFERENCES ARE READ LIVE. One deliberate change from the origin: a stored
+ * measurement holds the DEVICE's capability only (`capabilityTier`), and reduced
+ * motion, reduced data and crawler status are read again on every load and
+ * applied on top. In the origin a stored `full` outlived a visitor turning on
+ * reduced motion for up to the TTL, and a reduced-motion visit stored `still`
+ * as if it were the hardware's limit.
  */
 
 export var TIER_VERSION = 1;
-export var TIER_STORAGE_KEY = 'y4d.landing_tier.v1';
+/** The storage key when a surface does not name its own (one per origin anyway). */
+export var DEFAULT_STORAGE_KEY = 'madfam.scene_tier.v1';
 /** A measured record is trusted for a week: hardware does not change, browsers do. */
 export var TIER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export var TIERS = ['still', 'lite', 'full'];
@@ -31,15 +47,15 @@ export var TIERS = ['still', 'lite', 'full'];
 /**
  * Renderer strings that mean "no GPU behind this context". Read only when the
  * browser exposes WEBGL_debug_renderer_info (Chromium does; Firefox and Safari
- * mask it, which is fine — `failIfMajorPerformanceCaveat` catches the same
- * case without the string).
+ * mask it, which is fine — `failIfMajorPerformanceCaveat` catches the same case
+ * without the string).
  */
 export var SOFTWARE_RENDERER_RE =
   /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render|mesa offscreen|virtualbox|vmware svga/i;
 
 /**
- * Crawlers and headless agents get `still`: the page's facts are all HTML, the
- * stage is decoration. Headless Chrome is listed on purpose — Lighthouse and
+ * Crawlers and headless agents get `still`: a page's facts are all HTML, the
+ * scene is presentation. Headless Chrome is listed on purpose — Lighthouse and
  * Playwright pass `?tier=` explicitly when they mean to measure a 3D tier.
  */
 export var BOT_UA_RE =
@@ -51,7 +67,7 @@ export var BOT_UA_RE =
  * Rules, in order (first match wins for `still`; the rest only lower to `lite`):
  *   - webgl2 known false                       -> still  (nothing to render with)
  *   - software renderer known true             -> still  (a CPU pretending to be a GPU)
- *   - prefers-reduced-motion                   -> still  (the stage is motion)
+ *   - prefers-reduced-motion                   -> still  (the scene is motion)
  *   - Save-Data / prefers-reduced-data         -> still  (the 3D chunk is a download they declined)
  *   - bot / headless UA                        -> still
  *   - deviceMemory KNOWN and < 2 GB            -> still
@@ -61,8 +77,8 @@ export var BOT_UA_RE =
  *   - deviceMemory KNOWN and < 4 GB            -> lite
  *   - everything else, INCLUDING unknowns      -> full
  *
- * @param {TierSignals} s
- * @returns {'still'|'lite'|'full'}
+ * @param {import('./core').TierSignals} s
+ * @returns {import('./core').Tier}
  */
 export function classifyTier(s) {
   s = s || {};
@@ -80,6 +96,26 @@ export function classifyTier(s) {
   return tier;
 }
 
+/**
+ * What the hardware can do, whatever the visitor prefers today: the classifier
+ * with reduced motion, reduced data and crawler status set aside. This, and only
+ * this, is what a measurement stores.
+ * @param {import('./core').TierSignals} s
+ */
+export function capabilityTier(s) {
+  s = s || {};
+  return classifyTier({
+    webgl2: s.webgl2,
+    softwareRenderer: s.softwareRenderer,
+    reducedMotion: false,
+    reducedData: false,
+    bot: false,
+    memoryGb: s.memoryGb,
+    cores: s.cores,
+    mobile: s.mobile,
+  });
+}
+
 /** The lower of two tiers — a probe can only ever demote. */
 export function lowerTier(a, b) {
   return TIERS.indexOf(a) <= TIERS.indexOf(b) ? a : b;
@@ -89,7 +125,6 @@ export function lowerTier(a, b) {
  * `?tier=still|lite|full` — the QA and support override. Wins over everything,
  * is never persisted. Anything else is ignored rather than coerced.
  * @param {string} search
- * @returns {'still'|'lite'|'full'|null}
  */
 export function parseTierOverride(search) {
   var m = /(?:^\?|[?&])tier=(still|lite|full)(?:&|$)/i.exec(String(search || ''));
@@ -108,7 +143,7 @@ export function parseStoredTier(raw, now) {
   var r;
   try {
     r = JSON.parse(raw);
-  } catch {
+  } catch (_error) {
     return null;
   }
   if (!r || typeof r !== 'object') return null;
@@ -122,10 +157,9 @@ export function parseStoredTier(raw, now) {
 /**
  * The signals that cost nothing to read. WebGL is NOT probed here — creating a
  * context in <head> spins up the GPU process on some devices and delays first
- * paint; `tier.ts` probes it later, right before the 3D chunk would load, and
- * can only demote. Both WebGL fields are therefore `null` (unknown) here.
+ * paint; `settleTier()` probes it later, right before the 3D chunk would load,
+ * and can only demote. Both WebGL fields are therefore `null` (unknown) here.
  * @param {Window} win
- * @returns {TierSignals}
  */
 export function readCheapSignals(win) {
   var nav = (win && win.navigator) || {};
@@ -154,8 +188,8 @@ export function readCheapSignals(win) {
       reducedMotion = win.matchMedia('(prefers-reduced-motion: reduce)').matches === true;
       reducedData = win.matchMedia('(prefers-reduced-data: reduce)').matches === true;
     }
-  } catch {
-    /* jsdom and old engines throw on unknown features */
+  } catch (_error) {
+    /* old engines and test doubles throw on unknown features */
   }
   if (nav.connection && nav.connection.saveData === true) reducedData = true;
 
@@ -172,27 +206,21 @@ export function readCheapSignals(win) {
 }
 
 /**
- * Override > stored record > cheap signals. PURE. Returns the tier and where it
- * came from, so the page can say so (and the RUM beacon can count it).
- * @param {{search?: string, storedRaw?: string|null, now?: number, signals?: TierSignals}} input
+ * Override > the visitor's choice > a stored measurement under today's
+ * preferences > cheap signals. PURE. Returns the tier and where it came from, so
+ * the page can say so (and a beacon can count it).
+ * @param {{search?: string, storedRaw?: string|null, now?: number, signals?: import('./core').TierSignals}} input
  */
 export function resolveTier(input) {
   input = input || {};
   var override = parseTierOverride(input.search || '');
   if (override) return { tier: override, source: 'override' };
+  var live = classifyTier(input.signals || {});
   var stored = parseStoredTier(input.storedRaw || null, typeof input.now === 'number' ? input.now : 0);
-  if (stored) return { tier: stored.tier, source: stored.user ? 'user' : 'stored' };
-  return { tier: classifyTier(input.signals || {}), source: 'signals' };
+  if (stored && stored.user) return { tier: stored.tier, source: 'user' };
+  if (stored) {
+    var tier = lowerTier(stored.tier, live);
+    return { tier: tier, source: tier === stored.tier ? 'stored' : 'signals' };
+  }
+  return { tier: live, source: 'signals' };
 }
-
-/**
- * @typedef {Object} TierSignals
- * @property {boolean|null} webgl2 a WebGL2 context could be created (null = not probed)
- * @property {boolean|null} softwareRenderer the context is software-rasterized (null = not probed)
- * @property {boolean} reducedMotion prefers-reduced-motion: reduce
- * @property {boolean} reducedData prefers-reduced-data: reduce, or connection.saveData
- * @property {boolean} bot crawler / headless user agent
- * @property {number|null} memoryGb navigator.deviceMemory, null when withheld (NOT 4)
- * @property {number|null} cores navigator.hardwareConcurrency, null when withheld
- * @property {boolean|null} mobile userAgentData.mobile or a UA fallback, null when unreadable
- */

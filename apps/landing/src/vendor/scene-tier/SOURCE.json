@@ -1,0 +1,16 @@
+{
+  "package": "@madfam/scene-tier",
+  "version": "0.1.0",
+  "commit": "8f6c1544de77d6d8a076a759ae374af52d49c478",
+  "dirty": false,
+  "files": {
+    "core.js": "9ba99f214a816d3c893d30b2d09e728233242e9c76ba11ed2ef87a9e5ac76297",
+    "core.d.ts": "43f266d6533548de90018582bb7abf6efb5799fc30587eef11e090613e0e83bd",
+    "browser.js": "3026dae1cf481fc7b102f49523db5acdc01f2f4c3eba1ea837cd58caec9849af",
+    "browser.d.ts": "6f4f3c7f835cc319882d155f46cdc60061bb2d3d1b1e729b49bbb9b6d748ffe1",
+    "bootstrap.js": "3196e88762e7a5fecf385cea2f63971190e5e27fe6f17ad2468f0c3d78db0f16",
+    "sources.generated.ts": "cde7e0731d444134724bf8ac5ace3df024c1b6cbd390afd72fffb63fba41db8e",
+    "inline.ts": "4dfda98f952ac45ffdf362a58763efa4eecc7f89ecbf6179079352385b12b8bd",
+    "index.ts": "215ba622c633bb1c0fb776f540d2250127417199950b3bf1dfa6e1dfbb74eb77"
+  }
+}

@@ -149,6 +149,13 @@ def test_consumer_electronics_domain_validates():
     assert not errors(manifest({"domain": "consumer-electronics"}))
 
 
+def test_music_domain_validates():
+    """Instruments, their parts and their accessories. The commons' keystone
+    declares it, so refusing it here would block the next `projects` bump."""
+    assert "music" in _domain_enum()
+    assert not errors(manifest({"domain": "music"}))
+
+
 # --- the vocabulary the commons was already using undeclared ---------------
 
 @pytest.mark.parametrize("geometry_type", IN_USE_GEOMETRY_TYPES)

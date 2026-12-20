@@ -102,6 +102,9 @@ export const BUILTIN_PRIVATE_SLUGS = ['tablaco', 'tablaco-v2'];
  * file a phone cradle under 'storage'. Device cartridges carrying an electronics tag
  * are routed to the 'electronics' category before any domain rule fires anyway.
  *
+ * 'music' has a landing member of its own: folded into any other, an instrument's neck
+ * would carry a badge that says nothing about it.
+ *
  * NOT mapped, deliberately: 'wearable' (72 cartridges), 'agriculture', 'construction',
  * 'energy', 'consumer', 'electronics' and 'play' still yield `undefined`. Folding them
  * would rewrite ~80 entries of the generated projects.ts, which is a presentation
@@ -116,6 +119,7 @@ const DOMAIN_MAP = {
   infrastructure: 'industrial',
   'soft-robotics': 'industrial',
   'consumer-electronics': 'commercial',
+  music: 'music',
 };
 
 // Geometry types that read as physical storage/containment features.
@@ -506,12 +510,13 @@ function firstGeometryType(ho) {
  *   1. explicit intent tags (electronics / tabletop / art) — most specific signal
  *   2. medical domain            → 'education' (clinical/teaching hardware)
  *   3. education tags            → 'education'
- *   4. storage geometry + household → 'storage'
- *   5. mechanical geometry + industrial/commercial → 'mechanical'
- *   6. art geometry or art tags  → 'art'
- *   7. storage geometry (any domain) → 'storage'
- *   8. household domain          → 'storage'  (household objects are mostly organizers)
- *   9. fallback                  → 'mechanical'
+ *   4. music domain              → 'mechanical' (its pockets hold frets and strings, not things to store)
+ *   5. storage geometry + household → 'storage'
+ *   6. mechanical geometry + industrial/commercial → 'mechanical'
+ *   7. art geometry or art tags  → 'art'
+ *   8. storage geometry (any domain) → 'storage'
+ *   9. household domain          → 'storage'  (household objects are mostly organizers)
+ *  10. fallback                  → 'mechanical'
  */
 function deriveCategory(domain, geometryType, tags) {
   const tagSet = new Set((tags || []).map((t) => String(t).toLowerCase()));
@@ -523,6 +528,7 @@ function deriveCategory(domain, geometryType, tags) {
 
   if (domain === 'medical') return 'education';
   if (hasAny(EDUCATION_TAGS)) return 'education';
+  if (domain === 'music') return 'mechanical';
 
   if (STORAGE_GEOMETRY.has(geometryType) && domain === 'household') return 'storage';
   if (MECHANICAL_GEOMETRY.has(geometryType) && (domain === 'industrial' || domain === 'commercial')) {
@@ -780,7 +786,7 @@ function renderFile(projects, stats, tierFacts) {
     '// Run `npm run gen:projects` (from apps/landing) to regenerate from projects/*/project.json.',
     '',
     "export type ProjectCategory = 'storage' | 'mechanical' | 'art' | 'tabletop' | 'education' | 'electronics';",
-    "export type HyperobjectDomain = 'household' | 'industrial' | 'medical' | 'commercial' | 'hybrid' | 'culture';",
+    "export type HyperobjectDomain = 'household' | 'industrial' | 'medical' | 'commercial' | 'hybrid' | 'culture' | 'music';",
     '',
     'export type Project = {',
     '  slug: string;',

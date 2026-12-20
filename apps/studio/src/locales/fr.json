@@ -311,6 +311,7 @@
   "projects.filter.domain.wearable": "Portable",
   "projects.filter.domain.consumer-electronics": "Électronique grand public",
   "projects.filter.domain.soft-robotics": "Robotique souple",
+  "projects.filter.domain.music": "Musique",
   "projects.filter.domain.hybrid": "Hybride",
   "projects.filter.domain.consumer": "Grand public",
   "projects.filter.domain.electronics": "Électronique",

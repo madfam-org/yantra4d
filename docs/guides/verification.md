@@ -13,7 +13,7 @@ cartridge has to clear to merge.
 That gate is the **keystone**, `hyperobjects-spec`, consumed as a pinned external package by
 the `spec-conformance` job in `.github/workflows/ci.yml` and by the nightly sweep in
 `.github/workflows/spec-nightly.yml`. Both pin the **same commit**,
-`3aa57133186573b26279417f8de59b6c47ed9027`, and deliberately never a floating tag: the bar
+`3d7e5ca6e16f62cd55ca50760d870ec8d8178c58`, and deliberately never a floating tag: the bar
 the platform clears must be the bar the commons cleared, so this pin tracks `SPEC_PIN` in
 `solid-hyperobjects` / `soft-hyperobjects`. The keystone repo went public on 2026-09-05, so
 fetching it needs no token.

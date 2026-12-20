@@ -22,16 +22,16 @@ images:
 - digest: sha256:8b81dd37ff027bec4e516d41acfbe9fe2460070dc6d4a4570a2ac5b9d59df065
   name: docker.io/library/redis
   newName: docker.io/library/redis
-- digest: sha256:788dd52ac38588c15cc512befe28ad76848b757cc6e73c1a5b6732da9dda39a3
+- digest: sha256:f78a5f44a28eba5b26c32ad2b6e72d62ecd3a6a5ca93efe267ef13c656729d5b
   name: ghcr.io/madfam-org/yantra4d/admin
   newName: ghcr.io/madfam-org/yantra4d/admin
-- digest: sha256:059a3ce774492e0c45be488c9406837b3bf0af3bda9da1d7bfd8b9e2f11fae6d
+- digest: sha256:610205a186bfb7cd126c6bba8a5dc0a3e69be6ee24d47a64a35fe6733d963850
   name: ghcr.io/madfam-org/yantra4d/backend
   newName: ghcr.io/madfam-org/yantra4d/backend
-- digest: sha256:0da13eea53e77b73e4f2abe4093a533729b62623a401cb821464e56ed11ee56f
+- digest: sha256:956f7e649e21a9d2ee688d3c99239b2ef3014d570333ff96f310ec05dbc3118e
   name: ghcr.io/madfam-org/yantra4d/landing
   newName: ghcr.io/madfam-org/yantra4d/landing
-- digest: sha256:91e74a2c86958ee0f26b8c8f26ca8796a8a1b2f37069eae679ffdc489772f9cd
+- digest: sha256:e975d3f86d91fd9bfb53656768d82626f1159640832af9de2562e7c2e149ec83
   name: ghcr.io/madfam-org/yantra4d/studio
   newName: ghcr.io/madfam-org/yantra4d/studio
 

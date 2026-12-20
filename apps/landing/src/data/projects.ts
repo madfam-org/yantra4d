@@ -2,7 +2,7 @@
 // Run `npm run gen:projects` (from apps/landing) to regenerate from projects/*/project.json.
 
 export type ProjectCategory = 'storage' | 'mechanical' | 'art' | 'tabletop' | 'education' | 'electronics';
-export type HyperobjectDomain = 'household' | 'industrial' | 'medical' | 'commercial' | 'hybrid' | 'culture';
+export type HyperobjectDomain = 'household' | 'industrial' | 'medical' | 'commercial' | 'hybrid' | 'culture' | 'music';
 
 export type Project = {
   slug: string;

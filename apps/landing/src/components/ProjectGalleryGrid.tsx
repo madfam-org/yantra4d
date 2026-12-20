@@ -27,6 +27,7 @@ const DOMAIN_LABELS: Record<string, { en: string; es: string }> = {
   commercial: { en: 'Commercial', es: 'Comercial' },
   hybrid: { en: 'Hybrid', es: 'Híbrido' },
   culture: { en: 'Culture', es: 'Cultura' },
+  music: { en: 'Music', es: 'Música' },
 };
 
 /**

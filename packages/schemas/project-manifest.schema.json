@@ -78,6 +78,7 @@
                 "consumer",
                 "electronics",
                 "play",
+                "music",
                 "hybrid"
               ],
               "description": "Legacy location for the deployment domain, kept in step with the canonical `hyperobject.domain` enum. New cartridges declare the top-level `hyperobject` block instead."
@@ -188,9 +189,10 @@
             "consumer",
             "electronics",
             "play",
+            "music",
             "hybrid"
           ],
-          "description": "Primary deployment domain per the Hyperobject taxonomy. household: domestic fixtures and organisers. industrial: shop-floor, machine and fixturing work. medical: clinical and assistive devices. commercial: trade, retail and studio equipment. infrastructure: pipes, cabling and structural connectors. agriculture: growing, seeding and apiculture. construction: site and building hardware. energy: generation, storage and distribution hardware. wearable: garment closures, carry hardware and body-worn fittings. consumer-electronics: personal computing and communication devices, including dual-screen and foldable device geometry. soft-robotics: pneumatic and compliant actuators. hybrid: spans several domains with no principal one. `consumer`, `electronics` and `play` are legacy one-offs kept so the cartridges that predate the canonical names keep validating — new cartridges should file under `consumer-electronics`, `consumer-electronics` and `commercial` respectively."
+          "description": "Primary deployment domain per the Hyperobject taxonomy. household: domestic fixtures and organisers. industrial: shop-floor, machine and fixturing work. medical: clinical and assistive devices. commercial: trade, retail and studio equipment. infrastructure: pipes, cabling and structural connectors. agriculture: growing, seeding and apiculture. construction: site and building hardware. energy: generation, storage and distribution hardware. wearable: garment closures, carry hardware and body-worn fittings. consumer-electronics: personal computing and communication devices, including dual-screen and foldable device geometry. soft-robotics: pneumatic and compliant actuators. music: musical instruments, their parts and the accessories made for playing or keeping them. hybrid: spans several domains with no principal one. `consumer`, `electronics` and `play` are legacy one-offs kept so the cartridges that predate the canonical names keep validating — new cartridges should file under `consumer-electronics`, `consumer-electronics` and `commercial` respectively."
         },
         "cdg_interfaces": {
           "type": "array",

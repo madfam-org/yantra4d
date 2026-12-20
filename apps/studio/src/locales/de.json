@@ -311,6 +311,7 @@
   "projects.filter.domain.wearable": "Tragbar",
   "projects.filter.domain.consumer-electronics": "Unterhaltungselektronik",
   "projects.filter.domain.soft-robotics": "Soft-Robotik",
+  "projects.filter.domain.music": "Musik",
   "projects.filter.domain.hybrid": "Hybrid",
   "projects.filter.domain.consumer": "Verbraucher",
   "projects.filter.domain.electronics": "Elektronik",

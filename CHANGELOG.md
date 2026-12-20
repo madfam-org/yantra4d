@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] — Sprints 13–15
 
 ### Added
+- **The `music` domain** (2026-12-19), in step with hyperobjects-spec 0.25.0: the manifest
+  schema accepts it, and the Studio filter, the landing cards, the placeholder tiles and the
+  guides name it. On the landing, `music` cartridges file under the mechanical category.
 - **Mesh oracle seam with an optional geom-core backend** (lane G4, 2026-10-18).
   `apps/api/services/engine/mesh_metrics.py` (`MeshOracle`: `TrimeshOracle`,
   `GeomCoreOracle`) now answers the Cotiza quote export's volume/area/bbox and,

@@ -63,7 +63,7 @@ function PrerenderedPreviewBadge({ commonsPin, changed, t }: PrerenderedPreviewB
     <div
       data-testid="prerendered-preview-badge"
       role="status"
-      className="absolute top-14 sm:top-2 left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-1rem)] sm:max-w-[calc(100%-2rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none"
+      className="absolute top-14 sm:top-2 left-1/2 -translate-x-1/2 z-10 w-max sm:w-auto max-w-[calc(100%-1rem)] sm:max-w-[calc(100%-2rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none"
     >
       <div className="font-medium">{t('preview.prerendered_label')}</div>
       {commonsPin && (

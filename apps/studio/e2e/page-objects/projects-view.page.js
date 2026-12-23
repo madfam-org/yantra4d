@@ -9,7 +9,7 @@ export class ProjectsViewPage extends BasePage {
     // browser replaced; the anchor is what a project result actually is.
     this.projectCards = page.locator('a[href^="/project/"]')
     this.loadingText = page.locator('text=Loading projects, text=Cargando proyectos')
-    this.errorText = page.locator('.text-destructive')
+    this.errorText = page.locator('.text-destructive-readable')
     this.emptyText = page.locator('text=No projects found, text=No se encontraron proyectos')
     this.createCTA = page.locator('button', { hasText: /Import|Importar/ })
   }

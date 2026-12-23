@@ -286,7 +286,7 @@ export default function PrintPanel({ currentPartUrls = [], tier = 'guest' }: Pri
                     </>
                 ) : (
                     <div className="print-panel__upgrade">
-                        <span>🔒 Print dispatch requires</span>
+                        <span>Print dispatch requires</span>
                         <strong>Pro</strong> tier.
                     </div>
                 )}

@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './styles/admin.css'
+import { SSO_CONFIG } from './lib/adminAuth'
 import { initPostHog } from "./lib/analytics";
 initPostHog();
 
@@ -13,14 +14,9 @@ async function bootstrap() {
 
     if (AUTH_ENABLED) {
         const { JanuaProvider } = await import('@janua/react-sdk')
-        const config = {
-            baseURL: import.meta.env.VITE_JANUA_BASE_URL || 'https://auth.madfam.io',
-            clientId: import.meta.env.VITE_JANUA_CLIENT_ID || 'jnc_-v2RiP_TMO-XSExftpCh41K46xeszlKh',
-            redirectUri: import.meta.env.VITE_JANUA_REDIRECT_URI || `${window.location.origin}/auth/callback`,
-        }
 
         Root = () => (
-            <JanuaProvider config={config}>
+            <JanuaProvider config={SSO_CONFIG}>
                 <App />
             </JanuaProvider>
         )

@@ -53,7 +53,7 @@ export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps)
   if (result.kind === 'unparseable') {
     return (
       <div className="border-t border-border bg-destructive/5 px-3 py-2 text-xs" role="status">
-        <span className="font-medium text-destructive">Not valid JSON</span>
+        <span className="font-medium text-destructive-readable">Not valid JSON</span>
         <span className="ml-2 text-muted-foreground">{result.message}</span>
       </div>
     )
@@ -62,7 +62,7 @@ export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps)
   if (result.kind === 'invalid') {
     return (
       <div className="border-t border-border bg-destructive/5 px-3 py-2 text-xs" role="status">
-        <div className="font-medium text-destructive mb-1">
+        <div className="font-medium text-destructive-readable mb-1">
           {result.issues.length} problem{result.issues.length === 1 ? '' : 's'} — this will not save
         </div>
         <ul className="space-y-0.5 max-h-32 overflow-y-auto">

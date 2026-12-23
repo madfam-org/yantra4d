@@ -2,9 +2,11 @@ import React, { Suspense, useState, useEffect, useMemo, memo, forwardRef, useImp
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, OrthographicCamera, Grid, Environment, Edges, Bounds, GizmoHelper, GizmoViewport, Html } from '@react-three/drei'
+import { ENVIRONMENT_HDRI_PATH, environmentFile } from '@/lib/environmentPresets'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils'
 import { useWorkerLoader } from '../../hooks/render/useWorkerLoader'
+import { Box, Grid3x3, Pause, Play, Square } from 'lucide-react'
 import { Box3, Box3Helper, Vector3, Color, Plane as ThreePlane } from 'three'
 import { useIsMobile } from '../../hooks/system/useMediaQuery'
 import { useLanguage } from "../../contexts/system/LanguageProvider"
@@ -26,6 +28,8 @@ import AsyncEdges from './AsyncEdges'
 import ViewerPerformance, { CompileGate, InvalidateOnCommit, KeepRendering } from './ViewerPerformance'
 import { MAX_DPR, useRenderScale } from '../../lib/viewerQuality'
 import type { GhostVariants } from './GhostGeometryOverlay'
+import { PRERENDERED_PREVIEW_PART } from '../../lib/prerenderedPreview'
+import { PREVIEW_CREASE_ANGLE_DEG, RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
 
 const DEFAULT_AXIS_COLORS = ['#ef4444', '#22c55e', '#3b82f6']
 // Grid colors will be evaluated dynamically based on theme.
@@ -123,14 +127,23 @@ interface ModelProps {
     isDark: boolean
     stressData?: Record<string, unknown> | null
     physicsFrames?: boolean[] | null
+    /** The GLB is meshopt-compressed (the landing's prerendered previews). */
+    meshopt?: boolean
+    /** Replaces the loader's console.error when the mesh cannot be loaded. */
+    onLoadError?: (error: unknown) => void
+    /**
+     * One angle decides both what is shaded as an edge and what is outlined as one, so the
+     * outline never crosses a face that is drawn smooth. Defaults to the render angle.
+     */
+    creaseAngleDeg?: number
 }
 
-const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGeometryRemove, highlightMode, isDark, stressData }: ModelProps) => {
+const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGeometryRemove, highlightMode, isDark, stressData, meshopt, onLoadError, creaseAngleDeg = RENDER_CREASE_ANGLE_DEG }: ModelProps) => {
     const bareUrl = (url || '').split('?')[0].toLowerCase()
     const isGLTF = isGlb || bareUrl.endsWith('.gltf') || bareUrl.endsWith('.glb')
 
     // Asynchronously loads geometries; .stl via WebWorker, .gltf natively.
-    const { geometry: geom, scene: gltfScene } = useWorkerLoader(url, isGLTF)
+    const { geometry: geom, scene: gltfScene } = useWorkerLoader(url, isGLTF, { meshopt, creaseAngleDeg, onError: onLoadError })
 
     useEffect(() => {
         if (geom && onGeometry) onGeometry(partType, geom)
@@ -229,7 +242,7 @@ const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGe
                     thickness={2}
                     depthWrite={false}
                 />
-                <AsyncEdges geometry={geom} threshold={30} color={color} />
+                <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={color} />
             </mesh>
             </CompileGate>
         )
@@ -242,7 +255,7 @@ const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGe
         return (
             <CompileGate signature={geom.uuid}>
                 <primitive object={gltfScene} />
-                {!isGhost && <AsyncEdges geometry={geom} threshold={15} color={isDark ? "#ffffff" : "#18181b"} />}
+                {!isGhost && <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={isDark ? "#ffffff" : "#18181b"} />}
             </CompileGate>
         )
     }
@@ -261,7 +274,7 @@ const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGe
                 emissiveIntensity={emissiveIntensity}
                 depthWrite={!isGhost}
             />
-            {!isGhost && <AsyncEdges geometry={geom} threshold={15} color={isDark ? "#ffffff" : "#18181b"} />}
+            {!isGhost && <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={isDark ? "#ffffff" : "#18181b"} />}
         </mesh>
         </CompileGate>
     )
@@ -321,7 +334,7 @@ const BoundingBoxHelper = ({ boundingBox, box, formatDimension, children }: Boun
                         center
                         className="pointer-events-none select-none"
                     >
-                        <div className="bg-background/80 text-cyan-500 text-xs px-1 py-0.5 rounded shadow-sm border border-cyan-500/30 backdrop-blur-sm whitespace-nowrap">
+                        <div className="bg-background/90 text-primary-readable text-xs font-mono px-1 py-0.5 rounded shadow-sm border border-primary/30 backdrop-blur-sm whitespace-nowrap">
                             {formatDimension ? formatDimension(box.max.x - box.min.x) : `${(box.max.x - box.min.x).toFixed(1)}mm`}
                         </div>
                     </Html>
@@ -331,7 +344,7 @@ const BoundingBoxHelper = ({ boundingBox, box, formatDimension, children }: Boun
                         center
                         className="pointer-events-none select-none"
                     >
-                        <div className="bg-background/80 text-cyan-500 text-xs px-1 py-0.5 rounded shadow-sm border border-cyan-500/30 backdrop-blur-sm whitespace-nowrap">
+                        <div className="bg-background/90 text-primary-readable text-xs font-mono px-1 py-0.5 rounded shadow-sm border border-primary/30 backdrop-blur-sm whitespace-nowrap">
                             {formatDimension ? formatDimension(box.max.y - box.min.y) : `${(box.max.y - box.min.y).toFixed(1)}mm`}
                         </div>
                     </Html>
@@ -341,7 +354,7 @@ const BoundingBoxHelper = ({ boundingBox, box, formatDimension, children }: Boun
                         center
                         className="pointer-events-none select-none"
                     >
-                        <div className="bg-background/80 text-cyan-500 text-xs px-1 py-0.5 rounded shadow-sm border border-cyan-500/30 backdrop-blur-sm whitespace-nowrap">
+                        <div className="bg-background/90 text-primary-readable text-xs font-mono px-1 py-0.5 rounded shadow-sm border border-primary/30 backdrop-blur-sm whitespace-nowrap">
                             {formatDimension ? formatDimension(box.max.z - box.min.z) : `${(box.max.z - box.min.z).toFixed(1)}mm`}
                         </div>
                     </Html>
@@ -401,9 +414,25 @@ interface ViewerProps {
     unit?: string
     stressData?: Record<string, unknown> | null
     physicsFrames?: boolean[] | null
+    /**
+     * A prerendered GLB of the cartridge's default configuration, shown only
+     * while `parts` is empty (nothing has rendered yet). A real render replaces it.
+     */
+    prerenderedPreviewUrl?: string | null
+    /** The preview could not be loaded; the caller decides what to try next. */
+    onPrerenderedPreviewError?: (url: string) => void
+    /**
+     * A parameter sweep's frames (hooks/render/useSweepPlayer). While set, the
+     * frame at `sweepFrameIndex` is shown and the configuration is hidden, not
+     * unmounted, so its geometry and stats are still there when the sweep ends.
+     * Every frame stays mounted, so playback flips visibility instead of
+     * reloading a mesh per frame.
+     */
+    sweepFrames?: Array<{ parts: Array<{ part: string; url: string }> }> | null
+    sweepFrameIndex?: number
 }
 
-const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wireframe, boundingBox, loading, progress, progressPhase, animating, setAnimating, mode, params, onGeometryStats, assemblyActive, highlightedParts = [], visibleParts = [], headDiffMode = false, headParts = [], hoveredParam = null, cachedVariants = null, orthoCamera = false, setOrthoCamera, clippingEnabled = false, clippingAxis = 'z', clippingPosition = 0.5, measureMode = false, onMeasure, measurements = [], explodeFactor = 0, lightIntensity = 1.0, environmentPreset = 'city', thicknessData = null, overhangData = null, formatDimension = null, unit = 'mm', stressData = null }, ref) => {
+const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedPreviewUrl = null, onPrerenderedPreviewError, colors, wireframe, boundingBox, loading, progress, progressPhase, animating, setAnimating, mode, params, onGeometryStats, assemblyActive, highlightedParts = [], visibleParts = [], headDiffMode = false, headParts = [], hoveredParam = null, cachedVariants = null, orthoCamera = false, setOrthoCamera, clippingEnabled = false, clippingAxis = 'z', clippingPosition = 0.5, measureMode = false, onMeasure, measurements = [], explodeFactor = 0, lightIntensity = 1.0, environmentPreset = 'city', thicknessData = null, overhangData = null, formatDimension = null, unit = 'mm', stressData = null, sweepFrames = null, sweepFrameIndex = 0 }, ref) => {
     const geometriesRef = React.useRef<Record<string, THREE.BufferGeometry>>({})
     const prevCenterRef = React.useRef<number[] | null>(null)
     const prevMaxDimRef = React.useRef<number | null>(null)
@@ -506,6 +535,9 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
             setCenterOfMass([0, 0, 0])
         }
 
+        // The prerendered preview frames the camera above, but it is a picture of
+        // the defaults, not a render: no print estimate or model info from it.
+        if (PRERENDERED_PREVIEW_PART in geometriesRef.current) return
         onGeometryStats?.({
             total: { volumeMm3: totalVolume, boundingBox: mergedBox, triangleCount: Math.round(totalTriangles) },
             parts: perPartStats,
@@ -548,6 +580,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
     const cameraViews = getCameraViews()
     const viewerConfig = getViewerConfig()
     const defaultColor = (viewerConfig.default_color as string) || "#e5e7eb"
+    const sweepActive = Array.isArray(sweepFrames) && sweepFrames.length > 0
     const isoView = cameraViews.find(v => v.id === 'iso') || cameraViews[0]
     const initialCameraPos: [number, number, number] = (isoView?.position || [50, 50, 50]) as [number, number, number]
 
@@ -565,7 +598,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
     const [animError, setAnimError] = useState(false)
     // Sticky record of "the animated grid gave up and turned itself off".
     // `animError` cannot carry this: onError sets animError AND animating=false,
-    // and the reset effect below immediately clears animError because animating
+    // and the reset below immediately clears animError because animating
     // just became false — so the error state is erased within a tick and nothing
     // outside the component can ever observe it. That invisibility is what made
     // the e2e read an app-initiated revert as a click that never landed. This
@@ -590,11 +623,13 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
         sceneRef.current.animateTo(camPos, [cx, cy, cz], 0.4)
     }, [mode, getModeBbox, progress])
 
-    // Reset animReady and animError when animation is toggled off or mode changes
-    useEffect(() => {
+    // Forget animReady and animError when the animation is toggled off, during the
+    // render that sees the change, so the next run starts from "preparing".
+    const [wasAnimating, setWasAnimating] = useState(animating)
+    if (wasAnimating !== animating) {
+        setWasAnimating(animating)
         if (!animating) { setAnimReady(false); setAnimError(false) }
-    }, [animating, mode])
-
+    }
 
     const getHighlightMode = useCallback((partType: string): HighlightMode => {
         // Assembly mode takes priority
@@ -647,6 +682,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
             // wait on "idle" instead of guessing at the overlay's visibility.
             data-testid="viewer-root"
             data-render-state={loading ? 'rendering' : 'idle'}
+            data-sweep-frame={sweepActive ? sweepFrameIndex : undefined}
             data-render-scale={renderScale}
         >
             <LoadingOverlay loading={loading} progress={progress} progressPhase={progressPhase} t={t} />
@@ -663,29 +699,31 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
             )}
 
             <button
+                type="button"
+                data-testid="axes-toggle"
                 onClick={() => setShowAxes(s => !s)}
-                className="absolute top-2 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/70 border border-border text-xs font-bold hover:bg-background/90 backdrop-blur-sm"
+                className="absolute top-2 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={showAxes ? t("viewer.hide_axes") : t("viewer.show_axes")}
-                aria-pressed={showAxes}
+                aria-label={showAxes ? t("viewer.hide_axes") : t("viewer.show_axes")}
             >
-                {showAxes ? "⊞" : "⊟"}
+                <Grid3x3 className={`h-4 w-4 ${showAxes ? '' : 'opacity-50'}`} aria-hidden="true" />
             </button>
 
             <button
                 onClick={() => setOrthoCamera?.(v => !v)}
-                className="absolute top-2 left-14 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/70 border border-border text-xs font-bold hover:bg-background/90 backdrop-blur-sm"
+                className="absolute top-2 left-14 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
-                aria-pressed={orthoCamera}
+                aria-label={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
                 data-testid="ortho-toggle"
             >
-                {orthoCamera ? "⬜" : "▣"}
+                {orthoCamera ? <Square className="h-4 w-4" aria-hidden="true" /> : <Box className="h-4 w-4" aria-hidden="true" />}
             </button>
 
             {mode === 'grid' && (
                 <button
                     data-testid="animation-toggle"
                     onClick={() => { setAnimAborted(false); setAnimating(a => !a) }}
-                    className="absolute top-16 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/70 border border-border text-lg hover:bg-background/90 backdrop-blur-sm"
+                    className="absolute top-16 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     title={animating ? t("viewer.pause_anim") : t("viewer.play_anim")}
                     aria-pressed={animating}
                     aria-label={animating ? t("viewer.pause_anim") : t("viewer.play_anim")}
@@ -696,7 +734,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
                     // as a click that never landed. Surface the three states.
                     data-anim-state={animAborted ? 'error' : animating ? (animReady ? 'playing' : 'preparing') : 'paused'}
                 >
-                    {animating ? "⏸" : "▶"}
+                    {animating ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                 </button>
             )}
 
@@ -706,8 +744,8 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
                 <select
                     value={activeView}
                     onChange={(e) => handleViewChange(e.target.value)}
-                    className="sm:hidden min-h-[44px] px-2 py-1 text-xs font-medium rounded bg-background/70 border border-border backdrop-blur-sm appearance-none cursor-pointer"
-                    aria-label="Camera view"
+                    className="sm:hidden min-h-[44px] px-2 py-1 text-base font-medium rounded bg-background/90 border border-border cursor-pointer"
+                    aria-label={t('viewer.camera')}
                 >
                     {cameraViews.map(view => (
                         <option key={view.id} value={view.id}>
@@ -717,10 +755,12 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
                 </select>
 
                 {/* Desktop: button grid */}
-                <div className="hidden sm:flex flex-wrap gap-1 rounded bg-background/70 border border-border p-0.5 backdrop-blur-sm max-w-[calc(100vw-5rem)]">
+                <div className="hidden sm:flex flex-wrap gap-1 rounded bg-background/90 border border-border p-0.5 max-w-[calc(100vw-5rem)]">
                     {cameraViews.map(view => (
                         <button
                             key={view.id}
+                            type="button"
+                            aria-pressed={activeView === view.id}
                             onClick={() => handleViewChange(view.id)}
                             className={`px-2 py-1 min-h-[44px] min-w-[44px] text-xs rounded font-medium transition-colors ${activeView === view.id
                                 ? 'bg-primary text-primary-foreground'
@@ -744,7 +784,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
                         <OrthographicCamera makeDefault position={initialCameraPos} zoom={50} up={SCENE_UP_VECTOR} />
                     )}
 
-                    <Environment preset={environmentPreset as 'city' | 'sunset' | 'dawn' | 'night' | 'warehouse' | 'forest' | 'apartment' | 'studio' | 'lobby' | 'park'} />
+                    <Environment files={environmentFile(environmentPreset)} path={ENVIRONMENT_HDRI_PATH} />
                     <ambientLight intensity={0.3 * lightIntensity} />
                     <pointLight position={[10, 10, 10]} intensity={0.5 * lightIntensity} />
 
@@ -793,6 +833,29 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
                         />
                     )}
 
+                    {sweepActive && (
+                        <group>
+                            {sweepFrames!.map((frame, i) => (
+                                <group key={i} visible={i === sweepFrameIndex}>
+                                    {frame.parts.map((part) => (
+                                        <Suspense key={part.part} fallback={null}>
+                                            <Model
+                                                url={part.url}
+                                                partType={`sweep-${i}-${part.part}`}
+                                                color={colors[part.part] || defaultColor}
+                                                wireframe={wireframe}
+                                                glass={manifest?.parts?.find(p => p.id === part.part)?.glass === true}
+                                                highlightMode="normal"
+                                                isDark={isDark}
+                                            />
+                                        </Suspense>
+                                    ))}
+                                </group>
+                            ))}
+                        </group>
+                    )}
+
+                    <group visible={!sweepActive}>
                     <Suspense fallback={null}>
                         {parts.length > 0 ? (
                             <>
@@ -977,8 +1040,28 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], colors, wire
                                     </group>
                                 )}
                             </>
+                        ) : prerenderedPreviewUrl ? (
+                            <group>
+                                <Model
+                                    key={prerenderedPreviewUrl}
+                                    url={prerenderedPreviewUrl}
+                                    isGlb
+                                    meshopt
+                                    creaseAngleDeg={PREVIEW_CREASE_ANGLE_DEG}
+                                    partType={PRERENDERED_PREVIEW_PART}
+                                    color={defaultColor}
+                                    wireframe={wireframe}
+                                    glass={false}
+                                    onGeometry={handleGeometry}
+                                    onGeometryRemove={handleGeometryRemove}
+                                    onLoadError={() => onPrerenderedPreviewError?.(prerenderedPreviewUrl)}
+                                    highlightMode="normal"
+                                    isDark={isDark}
+                                />
+                            </group>
                         ) : null}
                     </Suspense>
+                    </group>
                     <InvalidateOnCommit />
                 </Canvas>
             </ErrorBoundary>

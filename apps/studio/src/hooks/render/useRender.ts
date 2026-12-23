@@ -9,6 +9,11 @@ import {
 } from '../../services/engine/renderService'
 import type { RenderCancelTarget } from '../../services/engine/renderService'
 import { useUpgradePrompt } from '../system/useUpgradePrompt'
+import { useTier } from '../system/useTier'
+import { engineGateFor, modesAllowedForTier } from '../../lib/engineGate'
+import { COMMONS_QUOTA_EXHAUSTED, describeReset, isCommonsLimitError } from '../../lib/commonsQuota'
+import { peekPrerenderedPreview } from '../../lib/prerenderedPreview'
+import { effectiveModeEngine, type ModeEngineManifest } from '../../services/engine/renderPlacement'
 import * as idbCache from '../../services/cache/renderCache'
 
 const INITIAL_PROGRESS = 5
@@ -16,6 +21,8 @@ const LOADING_RESET_DELAY_MS = 500
 const SKIPPED_TOAST_DURATION_MS = 6000
 /** One id, so a run of param edits replaces the notice instead of stacking it. */
 const SKIPPED_TOAST_ID = 'auto-render-over-threshold'
+/** One id for the "press Generate" notice of a metered engine, for the same reason. */
+const METERED_TOAST_ID = 'auto-render-metered-engine'
 
 interface Manifest {
   modes: Array<{ id: string; parts: string[]; [key: string]: unknown }>
@@ -65,6 +72,15 @@ export interface GenerateOptions {
    * toast rather than confirmed with a modal; see handleGenerate.
    */
   automatic?: boolean
+  /**
+   * True when the visitor has just confirmed the long-render estimate dialog.
+   * It skips the estimate, and ONLY the estimate: the render still uses the
+   * caches. Confirming used to call handleGenerate(true), which also sent
+   * `ignore_cache: true` — a fresh server render (and, for a free tier, one of
+   * its daily Commons re-renders) for a result the cache already held.
+   * `forceRender` stays the explicit "Force regenerate".
+   */
+  confirmed?: boolean
 }
 
 interface UseRenderResult {
@@ -95,6 +111,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
   const [progress, setProgress] = useState(0)
   const [progressPhase, setProgressPhase] = useState('')
   const { triggerUpgradePrompt } = useUpgradePrompt()
+  const { tier, limits } = useTier()
 
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
   const [pendingEstimate, setPendingEstimate] = useState(0)
@@ -121,7 +138,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     delete partsCacheRef.current[key]
   }, [])
 
-  const handleGenerate = useCallback(async (forceRender: boolean = false, overridePayload: Record<string, unknown> | null = null, { automatic = false }: GenerateOptions = {}) => {
+  const handleGenerate = useCallback(async (forceRender: boolean = false, overridePayload: Record<string, unknown> | null = null, { automatic = false, confirmed = false }: GenerateOptions = {}) => {
     const payload = overridePayload || { ...params, mode }
     const cacheKey = getCacheKey(mode, params)
 
@@ -181,7 +198,41 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
       }
     }
 
-    if (!forceRender) {
+    // Tier gate, BEFORE the estimate: a tier without this mode's engine (guest
+    // and essentials have no CadQuery) used to confirm a "~2 minutes" warning
+    // and then get an HTTP 403 with an empty stage. Ask first, from the limits
+    // /api/me already returned; unknown limits fall through to the server.
+    const gate = engineGateFor(manifest as unknown as ModeEngineManifest, mode, limits)
+    // A free tier may re-render a Commons cartridge with this engine only a
+    // few times a day. Never spend that on a render the visitor did not ask
+    // for: the debounced on-load / param-change render waits for Generate.
+    if (gate.allowed && gate.metered && automatic) {
+      const quota = limits?.commons_brep_renders_per_day
+      toast.info(
+        t('tier.commons_auto_skipped', { engine: t(`tier.engine_${gate.engine}`), limit: typeof quota === 'number' ? quota : '' }),
+        { id: METERED_TOAST_ID, duration: SKIPPED_TOAST_DURATION_MS },
+      )
+      return
+    }
+    if (!gate.allowed) {
+      // Nobody asked for an automatic render: no prompt, no log line per edit.
+      if (automatic) return
+      const engineName = t(`tier.engine_${gate.engine}`)
+      setLogs(prev => prev + `\n${t('tier.engine_gated_log', { engine: engineName })}`)
+      const alternatives: string[] = []
+      if (peekPrerenderedPreview(project)) alternatives.push(t('tier.free_alt_preview'))
+      const engineManifest = manifest as unknown as ModeEngineManifest
+      const openscadModes = modesAllowedForTier(engineManifest, limits)
+        .filter(id => effectiveModeEngine(engineManifest, id) === 'openscad')
+      const renders = limits?.backend_renders_per_hour
+      if (openscadModes.length > 0 && typeof renders === 'number' && renders > 0) {
+        alternatives.push(t(tier === 'guest' ? 'tier.free_alt_openscad_guest' : 'tier.free_alt_openscad', { renders }))
+      }
+      triggerUpgradePrompt(engineName, { alternatives })
+      return
+    }
+
+    if (!forceRender && !confirmed) {
       const estimate = estimateRenderTime(mode, params, manifest as unknown as Parameters<typeof estimateRenderTime>[2])
       const threshold = manifest.estimate_constants?.warning_threshold_seconds || 60
       if (estimate > threshold) {
@@ -255,12 +306,35 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     } catch (e) {
       if ((e as Error).name === 'AbortError') {
         setLogs(prev => prev + `\n${t("log.cancelled")}`)
+      } else if (isCommonsLimitError(e)) {
+        // A free Commons re-render the server would not run now. Say what
+        // happened and when it changes; only a spent quota is an upsell.
+        const engineName = t(`tier.engine_${e.engine || gate.engine}`)
+        const reset = describeReset(e)
+        const when = reset
+          ? (reset.hours > 1
+            ? t('tier.commons_reset_hours', { time: reset.time, hours: reset.hours })
+            : t('tier.commons_reset_minutes', { time: reset.time, minutes: reset.minutes }))
+          : ''
+        if (e.code === COMMONS_QUOTA_EXHAUSTED) {
+          const notice = t('tier.commons_quota_exhausted', { limit: e.limit ?? '', engine: engineName, when })
+          setLogs(prev => prev + `\n${notice}`)
+          const alternatives: string[] = []
+          if (tier === 'guest') alternatives.push(t('tier.commons_alt_account'))
+          if (peekPrerenderedPreview(project)) alternatives.push(t('tier.free_alt_preview'))
+          triggerUpgradePrompt(engineName, { notice, alternatives })
+        } else {
+          const notice = t('tier.commons_busy', { engine: engineName, when })
+          setLogs(prev => prev + `\n${notice}`)
+          toast.info(notice, { id: METERED_TOAST_ID, duration: SKIPPED_TOAST_DURATION_MS })
+        }
       } else {
         const isProGate = (e as Error).message.includes('HTTP 403') || (e as Error).message.includes('Pro tier required');
         const msg = isProGate
           ? t("tier.upgrade_cloud_render")
           : (e as Error).message;
-        setLogs(prev => prev + `\n${t("log.error")} ${msg}`)
+        // The paywall is not an error: say what the plan includes, without "Error:".
+        setLogs(prev => prev + (isProGate ? `\n${msg}` : `\n${t("log.error")} ${msg}`))
 
         if (isProGate) {
           triggerUpgradePrompt('CadQuery Cloud Rendering')
@@ -277,7 +351,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         setProgress(0)
       }, LOADING_RESET_DELAY_MS)
     }
-  }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt])
+  }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits])
 
   const handleCancelGenerate = useCallback(async () => {
     if (abortControllerRef.current) {
@@ -321,7 +395,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
 
   const handleConfirmRender = useCallback(() => {
     setShowConfirmDialog(false)
-    handleGenerate(true, pendingPayload)
+    handleGenerate(false, pendingPayload, { confirmed: true })
   }, [handleGenerate, pendingPayload])
 
   const handleCancelRender = useCallback(() => {

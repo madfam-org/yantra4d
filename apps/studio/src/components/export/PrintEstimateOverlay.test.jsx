@@ -142,7 +142,7 @@ describe('PrintEstimateOverlay', () => {
   })
 
   describe('inline mode', () => {
-    it('renders as inline panel with role=status', () => {
+    it('renders as inline panel with a named group', () => {
       renderWithProviders(
         <PrintEstimateOverlay
           inline
@@ -150,7 +150,7 @@ describe('PrintEstimateOverlay', () => {
           boundingBox={{ width: 20, depth: 20, height: 15 }}
         />
       )
-      const panel = screen.getByRole('status', { name: 'Print estimate' })
+      const panel = screen.getByRole('group', { name: /print estimate|estimación/i })
       expect(panel).toBeInTheDocument()
       // Inline mode uses p-3 class, not absolute positioning
       expect(panel.className).toContain('p-3')
@@ -367,7 +367,7 @@ describe('PrintEstimateOverlay', () => {
           boundingBox={{ width: 20, depth: 20, height: 15 }}
         />
       )
-      const panel = screen.getByRole('status', { name: 'Print estimate' })
+      const panel = screen.getByRole('group', { name: /print estimate|estimación/i })
       expect(panel.className).toContain('absolute')
     })
 
@@ -422,7 +422,7 @@ describe('PrintEstimateOverlay', () => {
     const select = document.querySelector('#pe-material-inline')
     const option = select.querySelectorAll('option')[1]
     if (option) fireEvent.change(select, { target: { value: option.value } })
-    expect(screen.getByRole('status', { name: 'Print estimate' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /print estimate|estimación/i })).toBeInTheDocument()
   })
 
   it('a large volume reports hours as well as minutes', () => {

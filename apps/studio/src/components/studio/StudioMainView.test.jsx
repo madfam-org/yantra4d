@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import React from 'react'
 
 // The layout callback is captured so a test can fire it; it is how the console
@@ -21,7 +21,7 @@ vi.mock('@/components/ui/resizable', () => ({
 
 vi.mock('../viewer/Viewer', () => ({
   default: React.forwardRef(function MockViewer(props) {
-    return <div data-testid="viewer" data-loading={props.loading} data-has-cached-variants={props.cachedVariants ? 'true' : 'false'} />
+    return <div data-testid="viewer" data-loading={props.loading} data-has-cached-variants={props.cachedVariants ? 'true' : 'false'} data-preview-url={props.prerenderedPreviewUrl ?? ''} data-sweep-frames={props.sweepFrames ? props.sweepFrames.length : ''} data-sweep-index={props.sweepFrameIndex ?? ''} />
   }),
 }))
 
@@ -45,6 +45,12 @@ vi.mock('./ModelInfoPanel', () => ({
   },
 }))
 
+// The prerendered default preview; null unless a test sets one.
+const { previewState } = vi.hoisted(() => ({ previewState: { current: null, reportFailure: () => {} } }))
+vi.mock('../../hooks/render/usePrerenderedPreview', () => ({
+  usePrerenderedPreview: () => previewState,
+}))
+
 // Mock Contexts
 vi.mock('../../contexts/project/ProjectProvider', () => ({
   useProject: vi.fn(),
@@ -54,6 +60,17 @@ vi.mock('../../contexts/system/LanguageProvider', () => ({
 }))
 vi.mock('../../hooks/system/useUnitSystem', () => ({
   useUnitSystem: () => ({ unit: 'mm', format: (v) => `${v}mm`, formatVolume: (v, p = 0) => `${v.toFixed(p)} mm³`, label: 'mm', toggle: vi.fn() }),
+}))
+
+vi.mock('./GraphViewFrame', () => ({
+  default: function MockGraphViewFrame({ children, available, slug, mode, isDesktop, hoveredParamId, labelOf }) {
+    return (
+      <div data-testid="graph-view-frame" data-available={String(available)} data-slug={slug} data-mode={mode} data-desktop={String(isDesktop)}
+        data-hovered={hoveredParamId ?? ''} data-label={labelOf('plate_radius')}>
+        {children}
+      </div>
+    )
+  },
 }))
 
 vi.mock('../feedback/WelcomeOverlay', () => ({
@@ -123,6 +140,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   useProject.mockReturnValue(baseContext)
   useLanguage.mockReturnValue({ t })
+  previewState.current = null
   // Most of this spec asserts the desktop structure (resizable panels, the
   // always-open console, the estimate strip), so desktop is the default.
   setViewport('desktop')
@@ -176,11 +194,11 @@ describe('StudioMainView', () => {
     const liveRegions = container.querySelectorAll('.sr-only[aria-live="polite"]')
     expect(liveRegions.length).toBeGreaterThanOrEqual(1)
     const liveRegion = liveRegions[0]
-    expect(liveRegion.textContent).toBe('Rendering in progress')
+    expect(liveRegion.textContent).toBe('a11y.rendering')
 
     useProject.mockReturnValue({ ...baseContext, loading: false, parts: [{ id: 'body' }] })
     rerender(<StudioMainView />)
-    expect(liveRegion.textContent).toContain('Render complete')
+    expect(liveRegion.textContent).toContain('a11y.render_complete')
   })
 
   it('displays console logs', () => {
@@ -192,7 +210,7 @@ describe('StudioMainView', () => {
   it('renders mobile console toggle button', () => {
     setViewport('mobile')
     render(<StudioMainView />)
-    expect(screen.getByLabelText('Toggle console panel')).toBeInTheDocument()
+    expect(screen.getByLabelText('console.toggle')).toBeInTheDocument()
   })
 
   // --- One layout tree ------------------------------------------------------
@@ -217,14 +235,14 @@ describe('StudioMainView', () => {
     render(<StudioMainView />)
     // The mobile console bar is the mobile tree's marker; the resizable panel
     // group is the desktop tree's.
-    expect(screen.queryByLabelText('Toggle console panel')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('console.toggle')).not.toBeInTheDocument()
     expect(screen.getAllByTestId('resizable-panel-group').length).toBeGreaterThan(0)
   })
 
   it('mounts only the mobile tree at a mobile viewport', () => {
     setViewport('mobile')
     render(<StudioMainView />)
-    expect(screen.getByLabelText('Toggle console panel')).toBeInTheDocument()
+    expect(screen.getByLabelText('console.toggle')).toBeInTheDocument()
     expect(screen.queryAllByTestId('resizable-panel-group')).toHaveLength(0)
   })
 
@@ -354,7 +372,7 @@ describe('StudioMainView', () => {
   it('estimate toggle is offered with a volume and withdrawn when estimation is disabled', () => {
     withContext({ printEstimate: { volumeMm3: 1234 } })
     const { unmount } = render(<StudioMainView />)
-    expect(screen.getAllByLabelText('Toggle print estimate panel').length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText('print.toggle').length).toBeGreaterThan(0)
     unmount()
 
     withContext({
@@ -362,7 +380,7 @@ describe('StudioMainView', () => {
       manifest: { print_estimation: { enabled: false } },
     })
     render(<StudioMainView />)
-    expect(screen.queryAllByLabelText('Toggle print estimate panel')).toHaveLength(0)
+    expect(screen.queryAllByLabelText('print.toggle')).toHaveLength(0)
   })
 
   it('compare mode renders a slot per comparison', () => {
@@ -376,6 +394,33 @@ describe('StudioMainView', () => {
     // The compare layout replaces the single viewer with one per slot — two
     // slots, one layout tree, so two viewers.
     expect(screen.getAllByTestId('viewer').length).toBeGreaterThan(1)
+  })
+
+  it('compare mode with no slots yet shows the empty state, so the first variation can be added', () => {
+    // Regression: the compare layout used to mount only once a slot existed,
+    // and the only control that adds a slot lives inside it, so compare could
+    // never be entered from the UI.
+    const onAdd = vi.fn()
+    withContext({ parts: [{ type: 'body' }] })
+    render(<StudioMainView compareMode comparisonSlots={[]} onAddComparisonSlot={onAdd} />)
+    expect(screen.getByText('compare.empty')).toBeInTheDocument()
+    const add = screen.getByRole('button', { name: /compare.add_current/ })
+    expect(add).toBeEnabled()
+    fireEvent.click(add)
+    expect(onAdd).toHaveBeenCalledTimes(1)
+  })
+
+  it('compare mode cannot add a variation before anything is rendered, and says why', () => {
+    withContext({ parts: [] })
+    render(<StudioMainView compareMode comparisonSlots={[]} onAddComparisonSlot={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /compare.add_current/ })).toBeDisabled()
+    expect(screen.getByText('compare.add_needs_render')).toBeInTheDocument()
+  })
+
+  it('compare mode cannot add a variation while a render is in flight', () => {
+    withContext({ parts: [{ type: 'body' }], loading: true })
+    render(<StudioMainView compareMode comparisonSlots={[]} onAddComparisonSlot={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /compare.add_current/ })).toBeDisabled()
   })
 
   it('optimization logs are shown while a run reports them', () => {
@@ -395,8 +440,18 @@ describe('StudioMainView', () => {
     expect(document.body.textContent).toContain('iteration 1')
   })
 
-  it('physics is disabled with the reason when the server has no solver', () => {
+  it('physics is not shown while no solver is offered', () => {
+    withContext({ mode: 'full', parts: [{ type: 'body' }], loading: false, physicsOffered: false, physicsFrames: null })
+    render(<StudioMainView />)
+    expect(screen.queryByRole('button', { name: 'sim.physics_run' })).toBeNull()
+    expect(screen.queryByText('sim.physics_unavailable')).toBeNull()
+    expect(screen.getByRole('button', { name: 'sim.stress_run' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'sim.optimize_run' })).toBeEnabled()
+  })
+
+  it('physics is disabled with the reason when it is offered and the server refuses it', () => {
     withContext({
+      physicsOffered: true,
       mode: 'full',
       parts: [{ type: 'body' }],
       loading: false,
@@ -412,7 +467,7 @@ describe('StudioMainView', () => {
   })
 
   it('physics stays available until the server refuses it', () => {
-    withContext({ mode: 'full', parts: [{ type: 'body' }], loading: false, physicsFrames: null, physicsUnavailable: false })
+    withContext({ mode: 'full', parts: [{ type: 'body' }], loading: false, physicsOffered: true, physicsFrames: null, physicsUnavailable: false })
     render(<StudioMainView />)
     expect(screen.getByRole('button', { name: 'sim.physics_run' })).toBeEnabled()
     expect(screen.queryByText('sim.physics_unavailable')).toBeNull()
@@ -514,3 +569,181 @@ describe('StudioMainView', () => {
   })
 })
 
+describe('prerendered default preview', () => {
+  const PREVIEW_URL = 'https://yantra4d.com/models/gridfinity.lod1.glb'
+  const manifest = {
+    modes: [{ id: 'bin' }, { id: 'grid' }],
+    parameters: [{ id: 'width', default: 2 }, { id: 'label', default: 'A' }],
+  }
+  const atDefaults = { ...baseContext, manifest, mode: 'bin', params: { width: 2, label: 'A' } }
+  const viewerUrl = () => screen.getAllByTestId('viewer')[0].getAttribute('data-preview-url')
+
+  beforeEach(() => {
+    previewState.current = { url: PREVIEW_URL, lod: 'lod1', slug: 'gridfinity', commonsPin: 'f2c578f78037c37f0f29fe0571b946aeeb45bc0f', generated: null }
+  })
+
+  it('shows the prerendered mesh, labelled, while nothing has rendered', () => {
+    useProject.mockReturnValue(atDefaults)
+    render(<StudioMainView />)
+    expect(viewerUrl()).toBe(PREVIEW_URL)
+    expect(screen.getByTestId('prerendered-preview-badge')).toHaveTextContent('preview.prerendered_label')
+    expect(screen.getByTestId('prerendered-preview-badge')).toHaveTextContent('preview.prerendered_pin')
+    expect(screen.queryByTestId('prerendered-preview-changed')).not.toBeInTheDocument()
+  })
+
+  it('is replaced by a real render result', () => {
+    useProject.mockReturnValue(atDefaults)
+    const { rerender } = render(<StudioMainView />)
+    expect(viewerUrl()).toBe(PREVIEW_URL)
+    useProject.mockReturnValue({ ...atDefaults, parts: [{ type: 'bin', url: 'blob:real' }] })
+    rerender(<StudioMainView />)
+    expect(viewerUrl()).toBe('')
+    expect(screen.queryByTestId('prerendered-preview-badge')).not.toBeInTheDocument()
+  })
+
+  it('hints to Generate once a parameter or the mode moves off the defaults', () => {
+    useProject.mockReturnValue({ ...atDefaults, params: { width: 3, label: 'A' } })
+    const { rerender } = render(<StudioMainView />)
+    expect(screen.getByTestId('prerendered-preview-changed')).toHaveTextContent('preview.params_changed')
+    useProject.mockReturnValue({ ...atDefaults, mode: 'grid' })
+    rerender(<StudioMainView />)
+    expect(screen.getByTestId('prerendered-preview-changed')).toBeInTheDocument()
+  })
+
+  it('shows nothing when the manifest has no preview for the cartridge', () => {
+    previewState.current = null
+    useProject.mockReturnValue(atDefaults)
+    render(<StudioMainView />)
+    expect(viewerUrl()).toBe('')
+    expect(screen.queryByTestId('prerendered-preview-badge')).not.toBeInTheDocument()
+  })
+})
+
+describe('StudioMainView: the Inside graph view', () => {
+  const graphManifest = {
+    modes: [
+      { id: 'flange', scad_file: 'flange.graph.json' },
+      { id: 'drive', scad_file: 'main.py', graph_file: 'drive.graph.json' },
+      { id: 'plain', scad_file: 'main.scad' },
+    ],
+    parameters: [{ id: 'plate_radius', label: { en: 'Plate radius' } }],
+  }
+  const withGraph = (extra) => ({
+    ...baseContext,
+    manifest: graphManifest,
+    projectSlug: 'flange-plate',
+    getLabel: (obj, key) => obj[key].en,
+    ...extra,
+  })
+
+  it('wraps the viewer for a graph-engine mode', () => {
+    useProject.mockReturnValue(withGraph({ mode: 'flange', hoveredParam: { paramId: 'plate_radius' } }))
+    render(<StudioMainView />)
+    const frame = screen.getByTestId('graph-view-frame')
+    expect(frame.dataset.available).toBe('true')
+    expect(frame.dataset.slug).toBe('flange-plate')
+    expect(frame.dataset.mode).toBe('flange')
+    expect(frame.dataset.desktop).toBe('true')
+    expect(frame.dataset.hovered).toBe('plate_radius')
+    expect(frame.dataset.label).toBe('Plate radius')
+    expect(frame).toContainElement(screen.getByTestId('viewer'))
+  })
+
+  it('wraps the viewer for a mode with a graph twin', () => {
+    useProject.mockReturnValue(withGraph({ mode: 'drive' }))
+    render(<StudioMainView />)
+    expect(screen.getByTestId('graph-view-frame').dataset.mode).toBe('drive')
+    expect(screen.getByTestId('graph-view-frame').dataset.available).toBe('true')
+  })
+
+  it('offers no graph for a script-only mode', () => {
+    useProject.mockReturnValue(withGraph({ mode: 'plain' }))
+    render(<StudioMainView />)
+    expect(screen.getByTestId('graph-view-frame').dataset.available).toBe('false')
+    expect(screen.getByTestId('viewer')).toBeInTheDocument()
+  })
+
+  it('keeps the same viewer when switching between a script mode and a graph mode', () => {
+    useProject.mockReturnValue(withGraph({ mode: 'plain' }))
+    const { rerender } = render(<StudioMainView />)
+    const viewer = screen.getByTestId('viewer')
+    useProject.mockReturnValue(withGraph({ mode: 'flange' }))
+    rerender(<StudioMainView />)
+    expect(screen.getByTestId('viewer')).toBe(viewer)
+  })
+
+  it('is offered on a phone too', () => {
+    setViewport('mobile')
+    useProject.mockReturnValue(withGraph({ mode: 'flange' }))
+    render(<StudioMainView />)
+    expect(screen.getByTestId('graph-view-frame').dataset.desktop).toBe('false')
+  })
+})
+
+describe('parameter sweep on the stage', () => {
+  const FRAMES = [
+    { frame_index: 0, parts: [{ part: 'body', url: '/static/f0.glb' }] },
+    { frame_index: 1, parts: [{ part: 'body', url: '/static/f1.glb' }] },
+  ]
+  const player = (overrides = {}) => ({
+    status: 'idle', sweep: null, progress: 0, frames: [], index: 0, error: null, exporting: false, loops: true,
+    play: vi.fn(), cancel: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), stop: vi.fn(), exportWebM: vi.fn(),
+    ...overrides,
+  })
+  const withSweep = (sweep) => ({ ...baseContext, getLabel: (o, k) => (o?.[k]?.en ?? o?.[k] ?? ''), sweep })
+
+  it('hands the frames and the frame on screen to the viewer while a sweep plays', () => {
+    useProject.mockReturnValue(withSweep(player({
+      status: 'playing', sweep: { id: 'grow', label: { en: 'Grow' }, frames: 2, duration_ms: 2000 }, frames: FRAMES, index: 1,
+    })))
+    render(<StudioMainView />)
+    const viewer = screen.getByTestId('viewer')
+    expect(viewer.dataset.sweepFrames).toBe('2')
+    expect(viewer.dataset.sweepIndex).toBe('1')
+    // The viewer says a sweep is on screen, not the visitor's configuration.
+    const chip = screen.getByTestId('sweep-status-chip')
+    expect(chip).toHaveTextContent('Grow')
+  })
+
+  it('gives the viewer no frames while they are still rendering', () => {
+    useProject.mockReturnValue(withSweep(player({
+      status: 'rendering', sweep: { id: 'grow', label: 'Grow', frames: 2, duration_ms: 2000 }, progress: 40,
+    })))
+    render(<StudioMainView />)
+    expect(screen.getByTestId('viewer').dataset.sweepFrames).toBe('')
+    expect(screen.getByTestId('sweep-status-chip')).toBeInTheDocument()
+  })
+
+  it('shows no chip and no frames when no sweep is active', () => {
+    useProject.mockReturnValue(withSweep(player()))
+    render(<StudioMainView />)
+    expect(screen.getByTestId('viewer').dataset.sweepFrames).toBe('')
+    expect(screen.queryByTestId('sweep-status-chip')).not.toBeInTheDocument()
+  })
+
+  it('hides the model info of the configuration while a sweep frame is on screen', () => {
+    useProject.mockReturnValue({
+      ...withSweep(player({
+        status: 'playing', sweep: { id: 'grow', label: 'Grow', frames: 2, duration_ms: 2000 }, frames: FRAMES,
+      })),
+      parts: [{ type: 'body', url: '/static/body.glb' }],
+    })
+    render(<StudioMainView />)
+    expect(screen.queryByTestId('model-info')).not.toBeInTheDocument()
+  })
+
+  it('shows the model info again once the sweep is stopped', () => {
+    useProject.mockReturnValue({ ...withSweep(player()), parts: [{ type: 'body', url: '/static/body.glb' }] })
+    render(<StudioMainView />)
+    expect(screen.getByTestId('model-info')).toBeInTheDocument()
+  })
+
+  it('hides the prerendered-preview badge while a sweep is on the stage', () => {
+    previewState.current = { url: '/models/demo.glb', commonsPin: 'abcdef1234' }
+    useProject.mockReturnValue(withSweep(player({
+      status: 'paused', sweep: { id: 'grow', label: 'Grow', frames: 2, duration_ms: 2000 }, frames: FRAMES,
+    })))
+    render(<StudioMainView />)
+    expect(screen.queryByTestId('prerendered-preview-badge')).not.toBeInTheDocument()
+  })
+})

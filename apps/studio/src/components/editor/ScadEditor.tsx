@@ -326,7 +326,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
   return (
     <div className="flex flex-col h-full border-r border-border">
       {error && (
-        <div className="px-3 py-1.5 text-xs bg-destructive/15 text-destructive">
+        <div className="px-3 py-1.5 text-xs bg-destructive/15 text-destructive-readable">
           {error}
           <button type="button" onClick={() => setError(null)} className="ml-2 underline">dismiss</button>
         </div>
@@ -360,7 +360,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
                   <span className="truncate flex-1">{f.path}</span>
                   <button
                     type="button"
-                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-destructive focus-visible:opacity-100"
+                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-destructive-readable focus-visible:opacity-100"
                     onClick={(e: React.MouseEvent<HTMLButtonElement>) => handleDeleteFile(f.path, e)}
                     title="Delete file"
                   >

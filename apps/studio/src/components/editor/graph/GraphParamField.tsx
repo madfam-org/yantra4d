@@ -143,7 +143,7 @@ function LiteralInput({ nodeId, name, spec, value, onLiteral }: {
           }
         }}
       />
-      {jsonError && <div className="text-[10px] text-destructive">{t('graph.json_invalid')}</div>}
+      {jsonError && <div className="text-[10px] text-destructive-readable">{t('graph.json_invalid')}</div>}
     </div>
   )
 }
@@ -250,7 +250,7 @@ function ExpressionInput({ nodeId, name, value, checkExpression, manifestIds, on
         onChange={(e) => { setDraft(e.target.value); onExpression(e.target.value) }}
       />
       {check.error ? (
-        <div className="text-[10px] text-destructive">{check.error}</div>
+        <div className="text-[10px] text-destructive-readable">{check.error}</div>
       ) : (
         <div className="text-[10px] text-muted-foreground">= {String(check.value)}</div>
       )}
@@ -260,7 +260,7 @@ function ExpressionInput({ nodeId, name, value, checkExpression, manifestIds, on
         </button>
       ))}
       {unknown.length > 0 && (
-        <div className="text-[10px] text-destructive">{t('graph.not_a_manifest_parameter', { ids: unknown.join(', ') })}</div>
+        <div className="text-[10px] text-destructive-readable">{t('graph.not_a_manifest_parameter', { ids: unknown.join(', ') })}</div>
       )}
     </div>
   )
@@ -298,7 +298,7 @@ export default function GraphParamField(props: GraphParamFieldProps) {
   return (
     <div className="py-1 border-b border-border/50 last:border-b-0" data-testid={`graph-param-row-${nodeId}-${name}`}>
       <div className="flex items-center gap-1.5 mb-0.5">
-        <span className={`font-mono text-[11px] ${issue ? 'text-destructive font-semibold' : ''}`}>{name}</span>
+        <span className={`font-mono text-[11px] ${issue ? 'text-destructive-readable font-semibold' : ''}`}>{name}</span>
         <span className="text-[10px] text-muted-foreground">{spec.kind}</span>
         {(canBind || canExpress) && (
           <select
@@ -356,8 +356,8 @@ export default function GraphParamField(props: GraphParamFieldProps) {
         />
       )}
 
-      {issue && <div className="text-[10px] text-destructive" role="alert">{issue.message}</div>}
-      {!issue && literalHint && <div className="text-[10px] text-destructive">{literalHint}</div>}
+      {issue && <div className="text-[10px] text-destructive-readable" role="alert">{issue.message}</div>}
+      {!issue && literalHint && <div className="text-[10px] text-destructive-readable">{literalHint}</div>}
     </div>
   )
 }

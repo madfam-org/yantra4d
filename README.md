@@ -39,7 +39,9 @@ Render caches are scoped to published renderer builds; see [release cache identi
 
 [Native dropdown values](docs/guides/troubleshooting.md#numeric-dropdowns-change-native-geometry) retain the declared numeric or string option type; direct CLI comparisons must also match the platform checkbox encoding.
 
-[Viewer resource ownership](docs/architecture/viewer-resource-ownership.md) documents the 32 MiB/16-entry CPU cache, per-consumer geometry, GLTF and animated-grid cleanup, and the limits of these budgets.
+[Factory preset archives](docs/reference/factory-preset-archive.md) provide an opt-in local GLB/WebP and committed-SVG feed bound to exact public commons commits, requested/resolved parameters and explicit coordinate frames.
+
+[Viewer resource ownership](docs/architecture/viewer-resource-ownership.md) documents the separate 32 MiB/16-entry artifact and assembly caches, per-consumer geometry, GLTF and animated-grid cleanup, and the limits of these budgets.
 
 [Publication source acceptance](docs/operations/release-source-gate.md) describes the exact-main CI gate, stale-source pin refusal and runtime verification boundary.
 
@@ -85,12 +87,12 @@ Counts below are generated from the manifests, not maintained by hand — see
 
 | | |
 | :-- | --: |
-| Cartridges | 512 |
-| With declared CDG interfaces | 502 |
-| Carrying an explicit license | 512 |
+| Cartridges | 626 |
+| With declared CDG interfaces | 540 |
+| Carrying an explicit license | 626 |
 | Dual-engine (CadQuery B-Rep + OpenSCAD CSG) | 20 |
-| Distinct external standards referenced | 416 |
-| Licensed CERN-OHL-W-2.0 | 512 of 512 |
+| Distinct external standards referenced | 468 |
+| Licensed CERN-OHL-W-2.0 | 626 of 626 |
 
 <!-- END COMMONS_COUNTS -->
 
@@ -213,7 +215,14 @@ docker compose up --build
 ```
 Open [localhost:3000](http://localhost:3000) to enter the Studio.
 
+The compose stack runs with authentication off and renders as the top tier, so every Commons cartridge, CadQuery and graph ones included, renders out of the box. `SELF_HOST_TIER` (default `premium`) sets that tier; `SELF_HOST_TIER=guest docker compose up` shows the free limits instead. Because authentication is off, every port is published on `127.0.0.1` only, so the stack answers this machine alone. To serve it to other people, turn authentication on and put it behind your own proxy first: see [docs/AUTH.md](docs/AUTH.md).
+
 ---
+
+## Model Context Protocol
+
+Search the public project catalog from a local MCP client. See the
+[Yantra4D MCP setup](scripts/mcp-server/README.md).
 
 ## 🤝 Community & License
 Yantra4D is licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**. Our hyperobjects are always released under the **CERN-OHL-W-2.0** (Weakly Reciprocal) open hardware license.
@@ -223,3 +232,7 @@ Yantra4D is licensed under the **GNU Affero General Public License v3.0 (AGPLv3)
 Shared configuration links preserve Unicode text through JSON escapes and retain legacy decoding. See the [share-link contract and limits](docs/guides/troubleshooting.md#shareable-urls).
 
 Viewer artifact loading has independent completion and lifecycle guarantees. See [blank-viewer diagnostics and shared STL task ownership](docs/guides/troubleshooting.md#blank-viewer--no-stl); render completion alone does not prove canvas delivery.
+
+## Capability inventory
+
+[Capability inventory](docs/capability-inventory.json) lists source-reviewed user tasks, entry points and supporting implementation. Coverage is partial.

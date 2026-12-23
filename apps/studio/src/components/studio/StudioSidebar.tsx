@@ -8,6 +8,7 @@ import AssemblyEditorPanel from '../assembly-editor/AssemblyEditorPanel'
 import WorksWithPanel from './WorksWithPanel'
 import RenderPlacementControl from './RenderPlacementControl'
 import PrintPanel from './PrintPanel'
+import AnimationPanel from './AnimationPanel'
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet"
@@ -15,6 +16,9 @@ import { Square, RotateCcw, Menu, Wrench, Settings2, AreaChart, Download, Sparkl
 import { useProject } from '../../contexts/project/ProjectProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useTier } from '../../hooks/system/useTier'
+import { useUpgradePrompt } from '../../hooks/system/useUpgradePrompt'
+import { isAuthEnabled } from '../../contexts/auth/AuthProvider'
+import { manifestSweeps, type SweepDefinition } from '../../lib/sweeps'
 import { canWriteCartridge, useProjectMeta } from '../../hooks/project/useProjectMeta'
 
 interface ActionDockProps {
@@ -33,7 +37,7 @@ function ActionDock({ compareMode, onToggleCompare }: ActionDockProps) {
           variant={compareMode ? "default" : "outline"}
           size="sm"
           onClick={onToggleCompare}
-          className="w-full gap-1.5 h-9 text-xs"
+          className="w-full gap-1.5 min-h-[44px] lg:min-h-9 lg:h-9 text-xs"
         >
           <Copy className="h-3.5 w-3.5" />
           {compareMode ? t('btn.exit_compare') : t('btn.compare')}
@@ -60,9 +64,11 @@ function ActionDock({ compareMode, onToggleCompare }: ActionDockProps) {
         )}
       </Button>
 
-      <div className="grid grid-cols-2 gap-2 text-xs">
+      {/* Two rows of whole labels: three controls on one row clipped "Run
+          Verification Suite" at every sidebar width. */}
+      <div className="flex flex-wrap gap-2 text-xs">
         {loading ? (
-          <Button variant="destructive" onClick={handleCancelGenerate} className="w-full gap-1.5 h-9 text-xs">
+          <Button variant="destructive" onClick={handleCancelGenerate} className="w-full gap-1.5 min-h-[44px] lg:min-h-9 lg:h-9 text-xs">
             <Square className="h-3.5 w-3.5" />
             {t("btn.cancel")}
           </Button>
@@ -71,29 +77,65 @@ function ActionDock({ compareMode, onToggleCompare }: ActionDockProps) {
             variant="outline"
             onClick={() => handleGenerate(true)}
             disabled={constraintErrors as unknown as boolean}
-            className="w-full h-9 text-xs"
+            className="flex-1 basis-32 min-h-[44px] lg:min-h-9 h-auto whitespace-normal px-2 py-1.5 leading-tight text-xs"
             title={t("tooltip.force_gen")}
           >
             {t("btn.force_gen")}
           </Button>
         )}
 
-        <div className="flex gap-2">
-          <Button
+        <Button
             variant="secondary"
             onClick={handleVerify}
             disabled={loading || parts.length === 0}
-            className="flex-1 h-9 text-xs gap-1.5"
+            className="flex-1 basis-32 min-h-[44px] lg:min-h-9 h-auto whitespace-normal px-2 py-1.5 leading-tight text-xs gap-1.5"
             title={t("tooltip.verify")}
           >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only">{t("btn.verify")}</span>
-          </Button>
-          <Button variant="outline" size="icon" onClick={handleReset} className="h-9 w-9 shrink-0" title={t("btn.reset")}>
-            <RotateCcw className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{t("btn.verify")}</span>
+        </Button>
+        <Button variant="outline" size="icon" onClick={handleReset} className="h-11 w-11 lg:h-9 lg:w-9 shrink-0" title={t("btn.reset")}>
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">{t("btn.reset")}</span>
+        </Button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The cartridge's parameter sweeps (manifest `animations[]`), with playback
+ * gated the way the API gates it: the tier's `animation` feature. Limits the
+ * Studio has not loaded fail closed, except with auth off, where the API
+ * decides (local dev seats the developer at the top tier).
+ */
+function SweepSection() {
+  const { manifest, mode, getLabel, sweep } = useProject()
+  const { limits } = useTier()
+  const { triggerUpgradePrompt } = useUpgradePrompt()
+  const { language, t } = useLanguage()
+
+  const sweeps = manifestSweeps(manifest)
+  if (!sweep || sweeps.length === 0) return null
+
+  const canPlay = limits ? (limits as Record<string, unknown>).animation === true : !isAuthEnabled
+  const modes = (manifest as { modes?: Array<Record<string, unknown>> }).modes ?? []
+  const modeLabelOf = (modeId: string) => {
+    const m = modes.find(x => x.id === modeId)
+    return m ? getLabel(m as never, 'label', language) : modeId
+  }
+
+  return (
+    <div className="border-t border-border pt-4">
+      <AnimationPanel
+        sweeps={sweeps}
+        player={sweep}
+        canPlay={canPlay}
+        onLocked={() => triggerUpgradePrompt(t('sweep.feature_name'), { alternatives: [t('sweep.free_alt_sliders')] })}
+        labelOf={(s: SweepDefinition) => getLabel(s as never, 'label', language)}
+        currentMode={mode}
+        modeLabelOf={modeLabelOf}
+      />
     </div>
   )
 }
@@ -104,12 +146,26 @@ interface ModeTabsProps {
 
 function ModeTabs({ className }: ModeTabsProps) {
   const { manifest, mode, setMode, getLabel } = useProject()
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
 
   if (!manifest.modes || manifest.modes.length <= 1) return null
 
+  // The keyboard contract of role="tablist": one tab stop, arrows move and select.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const ids = manifest.modes.map((m: Record<string, unknown>) => m.id as string)
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1
+      : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    const next = e.key === 'Home' ? 0
+      : e.key === 'End' ? ids.length - 1
+      : step ? (ids.indexOf(mode as string) + step + ids.length) % ids.length : -1
+    if (next < 0) return
+    e.preventDefault()
+    setMode(ids[next])
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus()
+  }
+
   return (
-    <div className={`w-full mt-2 ${className || ''}`} role="tablist" aria-label="Mode selection">
+    <div className={`w-full mt-2 ${className || ''}`} role="tablist" aria-label={t('sidebar.modes')} data-testid="mode-tabs" onKeyDown={onKeyDown}>
       <div
         className="grid w-full h-auto min-h-10 bg-transparent gap-1 rounded-md p-1"
         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 7rem), 1fr))' }}
@@ -118,18 +174,20 @@ function ModeTabs({ className }: ModeTabsProps) {
           <button
             key={m.id as string}
             role="tab"
+            type="button"
             aria-selected={mode === m.id}
+            tabIndex={mode === m.id ? 0 : -1}
             onClick={() => setMode(m.id as string)}
-            className={`min-w-0 min-h-[40px] whitespace-normal [overflow-wrap:anywhere] leading-tight flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs rounded-md transition-all border ${
+            className={`min-w-0 min-h-[40px] whitespace-normal [overflow-wrap:anywhere] leading-tight flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs rounded-md transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               mode === m.id
-                ? 'bg-primary/10 text-primary border-primary/20'
+                ? 'bg-primary/10 text-primary-readable border-primary/20'
                 : 'border-transparent text-muted-foreground hover:bg-muted/50'
             }`}
           >
             {m.svg ? (
               <>
                 <span className="flex items-center justify-center opacity-70" dangerouslySetInnerHTML={{ __html: m.svg as string }} />
-                <span className="hidden md:inline-block font-medium">{getLabel(m as never, 'label', language)}</span>
+                <span className="min-w-0 font-medium">{getLabel(m as never, 'label', language)}</span>
               </>
             ) : (
               <span className="min-w-0 font-medium">{getLabel(m as never, 'label', language)}</span>
@@ -203,22 +261,23 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
   return (
     <Tabs defaultValue="config" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div className="px-4 pt-4 pb-2 bg-background/95 backdrop-blur z-20">
-        <TabsList className="grid w-full grid-cols-4 h-11 bg-muted/60">
-          <TabsTrigger value="config" className="flex items-center gap-2 text-xs">
-            <Settings2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Design</span>
+        {/* On desktop the collapse button sits at the end of this row. */}
+        <TabsList className="grid w-full lg:w-[calc(100%-2.25rem)] grid-cols-4 h-auto min-h-[52px] bg-muted/60">
+          <TabsTrigger value="config" className="flex flex-col gap-0.5 px-1 text-xs">
+            <Settings2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 max-w-full truncate leading-tight">{t('sidebar.tab.design')}</span>
           </TabsTrigger>
-          <TabsTrigger value="view" className="flex items-center gap-2 text-xs">
-            <AreaChart className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">View</span>
+          <TabsTrigger value="view" className="flex flex-col gap-0.5 px-1 text-xs">
+            <AreaChart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 max-w-full truncate leading-tight">{t('sidebar.tab.view')}</span>
           </TabsTrigger>
-          <TabsTrigger value="analysis" className="flex items-center gap-2 text-xs">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">BOM</span>
+          <TabsTrigger value="analysis" className="flex flex-col gap-0.5 px-1 text-xs">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 max-w-full truncate leading-tight">{t('sidebar.tab.bom')}</span>
           </TabsTrigger>
-          <TabsTrigger value="export" className="flex items-center gap-2 text-xs">
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Export</span>
+          <TabsTrigger value="export" className="flex flex-col gap-0.5 px-1 text-xs">
+            <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 max-w-full truncate leading-tight">{t('sidebar.tab.export')}</span>
           </TabsTrigger>
         </TabsList>
         <ModeTabs className="hidden lg:block" />
@@ -266,6 +325,8 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
               onParamLeave={() => setHoveredParamId(null)}
             />
           </div>
+
+          <SweepSection />
 
           {worksWithSlug && (
             <div className="border-t border-border pt-4">
@@ -375,8 +436,9 @@ export default function StudioSidebar({ compareMode, onToggleCompare, variant, o
           {onCollapse && (
             <button
               onClick={onCollapse}
-              className="absolute top-2 right-2 z-30 p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              aria-label="Collapse sidebar"
+              className="absolute top-6 right-2 z-30 flex h-9 w-9 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+              title={t('sidebar.collapse')}
+              aria-label={t('sidebar.collapse')}
               aria-expanded={true}
             >
               <PanelLeftClose className="h-4 w-4" />
@@ -414,20 +476,24 @@ export default function StudioSidebar({ compareMode, onToggleCompare, variant, o
             </SheetTrigger>
             <SheetContent side="bottom" className="max-h-[90dvh] phone-landscape:max-h-[75dvh] p-0 flex flex-col gap-0 pb-safe">
               <div className="mx-auto mt-3 mb-2 h-1 w-10 rounded-full bg-muted-foreground/30 shrink-0" aria-hidden="true" />
-              <SheetTitle className="sr-only">Controls</SheetTitle>
+              <SheetTitle className="sr-only">{t('sidebar.controls')}</SheetTitle>
               <SheetDescription className="sr-only">
                 {t('a11y.controls_description')}
               </SheetDescription>
               <div className="flex-1 min-h-0 relative flex flex-col">
-                <SidebarContent />
+                {/* The same Compare control as the desktop dock: without these
+                    props a phone had no way into compare at all. */}
+                <SidebarContent compareMode={compareMode} onToggleCompare={onToggleCompare} />
               </div>
             </SheetContent>
           </Sheet>
           {/* Quick mode tabs visible on mobile bar */}
           <Tabs value={mode} onValueChange={setMode} className="flex-1">
-            <TabsList className="grid h-auto w-full" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 7rem), 1fr))' }}>
+            <TabsList aria-label={t('sidebar.modes')} className="grid h-auto w-full" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 7rem), 1fr))' }}>
               {manifest.modes.map((m: Record<string, unknown>) => (
-                <TabsTrigger key={m.id as string} value={m.id as string} className="min-w-0 min-h-[44px] whitespace-normal [overflow-wrap:anywhere] text-xs" title={getLabel(m as never, 'label', language)}>
+                // Radix points aria-controls at a TabsContent; here the panel is the
+                // 3D stage, so there is no such id to name.
+                <TabsTrigger key={m.id as string} value={m.id as string} aria-controls={undefined} className="min-w-0 min-h-[44px] whitespace-normal [overflow-wrap:anywhere] text-xs" title={getLabel(m as never, 'label', language)}>
                   {getLabel(m as never, 'label', language)}
                 </TabsTrigger>
               ))}

@@ -41,14 +41,20 @@ def list_projects():
     # ...
 ```
 
-### `@require_role(role)`
+### `@require_platform_admin`
 
-Requires a specific role claim in the token. Must be used after `@require_auth`. Returns HTTP 403 if the user does not have the specified role.
+Requires a platform administrator: the verified token's boolean `is_admin`
+claim, exactly `true` (`middleware.auth.is_platform_admin`). Includes
+`@require_auth`. Returns HTTP 403 otherwise.
+
+The `roles` claim is not consulted. Janua puts the caller's organization
+membership roles there (`owner`, `admin`, `member`, or a name the organization
+chose), so a role string describes the caller's standing in their own
+organization, not on this platform.
 
 ```python
 @app.route("/api/admin/users")
-@require_auth
-@require_role("admin")
+@require_platform_admin
 def admin_list_users():
     # ...
 ```
@@ -72,7 +78,7 @@ def export_step_file():
 | `guest` | 0 | anonymous visitors | — |
 | `essentials` | 1 | signed in, no subscription | `basic` |
 | `pro` | 2 | paid | — |
-| `premium` | 3 | ecosystem bundle / staff | **`madfam`** |
+| `premium` | 3 | paid (sold as Studio, plan `yantra4d_studio`), staff and operator grants; no ecosystem bundle is sold (2026-11-26) | **`madfam`** |
 
 Per [ADR-006](https://github.com/madfam-org/internal-devops/blob/main/decisions/adr-006-entitlement-claim-and-tier-naming.md)
 Decision 4 the top tier is `premium`; `madfam` was a company name doing duty as
@@ -89,9 +95,10 @@ per alias**, not once per request.
 
 Every *output* is canonical: `/api/me` (`tier` and `entitlement.resolved_tier`),
 `X-RateLimit-Tier`, `/api/tiers`, and the 403 upsell copy all say `premium`.
-The one deliberate exception is the **checkout plan id**: the SKU dhanam
-registered is still `yantra4d_madfam`, it lives in tulana's catalog rather than
-in this repo, and `apps/studio/src/lib/billing.ts` maps tier to plan id through
+The one deliberate exception is the **checkout plan id**: the top tier is sold
+as `yantra4d_studio` in Dhanam's catalogue (2026-11-26; the old
+`yantra4d_madfam` id is retired), the plan id lives in that catalogue rather
+than in this repo, and `apps/studio/src/lib/billing.ts` maps tier to plan id through
 an explicit table rather than deriving one from the other (ADR-006 Decision 5 —
 never pass the plan id as the tier).
 
@@ -337,7 +344,7 @@ action — and on these channels there is no privileged action to reach.
 |---|---|---|---|
 | `POST /api/render-cancel` `{request_id}` | Yes, with the id | `yantra4d:render` on machine tokens | Every job of that one render request, including its not-yet-queued parts |
 | `POST /api/render-cancel` `{job_ids:[…]}` | Yes, with the ids | `yantra4d:render` on machine tokens | Exactly those jobs |
-| `POST /api/render-cancel` `{all:true}` | **No** — 401 | `@require_role("admin")` | Every render on the box, for every user |
+| `POST /api/render-cancel` `{all:true}` | **No** — 401 | `@require_platform_admin` | Every render on the box, for every user |
 | `POST /api/render-cancel` with no target | — | — | Nothing: **400** `cancel_target_required` |
 
 ### Why a target is required
@@ -413,7 +420,7 @@ A beacon carries no `Authorization` header; it cannot. That is fine, and it is
 the capability model doing its job: the beacon cancels only ids the server
 itself published on this client's own stream, so an anonymous unload can stop
 its own render and nothing else. `{"all": true}` over a beacon is still refused,
-by the same `@require_role("admin")` as every other caller.
+by the same `@require_platform_admin` as every other caller.
 
 The endpoint therefore parses the body as JSON regardless of `Content-Type`
 (`routes/engine/render.py::_cancel_body`): a beacon's type is whatever Blob it
@@ -494,7 +501,7 @@ Checked in order by `can_view_project()`
 1. the top tier — `resolve_tier(claims) == "premium"` (`TOP_TIER`, derived from
    the hierarchy rather than spelled out), which includes anyone seated there by
    `TIER_OVERRIDES` and anyone whose token still says `madfam`;
-2. the `admin` role on the token;
+2. the platform-admin claim on the token (`is_admin: true`);
 3. `PROJECT_ACCESS_GRANTS`, a JSON object mapping slug to allowed emails:
    `{"acme-bracket": ["someone@example.com"]}`.
 
@@ -503,14 +510,16 @@ Anonymous callers never qualify — there is no identity to check.
 ### What is gated
 
 Project listing (private entries are dropped before the `unlisted` filter),
-manifest, meta, parts, storefront and share, downloads and exports, render /
+catalog search and facets (`/api/catalog/search`, `/api/catalog/facets`: private
+entries leave the results, the facet counts and `catalog_count`), manifest, meta, parts, storefront and share, downloads and exports, render /
 render-stream / render-cancel, verify, bom / datasheet / assembly / animations /
 cart, fork, editor and git routes, analysis, simulation, the Cotiza export, the
 analytics summary, and `/static/<slug>_preview_*` render artifacts.
 
 Responses that depend on who is asking are never shared-cached: the private
-manifest is served `private, no-store` with no ETag, and the project list drops
-to `private, no-store` as soon as any project in it is private.
+manifest is served `private, no-store` with no ETag, and the project list and
+the catalog search and facets drop to `private, no-store` as soon as any project
+in the catalogue is private.
 
 The `/static` gate is a `before_request` hook, so it runs ahead of the view on
 every request to that prefix — including a conditional or ranged one. An
@@ -570,9 +579,11 @@ lets the tier-enforcement tests keep seeing 403s.
 
 That leaves a real harness stuck: the nightly browser audit
 (`apps/studio/e2e/tests/23-browser-audit`) exists to drive real renders, and
-gridfinity's default `bin` mode is CadQuery, which `guest` may not use
-(`apps/api/tiers.json`). Before this variable every one of those renders was
-refused and the studio answered with its upgrade prompt.
+gridfinity's default `bin` mode is CadQuery, which `guest` may not use outright
+(`apps/api/tiers.json`; since 2026-11-20 a guest gets only 3 metered Commons
+re-renders a day, see docs/guides/rate-limiting.md). Before this variable every
+one of those renders was refused and the studio answered with its upgrade
+prompt.
 
 `HARNESS_TIER` is the explicit way to say so:
 
@@ -601,6 +612,15 @@ AUTH_ENABLED=false HARNESS_TIER=premium python app.py
   when auth is ON and a token is present; a harness running with
   `AUTH_ENABLED=false` sends no token and has no identity to match. The two are
   mutually exclusive by construction.
+
+Self-hosting uses the same switch. `docker-compose.yml` runs auth off and sets
+`HARNESS_TIER=${SELF_HOST_TIER:-premium}`, so a self-hosted install renders
+CadQuery and graph cartridges out of the box (owner ruling C8, 2026-11-22). The
+safety rules above are unchanged: it does nothing once `AUTH_ENABLED` is true.
+Because an auth-off stack at the top tier runs any cartridge for anyone who can
+reach it, the compose file publishes every port on `127.0.0.1` only.
+`apps/api/tests/unit/test_self_host_compose.py` pins that the compose default
+names a tier with both engines.
 
 Implemented by `harness_tier_override()` in
 `apps/api/services/core/tier_service.py`; both directions are pinned by
@@ -686,6 +706,32 @@ Symptoms map one-to-one:
 | a CORS error on `/api/v1/oauth/token` | no active client lists the Studio origin among its redirect URIs |
 | `invalid_redirect_uri` | the registered URI differs from the one sent (path, slash, scheme) |
 
+### The admin panel's Janua client
+
+`admin.yantra4d.com` signs people in with the same hosted flow and the same
+module, as its **own** public client, `yantra4d-admin`. It is declared in
+`janua.admin-client.yaml`, checked by the same script, and differs from the
+Studio's in one way: the admin handles the return on a path, so its redirect
+URIs are `https://admin.yantra4d.com/auth/callback` and
+`http://localhost:5174/auth/callback`.
+
+The client was registered on 2026-12-23 with
+`enclii secrets provision oidc --platform yantra4d-admin` under the operator's
+Enclii admin session. Its id is pinned in the manifest and in enclii's
+`config/ecosystem-oidc-provision.yaml`. Without the pin the admin's image build
+fails, and `deploy.yml` commits no digests when any app's build fails.
+
+Until December 2026 the login page embedded `@janua/ui`'s form. Its Google,
+GitHub and Janua buttons opened `/api/v1/auth/oauth/<provider>`, which is a 404;
+the client id was unknown to Janua; and the admin's API calls looked for the
+token in `sessionStorage` while the SDK keeps it in `localStorage`. The page now
+has one button. Google and GitHub appear on Janua's own page if they are ever
+configured there, with no change here.
+
+Being signed in is not being an administrator: the API decides that from the
+token's `is_admin` claim (see [`@require_platform_admin`](#require_platform_admin)), and the admin
+shows its error when a request is refused.
+
 ---
 
 ## Operator playbook: private projects and tier overrides
@@ -711,7 +757,9 @@ Symptoms map one-to-one:
 4. Verify without touching a secret (`<private-slug>` is any slug listed in
    `PRIVATE_PROJECTS`): `curl -s -o /dev/null -w '%{http_code}'
    https://api.yantra4d.com/api/projects/<private-slug>/manifest` → `403`
-   anonymously; the same request with an authorized bearer → `200`; the Studio
+   anonymously; the same request with an authorized bearer → `200`;
+   `curl -s 'https://api.yantra4d.com/api/catalog/search?q=<private-slug>'`
+   → `"total": 0` anonymously; the Studio
    at `/project/<private-slug>` shows the locked screen anonymously and renders
    after an authorized sign-in.
 
@@ -779,8 +827,8 @@ way. See [JWKS Caching](#jwks-caching).
 
 ### Token missing role or tier claims
 
-**Symptom**: `@require_role` or `@require_tier` returns 403 even for users who should have access.
+**Symptom**: `@require_platform_admin` or `@require_tier` returns 403 even for users who should have access.
 
-**Cause**: The Janua OAuth client may not be configured to include custom claims in the token.
+**Cause**: The token does not carry `is_admin: true` (set by Janua for platform administrators only) or the expected tier claim.
 
-**Fix**: Verify the OAuth client configuration in Janua includes the `role` and `tier` claims in the token scope or custom claims mapping.
+**Fix**: Confirm the account is a platform administrator in Janua, and that the OAuth client configuration includes the tier claim.

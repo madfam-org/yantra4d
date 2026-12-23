@@ -23,7 +23,7 @@
     "@astrojs/react": "^6.0.2",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
-    "astro": "^7.2.10",
+    "astro": "^7.3.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "three": "^0.182.0"
@@ -77,6 +77,11 @@
     "minimatch@10.2.4": {
       "brace-expansion": "^5.0.6"
     },
-    "tmp": "^0.2.7"
+    "tmp": "^0.2.7",
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0",
+      "domutils": "^4.1.0"
+    }
   }
 }

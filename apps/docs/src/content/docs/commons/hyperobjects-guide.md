@@ -118,6 +118,7 @@ The `domain` field categorizes the hyperobject:
 | `wearable` | Garment closures, carry hardware, body-worn fittings |
 | `consumer-electronics` | Personal computing and communication devices, including dual-screen and foldable geometry |
 | `soft-robotics` | Pneumatic and compliant actuators |
+| `music` | Musical instruments, their parts, and accessories for playing or keeping them |
 | `hybrid` | Cross-domain designs |
 
 `consumer`, `electronics` and `play` are also accepted, but only because a handful of

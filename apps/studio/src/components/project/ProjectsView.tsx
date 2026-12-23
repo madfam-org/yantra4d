@@ -10,6 +10,7 @@ import {
 import { apiFetch } from '../../services/core/apiClient'
 import { getApiBase } from '../../services/core/backendDetection'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
+import { facetValueLabel } from '../../lib/facetLabels'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
@@ -128,25 +129,14 @@ type FacetKey = 'domain' | 'geometry_type' | 'standard' | 'material' | 'difficul
 
 const FACET_ORDER: FacetKey[] = ['domain', 'geometry_type', 'standard', 'material', 'difficulty', 'engine']
 
-/**
- * Material-awareness facet values are raw capability-flag names from the API
- * (stable, used verbatim as the `material` query param). Map each to a localized
- * chip label; unknown / non-material facet values fall through to the raw value.
- */
-const MATERIAL_CAPABILITY_I18N: Record<string, string> = {
-  tolerance_by_material: 'projects.filter.material.tolerance_by_material',
-  shrinkage_compensation: 'projects.filter.material.shrinkage_compensation',
-  recycled_material_toggle: 'projects.filter.material.recycled_material_toggle',
-}
-
 /** API sort values keyed by the select control value. */
 const SORT_OPTIONS = ['name', 'recent', 'complexity'] as const
 type SortOption = (typeof SORT_OPTIONS)[number]
 
 const DIFFICULTY_COLORS: Record<string, string> = {
-  beginner: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  intermediate: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-  advanced: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+  beginner: 'text-success',
+  intermediate: 'text-warning',
+  advanced: 'text-destructive-readable',
 }
 
 const EMPTY_FACETS: CatalogFacets = {
@@ -157,14 +147,6 @@ const EMPTY_FACETS: CatalogFacets = {
   standard: [],
   material: [],
   tag: [],
-}
-
-/** Deterministic neutral gradient tile for missing/broken thumbnails. */
-function placeholderGradient(seed: string): string {
-  let hash = 0
-  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) & 0xffff
-  const hue = hash % 360
-  return `linear-gradient(135deg, hsl(${hue} 45% 82%), hsl(${(hue + 40) % 360} 45% 68%))`
 }
 
 /** Number of grid columns for a given container width (mobile-first: 1→4). */
@@ -203,17 +185,16 @@ function FacetSection({ facetKey, title, values, active, onToggle }: FacetSectio
       <ul className="flex flex-wrap gap-1.5">
         {shown.map((fv) => {
           const isActive = active.includes(fv.value)
-          // Material facet values are raw capability flags → show a localized label;
-          // every other facet renders its value verbatim.
-          const labelKey = facetKey === 'material' ? MATERIAL_CAPABILITY_I18N[fv.value] : undefined
-          const label = labelKey ? t(labelKey) : fv.value
+          // Coded facet values (domain, geometry, difficulty, engine, material)
+          // get a localized label; `standard` is author text, shown as written.
+          const label = facetValueLabel(facetKey, fv.value, t)
           return (
             <li key={fv.value}>
               <button
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onToggle(facetKey, fv.value)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs lg:min-h-0 lg:px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isActive
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
@@ -234,7 +215,7 @@ function FacetSection({ facetKey, title, values, active, onToggle }: FacetSectio
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-2 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+          className="mt-2 min-h-[44px] lg:min-h-0 text-xs font-medium text-primary-readable underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
         >
           {expanded ? t('projects.filter.show_less') : t('projects.filter.show_more')}
         </button>
@@ -287,31 +268,30 @@ function ProjectCard({ project, displayName, description, t }: ProjectCardProps)
       className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Card className="flex h-full flex-col overflow-hidden transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:shadow-md">
-        <div className="relative aspect-video overflow-hidden bg-muted">
+        <div className={`relative aspect-video overflow-hidden ${showImage ? 'bg-plate' : 'bg-muted'}`}>
           {showImage ? (
             <img
               src={project.thumbnail}
               alt={displayName}
               loading="lazy"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
               onError={() => setThumbFailed(true)}
             />
           ) : (
             <div
               aria-hidden="true"
-              className="flex h-full w-full items-center justify-center text-3xl font-bold text-white/90"
-              style={{ backgroundImage: placeholderGradient(project.slug) }}
+              className="flex h-full w-full items-center justify-center text-3xl font-semibold text-muted-foreground"
             >
               {initial}
             </div>
           )}
           {project.difficulty && (
             <span
-              className={`absolute right-2 top-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                DIFFICULTY_COLORS[project.difficulty] || 'bg-muted text-foreground'
+              className={`absolute right-2 top-2 inline-flex items-center rounded-full border border-border bg-card px-2 py-0.5 text-xs font-medium ${
+                DIFFICULTY_COLORS[project.difficulty] || 'text-foreground'
               }`}
             >
-              {t(`projects.filter.difficulty.${project.difficulty}`) || project.difficulty}
+              {facetValueLabel('difficulty', project.difficulty, t)}
             </span>
           )}
         </div>
@@ -325,15 +305,15 @@ function ProjectCard({ project, displayName, description, t }: ProjectCardProps)
               {geometry.map((g) => (
                 <span
                   key={`g-${g}`}
-                  className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                  className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
                 >
-                  {g}
+                  {facetValueLabel('geometry_type', g, t)}
                 </span>
               ))}
               {standards.map((s) => (
                 <span
                   key={`s-${s}`}
-                  className="inline-flex items-center rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                  className="inline-flex items-center rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-foreground"
                 >
                   {s}
                 </span>
@@ -357,6 +337,29 @@ function CardSkeleton() {
       </div>
     </div>
   )
+}
+
+function ResultsSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="grid gap-4"
+      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 15rem), 1fr))' }}
+    >
+      {Array.from({ length: 8 }).map((_, i) => (
+        <CardSkeleton key={i} />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The element the grid scrolls in: the picker page itself (App marks it with
+ * `data-scroll-root`), so the page has one scrollbar and a phone never traps a
+ * swipe in a box inside the page. Without that ancestor the grid is its own.
+ */
+function scrollRootOf(el: HTMLElement | null): HTMLElement | null {
+  return el?.closest<HTMLElement>('[data-scroll-root]') ?? el
 }
 
 const EMPTY_ACTIVE: Record<FacetKey, string[]> = {
@@ -392,6 +395,9 @@ export default function ProjectsView() {
 
   const gridScrollRef = useRef<HTMLDivElement>(null)
   const [columns, setColumns] = useState(1)
+  // Height of what sits above the grid inside the scroll root (title, search,
+  // filters): the virtualizer subtracts it to know which rows are on screen.
+  const [scrollMargin, setScrollMargin] = useState(0)
 
   // Debounce the search box → drives the API `q` param.
   useEffect(() => {
@@ -532,13 +538,9 @@ export default function ProjectsView() {
     [t],
   )
 
-  // Localize a facet value for display (active-filter pills). Only the material
-  // facet carries coded values; everything else is already human-readable.
-  const facetValueLabel = useCallback(
-    (facet: FacetKey, value: string) => {
-      const key = facet === 'material' ? MATERIAL_CAPABILITY_I18N[value] : undefined
-      return key ? t(key) : value
-    },
+  // Localize a facet value for display (active-filter pills), as the chips do.
+  const pillValueLabel = useCallback(
+    (facet: FacetKey, value: string) => facetValueLabel(facet, value, t),
     [t],
   )
 
@@ -549,6 +551,19 @@ export default function ProjectsView() {
 
   const cappedCarouselProjects = useMemo(() => results.slice(0, CAROUSEL_CAP), [results])
 
+  const gridShown = !browseByStandard && viewMode === 'grid' && !error && results.length > 0
+
+  // Load the next page as the reader nears the end of the list.
+  useEffect(() => {
+    const root = scrollRootOf(gridScrollRef.current)
+    if (!root) return
+    const onScroll = () => {
+      if (root.scrollHeight - root.scrollTop - root.clientHeight < 400) loadMore()
+    }
+    root.addEventListener('scroll', onScroll, { passive: true })
+    return () => root.removeEventListener('scroll', onScroll)
+  }, [gridShown, loadMore])
+
   // Track container width so the grid picks a mobile-first column count.
   useEffect(() => {
     const el = gridScrollRef.current
@@ -556,6 +571,10 @@ export default function ProjectsView() {
     const measure = () => {
       const width = el.clientWidth || el.getBoundingClientRect().width
       if (width > 0) setColumns(columnsForWidth(width))
+      const root = scrollRootOf(el)
+      setScrollMargin(!root || root === el
+        ? 0
+        : Math.max(0, el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop))
     }
     measure()
     if (typeof ResizeObserver !== 'undefined') {
@@ -565,15 +584,16 @@ export default function ProjectsView() {
     }
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [loading])
+  }, [gridShown])
 
   const rowCount = Math.ceil(results.length / columns)
 
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
-    getScrollElement: () => gridScrollRef.current,
+    getScrollElement: () => scrollRootOf(gridScrollRef.current),
     estimateSize: () => ROW_ESTIMATE,
     overscan: 4,
+    scrollMargin,
     // Give the virtualizer a viewport even when the scroll element reports a
     // zero-height rect (pre-layout / JSDOM), so results render immediately.
     initialRect: FALLBACK_VIEWPORT,
@@ -595,50 +615,11 @@ export default function ProjectsView() {
     </Suspense>
   ) : null
 
-  // --- Loading (initial) ---
-  if (loading) {
-    return (
-      <div className="mx-auto max-w-7xl p-6">
-        <div className="mb-6 h-8 w-40 rounded bg-muted" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <CardSkeleton key={i} />
-          ))}
-        </div>
-        <span className="sr-only">{t('projects.loading')}</span>
-      </div>
-    )
-  }
+  // The toolbar stays mounted through every fetch: unmounting it dropped focus
+  // and the characters typed while a search was in flight.
+  const firstLoad = loading && results.length === 0
 
-  // --- Error ---
-  if (error) {
-    return (
-      <div className="flex h-64 flex-col items-center justify-center gap-4">
-        <p className="text-destructive">
-          {t('projects.error')}
-          {error}
-        </p>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={retry}>
-            {t('status.retry')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              navigate(
-                `/project/${(fallbackManifest as Record<string, unknown> & { project: { slug: string } }).project.slug}`,
-              )
-            }
-          >
-            {t('projects.open_demo')}
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
-  const resultCountLabel = query
+  const resultCountLabel = firstLoad ? t('projects.loading') : query
     ? t('projects.results_for', { count: total, query })
     : t('projects.results_count', { count: total })
 
@@ -657,9 +638,11 @@ export default function ProjectsView() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <h2 className="text-2xl font-bold">{t('projects.title')}</h2>
-          <span className="text-sm text-muted-foreground">
-            {t('projects.catalog_size', { count: catalogCount })}
-          </span>
+          {catalogCount > 0 && (
+            <span className="text-sm text-muted-foreground">
+              {t('projects.catalog_size', { count: catalogCount })}
+            </span>
+          )}
         </div>
         <AuthGate tier="pro">
           <Button
@@ -691,7 +674,7 @@ export default function ProjectsView() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Mobile filter trigger */}
           <Sheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen}>
             <SheetTrigger asChild>
@@ -777,7 +760,7 @@ export default function ProjectsView() {
       {/* Result count + active filter pills */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <p aria-live="polite" className="text-sm font-medium text-foreground">
-          {resultCountLabel}
+          {error ? '' : resultCountLabel}
         </p>
         {hasActiveFilters && (
           <>
@@ -785,13 +768,13 @@ export default function ProjectsView() {
               ·
             </span>
             {activePills.map((pill) => {
-              const pillLabel = facetValueLabel(pill.facet, pill.value)
+              const pillLabel = pillValueLabel(pill.facet, pill.value)
               return (
                 <button
                   key={`${pill.facet}-${pill.value}`}
                   type="button"
                   onClick={() => clearFacet(pill.facet, pill.value)}
-                  className="inline-flex items-center gap-1 rounded-full border border-primary bg-primary/10 px-2 py-0.5 text-xs text-foreground hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-primary bg-primary/10 px-3 py-0.5 md:min-h-0 md:px-2 text-xs text-foreground hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {pillLabel}
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -802,7 +785,7 @@ export default function ProjectsView() {
             <button
               type="button"
               onClick={clearAll}
-              className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+              className="min-h-[44px] px-1 md:min-h-0 text-xs font-medium text-primary-readable underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
             >
               {t('projects.filter.clear_all')}
             </button>
@@ -812,13 +795,40 @@ export default function ProjectsView() {
 
       <div className="flex gap-6">
         {/* Desktop sidebar */}
-        <aside className="hidden w-64 shrink-0 lg:block" aria-label={t('projects.filter.title')}>
+        <aside className="sticky top-4 hidden max-h-[calc(100dvh-5rem)] w-64 shrink-0 self-start overflow-y-auto pr-2 lg:block" aria-label={t('projects.filter.title')}>
           {sidebar}
         </aside>
 
         {/* Results */}
-        <div className="min-w-0 flex-1">
-          {viewMode === 'carousel3D' ? (
+        <div className={`min-w-0 flex-1 ${loading && !firstLoad ? 'opacity-60' : ''}`} aria-busy={loading}>
+          {error ? (
+            <div role="alert" className="flex flex-col items-center justify-center gap-4 py-16 text-center">
+              <div className="space-y-1">
+                <p className="font-medium text-destructive-readable">{t('projects.error')}</p>
+                <p className="text-sm text-muted-foreground">{t('projects.error_hint')}</p>
+                <p className="font-mono text-xs text-muted-foreground">{error}</p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="outline" size="sm" className="min-h-[44px]" onClick={retry}>
+                  {t('status.retry')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-[44px]"
+                  onClick={() =>
+                    navigate(
+                      `/project/${(fallbackManifest as Record<string, unknown> & { project: { slug: string } }).project.slug}`,
+                    )
+                  }
+                >
+                  {t('projects.open_demo')}
+                </Button>
+              </div>
+            </div>
+          ) : firstLoad ? (
+            <ResultsSkeleton />
+          ) : viewMode === 'carousel3D' ? (
             results.length === 0 ? (
               <div className="flex h-32 items-center justify-center text-muted-foreground">
                 {hasActiveFilters ? t('projects.no_results') : t('projects.empty')}
@@ -847,7 +857,7 @@ export default function ProjectsView() {
                 {hasActiveFilters ? t('projects.no_results') : t('projects.empty')}
               </p>
               {hasActiveFilters ? (
-                <Button variant="outline" size="sm" onClick={clearAll}>
+                <Button variant="outline" size="sm" className="min-h-[44px] md:min-h-0" onClick={clearAll}>
                   {t('projects.filter.clear_all')}
                 </Button>
               ) : (
@@ -867,12 +877,7 @@ export default function ProjectsView() {
             <>
               <div
                 ref={gridScrollRef}
-                className="max-h-[calc(100dvh-16rem)] overflow-y-auto pr-1"
                 data-testid="projects-grid-scroll"
-                onScroll={(e) => {
-                  const el = e.currentTarget
-                  if (el.scrollHeight - el.scrollTop - el.clientHeight < 400) loadMore()
-                }}
               >
                 <div className="relative w-full" style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>
                   {virtualRows.map((virtualRow) => {
@@ -884,7 +889,7 @@ export default function ProjectsView() {
                         data-index={virtualRow.index}
                         ref={rowVirtualizer.measureElement}
                         className="absolute left-0 top-0 w-full"
-                        style={{ transform: `translateY(${virtualRow.start}px)` }}
+                        style={{ transform: `translateY(${virtualRow.start - scrollMargin}px)` }}
                       >
                         <div
                           className="grid gap-4 pb-4"
@@ -908,7 +913,7 @@ export default function ProjectsView() {
 
               {results.length < total && (
                 <div className="mt-4 flex justify-center">
-                  <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
+                  <Button variant="outline" className="min-h-[44px]" onClick={loadMore} disabled={loadingMore}>
                     {loadingMore ? t('projects.loading') : t('projects.load_more')}
                   </Button>
                 </div>

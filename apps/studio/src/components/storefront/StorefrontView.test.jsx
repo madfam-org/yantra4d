@@ -482,7 +482,7 @@ describe('StorefrontView', () => {
   it('leads each preset summary with the first parameter group', () => {
     render(<StorefrontView projectSlug="test-product" />)
     const card = screen.getByTestId('preset-card-small')
-    const keys = Array.from(card.querySelectorAll('li span.font-mono')).map((el) => el.textContent)
+    const keys = Array.from(card.querySelectorAll('li span.font-mono:not([data-value])')).map((el) => el.textContent)
     expect(keys[0]).toBe('width')
     expect(keys[1]).toBe('zeta')
   })

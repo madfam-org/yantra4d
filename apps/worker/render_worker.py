@@ -25,7 +25,7 @@ from manifest import get_manifest, invalidate_cache
 from services.core.implicit_engine import run_render as run_implicit_render
 from services.core.implicit_engine import stream_render as stream_implicit_render
 from services.editor.git_operations import git_archive_head
-from services.engine import generator_output, render_orchestrator
+from services.engine import generator_output, mesh_metrics, render_orchestrator
 from services.engine.cadquery_engine import build_cadquery_command
 from services.engine.cadquery_engine import run_render as run_cadquery_render
 from services.engine.cadquery_engine import stream_render as stream_cadquery_render
@@ -39,11 +39,13 @@ from services.engine.render_contract import (
     RENDER_EVENT_CANCELLED,
     RENDER_EVENT_ERROR,
     RENDER_EVENT_PART_DONE,
+    RENDER_FIELD_CRASH_SIGNAL,
     build_render_event,
     render_channel_for_job,
     render_final_channel_for_job,
 )
 from services.engine.render_revision import render_revision
+from services.engine.tessellation import PRINT as TESSELLATION_PRINT
 from services.engine.worker_dispatch import (
     SOURCE_ERROR_GIT_UNAVAILABLE,
     SOURCE_ERROR_MISSING,
@@ -280,6 +282,17 @@ def _notify_cancelled(job_id: str, part: str) -> None:
     )
 
 
+def _crash_fields(crash_signal) -> dict:
+    """The error-event field saying the engine process died of a crash signal.
+
+    Taken from the process's exit status by the engine, never from its output.
+    The API reads it to settle a metered render (commons_render_quota).
+    """
+    if isinstance(crash_signal, int) and not isinstance(crash_signal, bool) and crash_signal > 0:
+        return {RENDER_FIELD_CRASH_SIGNAL: crash_signal}
+    return {}
+
+
 def _notify_error(job_id: str, part: str, error: str, **extra) -> None:
     _publish_job_event(
         job_id,
@@ -406,6 +419,16 @@ def process_sync_task(task):
     _render_sync_task(task)
 
 
+def _tessellation(payload) -> str:
+    """The task's tessellation profile; a payload queued before profiles existed is print.
+
+    The API decided whether the caller may have it (render_orchestrator
+    .extract_render_payload, ruling M3); the worker only carries it to the runner and
+    into the cache key, so a preview artifact is never recorded under a print key.
+    """
+    return payload.get("tessellation") or TESSELLATION_PRINT
+
+
 def _task_manifest(project_slug, engine: str):
     """The manifest a task renders against.
 
@@ -442,25 +465,30 @@ def _render_sync_task(task):
         return
 
     _set_active_job(job_id, part, engine, payload)
+    crash_signal = None
     try:
     # Simple execution (no telemetry routing for worker sync simplicity)
         if engine == "cadquery":
             cp_copy = params.copy()
             cp_copy["target_part"] = part
-            cmd = build_cadquery_command(output_path, scad_path, cp_copy, export_format)
-            success, stderr = run_cadquery_render(
+            cmd = build_cadquery_command(output_path, scad_path, cp_copy, export_format, _tessellation(payload))
+            result = run_cadquery_render(
                 cmd, scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id)
             )
+            success, stderr = result
+            crash_signal = getattr(result, "crash_signal", None)
         elif engine == "graph":
             # Transpile the graph document to a CadQuery script, then ride the
             # proven CadQuery sandbox path (part selection via target_part).
             script_path = prepare_graph_script(scad_path, manifest)
             cp_copy = params.copy()
             cp_copy["target_part"] = part
-            cmd = build_cadquery_command(output_path, script_path, cp_copy, export_format)
-            success, stderr = run_cadquery_render(
+            cmd = build_cadquery_command(output_path, script_path, cp_copy, export_format, _tessellation(payload))
+            result = run_cadquery_render(
                 cmd, scad_path=script_path, is_cancelled=lambda: _is_cancelled(job_id)
             )
+            success, stderr = result
+            crash_signal = getattr(result, "crash_signal", None)
         elif engine == "implicit":
             config = manifest.project.get("hyperobject", {}).get("implicit_field", {})
             success, stderr = run_implicit_render(output_path, config, params)
@@ -476,7 +504,7 @@ def _render_sync_task(task):
             return
 
         if not success:
-            _notify_error(job_id, part, stderr)
+            _notify_error(job_id, part, stderr, **_crash_fields(crash_signal))
             return
 
         # Post-render
@@ -485,6 +513,9 @@ def _render_sync_task(task):
         serve_path, _serve_filename, viewer_filename = _post_render_convert(
             output_path, output_filename, part, payload['stl_prefix'], actual_format, export_format
         )
+        # Observation only, and a no-op under the default MESH_ORACLE=trimesh:
+        # see services/engine/mesh_metrics.py.
+        mesh_metrics.observe_render(output_path, slug=project_slug, part=part)
 
         # Size is read before publishing: under an object store the local copy
         # is scratch and is gone by the time the cache entry is written.
@@ -511,6 +542,7 @@ def _render_sync_task(task):
                 project_slug, payload['scad_filename'], params, part, export_format,
                 serve_key, size_bytes, scad_content_hash=payload.get('scad_content_hash'),
                 generator_fields=gen.cache_fields(published) if gen else None,
+                tessellation=_tessellation(payload),
             )
 
         part_entry = {
@@ -581,7 +613,7 @@ def process_stream_task(task):
         if engine == "cadquery":
             cp_copy = params.copy()
             cp_copy["target_part"] = part
-            cmd = build_cadquery_command(output_path, scad_path, cp_copy, export_format)
+            cmd = build_cadquery_command(output_path, scad_path, cp_copy, export_format, _tessellation(payload))
             stream_gen = stream_cadquery_render(
                 cmd, part, part_base, part_weight, i, num_parts,
                 scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id)
@@ -590,7 +622,7 @@ def process_stream_task(task):
             script_path = prepare_graph_script(scad_path, manifest)
             cp_copy = params.copy()
             cp_copy["target_part"] = part
-            cmd = build_cadquery_command(output_path, script_path, cp_copy, export_format)
+            cmd = build_cadquery_command(output_path, script_path, cp_copy, export_format, _tessellation(payload))
             stream_gen = stream_cadquery_render(
                 cmd, part, part_base, part_weight, i, num_parts,
                 scad_path=script_path, is_cancelled=lambda: _is_cancelled(job_id)
@@ -622,7 +654,8 @@ def process_stream_task(task):
                     if "cancel" in str(error_message).lower():
                         _notify_cancelled(job_id, part)
                     else:
-                        _notify_error(job_id, part, error_message)
+                        _notify_error(job_id, part, error_message,
+                                      **_crash_fields(event.get(RENDER_FIELD_CRASH_SIGNAL)))
                     emitted_final = True
                     break
 
@@ -633,6 +666,7 @@ def process_stream_task(task):
                     serve_path, _serve_filename, viewer_filename = _post_render_convert(
                         output_path, output_filename, part, payload['stl_prefix'], actual_format, export_format
                     )
+                    mesh_metrics.observe_render(output_path, slug=project_slug, part=part)
                     try:
                         size_bytes = os.path.getsize(serve_path)
                     except OSError:
@@ -651,6 +685,7 @@ def process_stream_task(task):
                         project_slug, payload['scad_filename'], params, part, export_format,
                         serve_key, size_bytes, scad_content_hash=payload.get('scad_content_hash'),
                         generator_fields=gen.cache_fields(published) if gen else None,
+                        tessellation=_tessellation(payload),
                     )
                     part_entry = {
                         "type": part,

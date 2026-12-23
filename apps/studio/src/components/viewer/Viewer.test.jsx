@@ -68,7 +68,8 @@ vi.mock('./ViewerPerformance', () => ({
   CompileGate: ({ children }) => <>{children}</>,
 }))
 
-vi.mock('./AsyncEdges', () => ({ default: () => null }))
+const mockAsyncEdges = vi.hoisted(() => vi.fn())
+vi.mock('./AsyncEdges', () => ({ default: (props) => { mockAsyncEdges(props); return null } }))
 
 vi.mock('three/examples/jsm/loaders/STLLoader', () => ({
   STLLoader: class { },
@@ -635,8 +636,24 @@ describe('Viewer', () => {
     expect(screen.getByTestId('animation-toggle')).toHaveAttribute('data-anim-state', 'playing')
   })
 
+  it('starts from preparing again when the animation is switched off and back on', () => {
+    const props = {
+      ...defaultProps,
+      mode: 'grid',
+      parts: [{ type: 'base', url: '/api/render/base.stl' }],
+      colors: { base: '#ff0000' },
+    }
+    const { rerender } = render(<Viewer {...props} animating={true} />)
+    act(() => { capturedAnimatedGridOnReady?.() })
+    expect(screen.getByTestId('animation-toggle')).toHaveAttribute('data-anim-state', 'playing')
+
+    rerender(<Viewer {...props} animating={false} />)
+    rerender(<Viewer {...props} animating={true} />)
+    expect(screen.getByTestId('animation-toggle')).toHaveAttribute('data-anim-state', 'preparing')
+  })
+
   // The reason the e2e could not tell an app-initiated revert from a lost
-  // click: onError sets animError AND animating=false, and the reset effect
+  // click: onError sets animError AND animating=false, and the reset
   // clears animError as soon as animating is false, so the error is gone within
   // a tick. animAborted survives it.
   it('reports data-anim-state error after the grid aborts, and clears it on the next user click', () => {
@@ -1050,13 +1067,13 @@ describe('Viewer', () => {
   it('ortho toggle button reflects orthoCamera state', () => {
     render(<Viewer {...defaultProps} orthoCamera={false} />)
     const btn = screen.getByTestId('ortho-toggle')
-    expect(btn.getAttribute('aria-pressed')).toBe('false')
+    expect(btn).toHaveAccessibleName('viewer.ortho_off')
   })
 
-  it('ortho toggle button shows pressed state when ortho is active', () => {
+  it('ortho toggle button names the way back when ortho is active', () => {
     render(<Viewer {...defaultProps} orthoCamera={true} />)
     const btn = screen.getByTestId('ortho-toggle')
-    expect(btn.getAttribute('aria-pressed')).toBe('true')
+    expect(btn).toHaveAccessibleName('viewer.ortho_on')
   })
 
   it('calls setOrthoCamera when ortho toggle is clicked', () => {
@@ -1241,5 +1258,102 @@ describe('Viewer', () => {
     const overlay = screen.getByTestId('parameter-preview-overlay')
     expect(overlay).toBeInTheDocument()
     expect(overlay.getAttribute('data-has-cached-variants')).toBe('true')
+  })
+})
+
+describe('Viewer prerendered default preview', () => {
+  const PREVIEW = 'https://yantra4d.com/models/gridfinity.lod1.glb'
+  const props = {
+    parts: [], colors: {}, wireframe: false, boundingBox: false, loading: false, progress: 0,
+    progressPhase: null, animating: false, setAnimating: vi.fn(), mode: 'bin', params: {},
+    assemblyActive: false, highlightedParts: [], visibleParts: [], headDiffMode: false, headParts: [],
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseWorkerLoader.mockReturnValue({ geometry: makeFakeGeometry(), scene: null })
+    mockUseTheme.mockReturnValue({ theme: 'light' })
+    mockUseManifest.mockReturnValue(defaultManifestMock)
+  })
+
+  it('loads the preview GLB with the meshopt decoder while nothing has rendered', () => {
+    render(<Viewer {...props} prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />)
+    expect(mockUseWorkerLoader).toHaveBeenCalledWith(PREVIEW, true, expect.objectContaining({ meshopt: true }))
+  })
+
+  it('shades and outlines the preview at the preview crease angle', () => {
+    render(<Viewer {...props} prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />)
+    expect(mockUseWorkerLoader).toHaveBeenCalledWith(PREVIEW, true, expect.objectContaining({ creaseAngleDeg: 35 }))
+    // One angle for both, so the outline never crosses a face that is drawn smooth.
+    expect(mockAsyncEdges).toHaveBeenCalledWith(expect.objectContaining({ threshold: 35 }))
+    expect(mockAsyncEdges).not.toHaveBeenCalledWith(expect.objectContaining({ threshold: 15 }))
+  })
+
+  it('shades and outlines a real render at the render crease angle', () => {
+    const url = '/api/render/bin.stl'
+    render(<Viewer {...props} parts={[{ type: 'bin', url }]} prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />)
+    expect(mockUseWorkerLoader).toHaveBeenCalledWith(url, false, expect.objectContaining({ creaseAngleDeg: 20 }))
+    expect(mockAsyncEdges).toHaveBeenCalledWith(expect.objectContaining({ threshold: 20 }))
+  })
+
+  it('frames the preview but never reports it as render stats', () => {
+    const onGeometryStats = vi.fn()
+    render(<Viewer {...props} prerenderedPreviewUrl={PREVIEW} onGeometryStats={onGeometryStats} />)
+    expect(mockAnimateTo).toHaveBeenCalled()
+    expect(onGeometryStats).not.toHaveBeenCalled()
+  })
+
+  it('hands a failed load back to the caller, silently', () => {
+    const onError = vi.fn()
+    render(<Viewer {...props} prerenderedPreviewUrl={PREVIEW} onPrerenderedPreviewError={onError} />)
+    const options = mockUseWorkerLoader.mock.calls.find(call => call[0] === PREVIEW)[2]
+    options.onError(new Error('HTTP 404'))
+    expect(onError).toHaveBeenCalledWith(PREVIEW)
+  })
+
+  it('renders the real parts instead once a render exists', () => {
+    const onGeometryStats = vi.fn()
+    render(<Viewer {...props} parts={[{ type: 'bin', url: '/api/render/bin.stl' }]} prerenderedPreviewUrl={PREVIEW} onGeometryStats={onGeometryStats} />)
+    expect(mockUseWorkerLoader.mock.calls.some(call => call[0] === PREVIEW)).toBe(false)
+    expect(onGeometryStats).toHaveBeenCalled()
+  })
+})
+
+describe('Viewer parameter sweep frames', () => {
+  const props = {
+    parts: [{ type: 'bin', url: '/static/bin.glb' }], colors: { body: '#ff0000' }, wireframe: false, boundingBox: false, loading: false, progress: 0,
+    progressPhase: null, animating: false, setAnimating: vi.fn(), mode: 'bin', params: {},
+    assemblyActive: false, highlightedParts: [], visibleParts: [], headDiffMode: false, headParts: [],
+  }
+  const FRAMES = [
+    { parts: [{ part: 'body', url: '/static/f0_body.glb' }, { part: 'lid', url: '/static/f0_lid.glb' }] },
+    { parts: [{ part: 'body', url: '/static/f1_body.glb' }, { part: 'lid', url: '/static/f1_lid.glb' }] },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseWorkerLoader.mockReturnValue({ geometry: makeFakeGeometry(), scene: null })
+    mockUseTheme.mockReturnValue({ theme: 'light' })
+    mockUseManifest.mockReturnValue(defaultManifestMock)
+  })
+
+  it('mounts every frame once, so playback flips frames instead of reloading them', () => {
+    render(<Viewer {...props} sweepFrames={FRAMES} sweepFrameIndex={1} />)
+    const loaded = mockUseWorkerLoader.mock.calls.map(call => call[0])
+    for (const url of ['/static/f0_body.glb', '/static/f0_lid.glb', '/static/f1_body.glb', '/static/f1_lid.glb']) {
+      expect(loaded).toContain(url)
+    }
+    expect(screen.getByTestId('viewer-root')).toHaveAttribute('data-sweep-frame', '1')
+  })
+
+  it('keeps the configuration mounted underneath, so it is still there when the sweep ends', () => {
+    render(<Viewer {...props} sweepFrames={FRAMES} sweepFrameIndex={0} />)
+    expect(mockUseWorkerLoader.mock.calls.map(call => call[0])).toContain('/static/bin.glb')
+  })
+
+  it('reports no sweep frame when none is shown', () => {
+    render(<Viewer {...props} sweepFrames={null} />)
+    expect(screen.getByTestId('viewer-root')).not.toHaveAttribute('data-sweep-frame')
+    expect(mockUseWorkerLoader.mock.calls.map(call => call[0])).not.toContain('/static/f0_body.glb')
   })
 })

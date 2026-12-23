@@ -43,15 +43,19 @@ vi.mock('../../lib/printEstimator', () => ({
 }))
 
 // ── Mock react-three/fiber ──
+const mockSceneProps = vi.hoisted(() => ({ canvas: null, ortho: null, orbit: null }))
 vi.mock('@react-three/fiber', () => ({
-  Canvas: ({ children }) => <div data-testid="mock-canvas">{children}</div>,
+  Canvas: ({ children, ...props }) => {
+    mockSceneProps.canvas = props
+    return <div data-testid="mock-canvas">{children}</div>
+  },
   useLoader: () => null,
 }))
 
 // ── Mock react-three/drei ──
 vi.mock('@react-three/drei', () => ({
-  OrbitControls: () => null,
-  OrthographicCamera: () => null,
+  OrbitControls: (props) => { mockSceneProps.orbit = props; return null },
+  OrthographicCamera: (props) => { mockSceneProps.ortho = props; return null },
   Grid: () => null,
   Environment: () => null,
   Edges: () => null,
@@ -1301,6 +1305,29 @@ describe('Viewer prerendered default preview', () => {
     render(<Viewer {...props} prerenderedPreviewUrl={PREVIEW} onGeometryStats={onGeometryStats} />)
     expect(mockAnimateTo).toHaveBeenCalled()
     expect(onGeometryStats).not.toHaveBeenCalled()
+  })
+
+  it('draws a long part from the distance it is framed at', () => {
+    // hinged-platform sized: longer than anything the 1000 mm default could show.
+    const size = { width: 800, depth: 700, height: 60 }
+    const center = { x: 400, y: 350, z: 30 }
+    mockComputeBoundingBox.mockReturnValueOnce(size)
+    mockComputeCentroid.mockReturnValueOnce(center)
+    render(<Viewer {...props} prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />)
+
+    const [position, target] = mockAnimateTo.mock.calls.at(-1)
+    expect(target).toEqual([400, 350, 30])
+    const toOrigin = Math.hypot(...position) // the corner of the part farthest from the camera
+    expect(toOrigin).toBeGreaterThan(1000)
+    expect(mockSceneProps.canvas.camera.far).toBeGreaterThan(toOrigin)
+  })
+
+  it('keeps drawing at the orbit limit, in perspective and orthographic', () => {
+    render(<Viewer {...props} orthoCamera prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />)
+    const { maxDistance } = mockSceneProps.orbit
+    expect(maxDistance).toBeGreaterThan(0)
+    expect(mockSceneProps.canvas.camera.far).toBeGreaterThan(maxDistance)
+    expect(mockSceneProps.ortho.far).toBeGreaterThan(maxDistance)
   })
 
   it('hands a failed load back to the caller, silently', () => {

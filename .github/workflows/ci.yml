@@ -739,7 +739,15 @@ jobs:
       # alongside it because blob alone writes nothing to stdout — the first cut
       # of this left each shard's log silent about which specs ran, which makes
       # triaging one shard harder than before sharding existed.
-      - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=blob,list
+      #
+      # Firefox runs headed on a virtual screen. Headless, the Firefox 162 that Playwright 1.66
+      # ships refuses every WebGL context on these GPU-less runners, so the viewer never gets a
+      # canvas; with a screen it uses Mesa's software renderer. `--with-deps` above installs xvfb.
+      - name: Run the browser tests
+        run: >-
+          ${{ matrix.project == 'firefox' && 'xvfb-run -a' || '' }}
+          npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=blob,list
+          ${{ matrix.project == 'firefox' && '--headed' || '' }}
         env:
           CI: true
       # if: always() stays — e2e-report merges these even when shards fail, and a

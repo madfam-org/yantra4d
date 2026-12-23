@@ -84,16 +84,22 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
   const loadPromise = useRef<Promise<GalleryItem[]> | null>(null);
   const modelledSet = useMemo(() => new Set(modelled), [modelled]);
 
-  // Anything typed into the server-rendered search box BEFORE this island
-  // hydrated (it wakes up on scroll, and a fast visitor can reach the box
+  // Anything typed or chosen in the server-rendered toolbar BEFORE this island
+  // hydrated (it wakes up on scroll, and a fast visitor can reach the controls
   // first) would be silently dropped: no change handler existed yet. Read the
-  // DOM value once, on the first client render, and replay it after mount.
-  const preHydrationQuery = useRef<string | null>(null);
-  if (preHydrationQuery.current === null) {
-    preHydrationQuery.current =
-      typeof document !== 'undefined'
-        ? (document.querySelector<HTMLInputElement>('[data-testid="commons-search"]')?.value ?? '')
-        : '';
+  // DOM values once, on the first client render, and replay them after mount.
+  const preHydration = useRef<GalleryFilter | null>(null);
+  if (preHydration.current === null) {
+    const read = (id: string, fallback: string) =>
+      (typeof document !== 'undefined'
+        && document.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-testid="${id}"]`)?.value)
+      || fallback;
+    preHydration.current = {
+      ...EMPTY_FILTER,
+      query: read('commons-search', EMPTY_FILTER.query),
+      category: read('commons-category', EMPTY_FILTER.category),
+      domain: read('commons-domain', EMPTY_FILTER.domain),
+    };
   }
 
   // 1. Settle the tier once, right before anything 3D could load.
@@ -151,8 +157,8 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
   };
 
   useEffect(() => {
-    const typed = preHydrationQuery.current;
-    if (typed) update({ query: typed });
+    const early = preHydration.current;
+    if (early && isFilterActive(early)) update(early);
   }, []); // once, after hydration
 
   // The partition the server made, reproduced when the data is here; before
@@ -195,6 +201,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2 items-center">
           <select
+            data-testid="commons-category"
             aria-label={labels.allCategories}
             value={filter.category}
             onChange={(e) => update({ category: e.target.value })}
@@ -206,6 +213,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             ))}
           </select>
           <select
+            data-testid="commons-domain"
             aria-label={labels.allDomains}
             value={filter.domain}
             onChange={(e) => update({ domain: e.target.value })}

@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -20,17 +20,62 @@ interface CameraAnimation {
 export interface SceneControllerHandle {
   captureSnapshot: () => string
   setCameraView: (viewId: string) => void
-  animateTo: (position: number[], target?: number[] | null, duration?: number) => void
+  /** `box` is what the move should show; an orthographic camera ends centred on it. */
+  animateTo: (position: number[], target?: number[] | null, duration?: number, box?: THREE.Box3 | null) => void
   getCameraState: () => { position: number[]; target: number[] }
 }
 
 interface SceneControllerProps {
   cameraViews?: CameraView[]
+  /** The box around the parts on screen; null until one has loaded. */
+  bounds?: THREE.Box3 | null
+  /** The point the current camera turns about, the same one OrbitControls is given. */
+  target?: number[]
 }
 
-const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(({ cameraViews = [] }, ref) => {
-  const { gl, camera, scene, invalidate } = useThree()
+/** How much of the canvas's shorter side a framed part may take, clear of the controls around it. */
+const FILL = 0.85
+const ORIGIN = [0, 0, 0]
+
+const isOrthographic = (camera: THREE.Camera): camera is THREE.OrthographicCamera =>
+  (camera as THREE.OrthographicCamera).isOrthographicCamera === true
+
+/** Corner to corner: the sphere this wide holds the part whichever way it is turned. */
+const diagonalOf = (box: THREE.Box3 | null | undefined) =>
+  box && !box.isEmpty() ? box.getSize(new THREE.Vector3()).length() : 0
+
+/** Lengthen `offset` to at least `distance`. */
+const atLeast = (offset: THREE.Vector3, distance: number) =>
+  offset.setLength(Math.max(offset.length(), distance))
+
+/**
+ * Stand the camera on the `offset` side of `target`, looking at it, and no closer than it
+ * can be: a perspective camera has to see the whole part, an orthographic one not cut into it.
+ */
+function standAt(camera: THREE.Camera, target: THREE.Vector3, offset: THREE.Vector3, diagonal: number) {
+  let nearest = diagonal
+  if (camera instanceof THREE.PerspectiveCamera) {
+    const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(camera.aspect, 1))
+    nearest = diagonal / FILL / 2 / Math.sin(halfAngle)
+  }
+  camera.position.copy(target).add(atLeast(offset, nearest))
+  camera.lookAt(target)
+}
+
+/**
+ * Moving an orthographic camera away does not show more: only its zoom (px per mm) does.
+ * Fit the part; with none loaded yet, show about what a perspective camera would from there.
+ */
+function fitZoom(camera: THREE.OrthographicCamera, target: THREE.Vector3, diagonal: number, shorterSide: number) {
+  camera.zoom = shorterSide / (diagonal / FILL || camera.position.distanceTo(target) || 1)
+}
+
+const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(({ cameraViews = [], bounds = null, target: orbitTarget = ORIGIN }, ref) => {
+  const { gl, camera, scene, size, invalidate } = useThree()
   const animationRef = useRef<CameraAnimation | null>(null)
+  const diagonal = diagonalOf(bounds)
+  const shorterSide = Math.min(size.width, size.height)
+  const framedRef = useRef({ camera, diagonal, shorterSide })
   const prefersReducedMotion = useRef(
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
@@ -71,6 +116,41 @@ const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(
     }
   })
 
+  // Keep the part framed through what `animateTo` does not see: a camera swap, and in
+  // orthographic a part or a canvas that changed size.
+  useLayoutEffect(() => {
+    const last = framedRef.current
+    // No parts between two renders is not a new size: keep the last one, and the user's zoom.
+    framedRef.current = { camera, diagonal: diagonal || last.diagonal, shorterSide }
+    const target = new THREE.Vector3(...orbitTarget)
+
+    if (camera !== last.camera) {
+      // Settle a move the swap interrupted, then look the same way through the new camera.
+      const anim = animationRef.current
+      if (anim) {
+        last.camera.position.copy(anim.endPos)
+        last.camera.lookAt(anim.endTarget)
+        animationRef.current = null
+      }
+      const forward = last.camera.getWorldDirection(new THREE.Vector3())
+      const depth = target.clone().sub(last.camera.position).dot(forward)
+      // R3F resizes only the camera in use, so the perspective one may have missed a resize.
+      if (!isOrthographic(camera)) camera.aspect = size.width / size.height
+      standAt(camera, target, forward.multiplyScalar(-Math.max(depth, 1)), diagonal)
+      if (isOrthographic(camera)) fitZoom(camera, target, diagonal, shorterSide)
+    } else if (!isOrthographic(camera)) {
+      return
+    } else if (diagonal && diagonal !== last.diagonal) {
+      fitZoom(camera, target, diagonal, shorterSide)
+    } else if (shorterSide !== last.shorterSide) {
+      camera.zoom *= shorterSide / last.shorterSide
+    } else {
+      return
+    }
+    camera.updateProjectionMatrix()
+    invalidate()
+  }, [camera, orbitTarget, diagonal, shorterSide, size, invalidate])
+
   useImperativeHandle(ref, () => ({
     captureSnapshot: () => {
       gl.render(scene, camera)
@@ -78,28 +158,44 @@ const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(
     },
     setCameraView: (viewId: string) => {
       const viewConfig = cameraViews.find(v => v.id === viewId)
+      // Views are positions around the origin. Orthographic keeps their direction and looks at the part.
+      const target = isOrthographic(camera) ? orbitTarget : ORIGIN
       if (viewConfig?.position) {
         camera.up.set(0, 0, 1)
         camera.position.set(...viewConfig.position)
       }
-      camera.lookAt(0, 0, 0)
+      if (isOrthographic(camera)) {
+        const centre = new THREE.Vector3(...target)
+        const offset = viewConfig?.position ? camera.position.clone() : camera.position.clone().sub(centre)
+        standAt(camera, centre, offset, diagonal)
+        fitZoom(camera, centre, diagonal, shorterSide)
+      } else {
+        camera.lookAt(0, 0, 0)
+      }
       if (controls?.target) {
-        controls.target.set(0, 0, 0)
+        controls.target.set(target[0], target[1], target[2])
         controls.update()
       }
       camera.updateProjectionMatrix()
       invalidate()
     },
-    animateTo: (position: number[], target?: number[] | null, duration: number = 0.5) => {
+    animateTo: (position: number[], target?: number[] | null, duration: number = 0.5, box: THREE.Box3 | null = null) => {
       const currentTarget = controls?.target
         ? controls.target.clone()
         : new THREE.Vector3(0, 0, 0)
+      const endPos = new THREE.Vector3(...position)
+      const endTarget = new THREE.Vector3(...(target || ORIGIN))
+      if (box && isOrthographic(camera)) {
+        const offset = atLeast(endPos.clone().sub(endTarget), diagonalOf(box))
+        box.getCenter(endTarget)
+        endPos.copy(endTarget).add(offset)
+      }
 
       animationRef.current = {
         startPos: camera.position.clone(),
-        endPos: new THREE.Vector3(...position),
+        endPos,
         startTarget: currentTarget,
-        endTarget: new THREE.Vector3(...(target || [0, 0, 0])),
+        endTarget,
         elapsed: 0,
         duration,
       }

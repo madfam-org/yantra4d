@@ -528,7 +528,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                         newCenter[1] + offset,
                         newCenter[2] + offset
                     ]
-                    sceneRef.current?.animateTo(newPos, newCenter, 0.5)
+                    sceneRef.current?.animateTo(newPos, newCenter, 0.5, absoluteBox)
                 }
 
                 prevCenterRef.current = newCenter
@@ -668,6 +668,13 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
         setActiveView(view)
     }, [])
 
+    // Perspective turns about the centre of mass. Orthographic shows the part edge to edge,
+    // so it is centred on the box: a lopsided part would otherwise run off one side.
+    const orbitTarget = useMemo(
+        () => (orthoCamera && sceneBox ? sceneBox.getCenter(new Vector3()).toArray() : centerOfMass),
+        [orthoCamera, sceneBox, centerOfMass],
+    )
+
     const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
     const bgColor = isDark ? '#09090b' : '#f4f4f5'
     const isMobile = useIsMobile()
@@ -782,10 +789,11 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                     <color attach="background" args={[bgColor]} />
                     <ViewerPerformance />
                     <KeepRendering active={(animating && mode === 'grid') || !!hoveredParam} />
-                    <SceneController ref={sceneRef} cameraViews={cameraViews} />
+                    <SceneController ref={sceneRef} cameraViews={cameraViews} bounds={sceneBox} target={orbitTarget} />
 
+                    {/* No position or zoom here: SceneController places it and fits the part. */}
                     {orthoCamera && (
-                        <OrthographicCamera makeDefault position={initialCameraPos} zoom={50} far={CAMERA_FAR_MM} up={SCENE_UP_VECTOR} />
+                        <OrthographicCamera makeDefault far={CAMERA_FAR_MM} up={SCENE_UP_VECTOR} />
                     )}
 
                     <Environment files={environmentFile(environmentPreset)} path={ENVIRONMENT_HDRI_PATH} />
@@ -793,7 +801,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                     <pointLight position={[10, 10, 10]} intensity={0.5 * lightIntensity} />
 
                     {/* @ts-expect-error target accepts number[] at runtime */}
-                    <OrbitControls makeDefault enableDamping={!reducedMotion} up={SCENE_UP_VECTOR} minDistance={ORBIT_MIN_DISTANCE_MM} maxDistance={ORBIT_MAX_DISTANCE_MM} target={centerOfMass} />
+                    <OrbitControls makeDefault enableDamping={!reducedMotion} up={SCENE_UP_VECTOR} minDistance={ORBIT_MIN_DISTANCE_MM} maxDistance={ORBIT_MAX_DISTANCE_MM} target={orbitTarget} />
                     <Grid
                         infiniteGrid
                         sectionSize={unit === 'in' ? 25.4 : 10}

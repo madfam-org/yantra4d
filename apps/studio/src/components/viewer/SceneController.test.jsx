@@ -1,6 +1,8 @@
 import React, { createRef } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render } from '@testing-library/react'
+import { useThree } from '@react-three/fiber'
+import { Box3, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
 
 // Capture useFrame callback
 let frameCallback = null
@@ -26,34 +28,25 @@ const mockControls = { target: mockTarget, update: vi.fn() }
 const mockGl = { render: vi.fn(), domElement: { toDataURL: vi.fn(() => 'data:image/png;base64,mock') } }
 const mockScene = {}
 const mockInvalidate = vi.fn()
+const mockThree = () => ({
+  gl: mockGl,
+  camera: mockCamera,
+  scene: mockScene,
+  size: { width: 800, height: 600 },
+  controls: mockControls,
+  invalidate: mockInvalidate,
+})
 
 vi.mock('@react-three/fiber', () => ({
-  useThree: vi.fn(() => ({
-    gl: mockGl,
-    camera: mockCamera,
-    scene: mockScene,
-    controls: mockControls,
-    invalidate: mockInvalidate,
-  })),
+  useThree: vi.fn(),
   useFrame: vi.fn((cb) => { frameCallback = cb }),
 }))
-
-vi.mock('three', () => {
-  function Vector3(x = 0, y = 0, z = 0) {
-    this.x = x; this.y = y; this.z = z
-  }
-  Vector3.prototype.lerpVectors = function() { return this }
-  Vector3.prototype.copy = function(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this }
-  Vector3.prototype.set = function(x, y, z) { this.x = x; this.y = y; this.z = z; return this }
-  Vector3.prototype.clone = function() { return new Vector3(this.x, this.y, this.z) }
-  Vector3.prototype.toArray = function() { return [this.x, this.y, this.z] }
-  return { Vector3 }
-})
 
 import SceneController from './SceneController'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  useThree.mockImplementation(mockThree)
   frameCallback = null
 })
 
@@ -149,5 +142,182 @@ describe('SceneController', () => {
     expect(mockInvalidate).toHaveBeenCalledTimes(2)
     ref.current.setCameraView('missing')
     expect(mockInvalidate).toHaveBeenCalledTimes(3)
+  })
+})
+
+// Real cameras: what matters is which corners of the part land inside the canvas.
+describe('SceneController framing', () => {
+  const DESKTOP = { width: 1079, height: 681 }
+  const PHONE = { width: 390, height: 578 }
+  const boxOf = (min, size) => new Box3(new Vector3(...min), new Vector3(...min).add(new Vector3(...size)))
+  const SMALL = boxOf([-42, -21, 0], [84, 42, 30])
+  const MEDIUM = boxOf([0, 0, 0], [400, 300, 60])
+  const LARGE = boxOf([0, 0, 0], [800, 600, 60])
+  const VIEWS = [
+    { id: 'iso', position: [120, 120, 100] },
+    { id: 'top', position: [0, 0, 200] },
+    { id: 'front', position: [0, -200, 30] },
+  ]
+  const centreOf = (box) => box.getCenter(new Vector3())
+  const lookOf = (camera) => camera.getWorldDirection(new Vector3())
+
+  /** A viewer showing `box`, opened in perspective the way Viewer frames it. */
+  function openViewer(box, size) {
+    const perspective = new PerspectiveCamera(size === PHONE ? 60 : 45, size.width / size.height, 0.1, 10000)
+    const orthographic = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10000)
+    for (const camera of [perspective, orthographic]) camera.up.set(0, 0, 1)
+    const extent = box.getSize(new Vector3())
+    const offset = Math.max(extent.x, extent.y, extent.z) * 1.5
+    perspective.position.copy(centreOf(box)).addScalar(offset)
+    perspective.lookAt(centreOf(box))
+
+    const state = { camera: perspective, size }
+    // The part of OrbitControls that shows: it turns the camera to its target.
+    state.controls = { target: centreOf(box), update: () => state.camera.lookAt(state.controls.target) }
+    const props = { bounds: box, cameraViews: VIEWS }
+    useThree.mockImplementation(() => ({ ...mockThree(), ...state }))
+    const ref = createRef()
+    const scene = () => <SceneController ref={ref} {...props} target={centreOf(props.bounds ?? box).toArray()} />
+    const { rerender } = render(scene())
+    return {
+      perspective, orthographic, controls: state.controls, controller: () => ref.current,
+      update({ camera, size: nextSize, ...nextProps }) {
+        if (camera) state.camera = camera
+        if (nextSize) state.size = nextSize
+        Object.assign(props, nextProps)
+        rerender(scene())
+      },
+      /** Where each corner of `part` lands: within -1 and 1 on every axis is on screen. */
+      corners(part = props.bounds) {
+        const { camera, size: { width, height } } = state
+        // drei keeps the orthographic frustum at one unit per pixel.
+        if (camera === orthographic) Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 })
+        camera.updateProjectionMatrix()
+        camera.updateMatrixWorld()
+        return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Vector3(
+          i & 1 ? part.max.x : part.min.x, i & 2 ? part.max.y : part.min.y, i & 4 ? part.max.z : part.min.z,
+        ).project(camera))
+      },
+    }
+  }
+  const reach = (corners) => Math.max(...corners.flatMap(({ x, y, z }) => [x, y, z].map(Math.abs)))
+  const reachOnScreen = (corners) => Math.max(...corners.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]))
+  function expectWholePart(corners) {
+    expect(reach(corners)).toBeLessThan(1)
+    expect(reachOnScreen(corners)).toBeGreaterThan(0.4) // and not a speck
+  }
+
+  const CASES = [['small', SMALL], ['medium', MEDIUM], ['large', LARGE]]
+    .flatMap(([name, box]) => [[name, 'desktop', box, DESKTOP], [name, 'phone', box, PHONE]])
+
+  it.each(CASES)('switching to orthographic shows a whole %s part on %s, from the same side', (_name, _screen, box, size) => {
+    const viewer = openViewer(box, size)
+    const look = lookOf(viewer.perspective)
+    viewer.update({ camera: viewer.orthographic })
+    expectWholePart(viewer.corners())
+    expect(lookOf(viewer.orthographic).distanceTo(look)).toBeLessThan(1e-6)
+    const centre = centreOf(box).project(viewer.orthographic)
+    expect(Math.hypot(centre.x, centre.y)).toBeLessThan(1e-6)
+  })
+
+  it('shows the whole part even when the user had zoomed right into it', () => {
+    const viewer = openViewer(LARGE, DESKTOP)
+    viewer.perspective.position.lerp(centreOf(LARGE), 0.99)
+    viewer.update({ camera: viewer.orthographic })
+    expectWholePart(viewer.corners())
+  })
+
+  it('returns to the perspective view it left', () => {
+    const viewer = openViewer(MEDIUM, DESKTOP)
+    const position = viewer.perspective.position.clone()
+    viewer.update({ camera: viewer.orthographic })
+    viewer.update({ camera: viewer.perspective })
+    expect(viewer.perspective.position.distanceTo(position)).toBeLessThan(1e-6)
+  })
+
+  it.each([['desktop', DESKTOP], ['phone', PHONE]])('returns to perspective from the side chosen in orthographic, on %s', (_screen, size) => {
+    const viewer = openViewer(LARGE, DESKTOP)
+    viewer.update({ camera: viewer.orthographic })
+    viewer.controller().setCameraView('front')
+    const look = lookOf(viewer.orthographic)
+    viewer.update({ size }) // the camera out of use never hears about this
+    viewer.update({ camera: viewer.perspective })
+    expect(lookOf(viewer.perspective).distanceTo(look)).toBeLessThan(1e-6)
+    expect(viewer.perspective.aspect).toBeCloseTo(size.width / size.height)
+    expectWholePart(viewer.corners())
+  })
+
+  it.each(VIEWS.flatMap(({ id, position }) => [[id, 'desktop', position, DESKTOP], [id, 'phone', position, PHONE]]))(
+    'the %s view keeps the whole part in orthographic on %s', (id, _screen, position, size) => {
+      const viewer = openViewer(LARGE, size)
+      viewer.update({ camera: viewer.orthographic })
+      viewer.controller().setCameraView(id)
+      expectWholePart(viewer.corners())
+      expect(lookOf(viewer.orthographic).distanceTo(new Vector3(...position).normalize().negate())).toBeLessThan(1e-3)
+      expect(viewer.controls.target.toArray()).toEqual(centreOf(LARGE).toArray())
+    })
+
+  it.each([
+    ['larger', LARGE],
+    ['smaller', boxOf([0, 0, 0], [3, 2, 2])],
+    ['wider, with the same centre and longest side', boxOf([-42, -42, 0], [84, 84, 30])],
+  ])('a re-render that comes out %s is whole in orthographic', (_name, next) => {
+    const viewer = openViewer(SMALL, PHONE)
+    viewer.update({ camera: viewer.orthographic })
+    // As Viewer does: move to the new part, then hand over its box.
+    const centre = centreOf(next)
+    viewer.controller().animateTo(centre.clone().addScalar(100).toArray(), centre.toArray(), 0.5, next)
+    viewer.update({ bounds: next })
+    frameCallback(null, 1)
+    expectWholePart(viewer.corners())
+  })
+
+  it('a re-render of the same size keeps the zoom the user chose', () => {
+    const viewer = openViewer(MEDIUM, DESKTOP)
+    viewer.update({ camera: viewer.orthographic })
+    viewer.orthographic.zoom *= 3
+    const { zoom } = viewer.orthographic
+    viewer.update({ bounds: null })
+    viewer.update({ bounds: MEDIUM.clone() })
+    expect(viewer.orthographic.zoom).toBe(zoom)
+  })
+
+  it('keeps the whole part when the canvas shrinks in orthographic', () => {
+    const viewer = openViewer(MEDIUM, DESKTOP)
+    viewer.update({ camera: viewer.orthographic })
+    viewer.update({ size: PHONE })
+    expectWholePart(viewer.corners())
+  })
+
+  it('ends an orthographic move centred on the box, not on the centre of mass', () => {
+    const viewer = openViewer(MEDIUM, DESKTOP)
+    viewer.update({ camera: viewer.orthographic })
+    viewer.controller().animateTo([450, 400, 420], [50, 0, 20], 0.5, MEDIUM)
+    frameCallback(null, 1)
+    expect(viewer.controls.target.toArray()).toEqual(centreOf(MEDIUM).toArray())
+    const side = viewer.orthographic.position.clone().sub(centreOf(MEDIUM)).normalize()
+    expect(side.distanceTo(new Vector3(1, 1, 1).normalize())).toBeLessThan(1e-6)
+  })
+
+  it('a switch in the middle of a move starts from where the move was going', () => {
+    const viewer = openViewer(MEDIUM, DESKTOP)
+    viewer.controller().animateTo([200, -900, 30], [200, 150, 30], 0.5, MEDIUM)
+    viewer.update({ camera: viewer.orthographic })
+    expect(lookOf(viewer.orthographic).distanceTo(new Vector3(0, 1, 0))).toBeLessThan(1e-6)
+    expectWholePart(viewer.corners())
+    const position = viewer.orthographic.position.clone()
+    frameCallback(null, 1)
+    expect(viewer.orthographic.position.equals(position)).toBe(true)
+  })
+
+  it('leaves the perspective views and moves as they were', () => {
+    const viewer = openViewer(LARGE, DESKTOP)
+    viewer.controller().setCameraView('top')
+    expect(viewer.perspective.position.toArray()).toEqual([0, 0, 200])
+    expect(viewer.controls.target.toArray()).toEqual([0, 0, 0])
+    viewer.controller().animateTo([450, 400, 420], [50, 0, 20], 0.5, LARGE)
+    frameCallback(null, 1)
+    expect(viewer.perspective.position.toArray()).toEqual([450, 400, 420])
+    expect(viewer.controls.target.toArray()).toEqual([50, 0, 20])
   })
 })

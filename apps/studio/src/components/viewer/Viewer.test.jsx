@@ -43,7 +43,7 @@ vi.mock('../../lib/printEstimator', () => ({
 }))
 
 // ── Mock react-three/fiber ──
-const mockSceneProps = vi.hoisted(() => ({ canvas: null, ortho: null, orbit: null }))
+const mockSceneProps = vi.hoisted(() => ({ canvas: null, ortho: null, orbit: null, controller: null }))
 vi.mock('@react-three/fiber', () => ({
   Canvas: ({ children, ...props }) => {
     mockSceneProps.canvas = props
@@ -106,6 +106,7 @@ const mockGetCameraState = vi.fn(() => ({ position: [1, 2, 3] }))
 
 vi.mock('./SceneController', () => {
   const ForwardedSceneController = React.forwardRef((props, ref) => {
+    mockSceneProps.controller = props
     React.useImperativeHandle(ref, () => ({
       animateTo: mockAnimateTo,
       setCameraView: mockSetCameraView,
@@ -1328,6 +1329,22 @@ describe('Viewer prerendered default preview', () => {
     expect(maxDistance).toBeGreaterThan(0)
     expect(mockSceneProps.canvas.camera.far).toBeGreaterThan(maxDistance)
     expect(mockSceneProps.ortho.far).toBeGreaterThan(maxDistance)
+  })
+
+  it('centres orthographic on the part, and leaves placing and zooming that camera to SceneController', () => {
+    // Lopsided: the centre of mass sits near one corner of the box.
+    mockUseWorkerLoader.mockReturnValue({ geometry: makeFakeGeometry([0, 0, 0], [800, 600, 60]), scene: null })
+    const view = (ortho) => <Viewer {...props} orthoCamera={ortho} prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />
+    const { rerender } = render(view(false))
+    expect(mockSceneProps.orbit.target).toEqual([5, 5, 5])
+
+    rerender(view(true))
+    expect(mockSceneProps.orbit.target).toEqual([400, 300, 30])
+    expect(mockSceneProps.controller.target).toEqual([400, 300, 30])
+    expect(mockSceneProps.controller.bounds.max.toArray()).toEqual([800, 600, 60])
+    expect(mockAnimateTo.mock.calls.at(-1)[3].max.toArray()).toEqual([800, 600, 60])
+    expect(mockSceneProps.ortho).not.toHaveProperty('zoom')
+    expect(mockSceneProps.ortho).not.toHaveProperty('position')
   })
 
   it('hands a failed load back to the caller, silently', () => {

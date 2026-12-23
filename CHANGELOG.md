@@ -811,6 +811,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The SDK Builds Again** — `packages/sdk` calls `String.replaceAll`, which the ES2020 type
+  library in its `tsconfig.json` does not declare, so the type check failed and the build
+  stopped while writing the type declarations. The library is now ES2021; the syntax
+  target and the shipped code are unchanged.
 - **Admin Panel Sign-In** — `admin.yantra4d.com` could not sign anyone in: its Google,
   GitHub and Janua buttons opened a path Janua does not serve, its client id was unknown
   to Janua, and its API calls looked for the token where nothing stores it. The page now

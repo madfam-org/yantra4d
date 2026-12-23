@@ -117,7 +117,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
     shortcutHelpOpen, setShortcutHelpOpen,
     manifest, projectSlug, getLabel,
     stressData, stressSimulationActive, handleRunFEA,
-    physicsJobId, physicsProgress, physicsFrames, physicsUnavailable, handleRunPhysics,
+    physicsOffered, physicsJobId, physicsProgress, physicsFrames, physicsUnavailable, handleRunPhysics,
     optimizationJobId, optimizationProgress, optimizationLogs, handleOptimizeTopology,
     sweep,
   } = useProject()
@@ -278,28 +278,32 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       {sweep && <SweepStatusChip player={sweep} label={sweepLabel} />}
       <RenderStatusChip loading={loading} progress={progress} progressPhase={progressPhase} parts={parts} t={t} />
       {/* Simulation tools. The stress map and the parameter search are
-          estimates; physics needs a solver backend on the server. */}
+          estimates; physics is offered once the server has a solver. */}
       {mode && parts.length > 0 && !loading && (
         <div className="absolute bottom-4 left-28 sm:left-32 z-20 flex flex-col gap-2 max-w-[200px]">
-          {physicsJobId ? (
-            <div className="px-3 py-1.5 text-xs font-medium rounded-md bg-card border border-border">
-              {t('sim.physics_running', { progress: Math.round(physicsProgress) })}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleRunPhysics}
-              disabled={physicsFrames !== null || physicsUnavailable}
-              aria-describedby={physicsUnavailable ? 'physics-unavailable-note' : undefined}
-              className={`min-h-[44px] lg:min-h-9 px-3 py-1.5 text-left text-xs font-medium rounded-md transition-colors disabled:cursor-not-allowed ${physicsFrames !== null ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted border border-border'} ${physicsUnavailable ? 'opacity-60' : ''}`}
-            >
-              {physicsFrames !== null ? t('sim.physics_done') : t('sim.physics_run')}
-            </button>
-          )}
-          {physicsUnavailable && (
-            <p id="physics-unavailable-note" className="px-2 py-1 text-xs leading-snug rounded bg-card text-muted-foreground border border-border">
-              {t('sim.physics_unavailable')}
-            </p>
+          {physicsOffered && (
+            <>
+              {physicsJobId ? (
+                <div className="px-3 py-1.5 text-xs font-medium rounded-md bg-card border border-border">
+                  {t('sim.physics_running', { progress: Math.round(physicsProgress) })}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRunPhysics}
+                  disabled={physicsFrames !== null || physicsUnavailable}
+                  aria-describedby={physicsUnavailable ? 'physics-unavailable-note' : undefined}
+                  className={`min-h-[44px] lg:min-h-9 px-3 py-1.5 text-left text-xs font-medium rounded-md transition-colors disabled:cursor-not-allowed ${physicsFrames !== null ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted border border-border'} ${physicsUnavailable ? 'opacity-60' : ''}`}
+                >
+                  {physicsFrames !== null ? t('sim.physics_done') : t('sim.physics_run')}
+                </button>
+              )}
+              {physicsUnavailable && (
+                <p id="physics-unavailable-note" className="px-2 py-1 text-xs leading-snug rounded bg-card text-muted-foreground border border-border">
+                  {t('sim.physics_unavailable')}
+                </p>
+              )}
+            </>
           )}
 
           <button

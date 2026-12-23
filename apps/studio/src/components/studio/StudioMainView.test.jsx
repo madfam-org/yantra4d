@@ -440,8 +440,18 @@ describe('StudioMainView', () => {
     expect(document.body.textContent).toContain('iteration 1')
   })
 
-  it('physics is disabled with the reason when the server has no solver', () => {
+  it('physics is not shown while no solver is offered', () => {
+    withContext({ mode: 'full', parts: [{ type: 'body' }], loading: false, physicsOffered: false, physicsFrames: null })
+    render(<StudioMainView />)
+    expect(screen.queryByRole('button', { name: 'sim.physics_run' })).toBeNull()
+    expect(screen.queryByText('sim.physics_unavailable')).toBeNull()
+    expect(screen.getByRole('button', { name: 'sim.stress_run' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'sim.optimize_run' })).toBeEnabled()
+  })
+
+  it('physics is disabled with the reason when it is offered and the server refuses it', () => {
     withContext({
+      physicsOffered: true,
       mode: 'full',
       parts: [{ type: 'body' }],
       loading: false,
@@ -457,7 +467,7 @@ describe('StudioMainView', () => {
   })
 
   it('physics stays available until the server refuses it', () => {
-    withContext({ mode: 'full', parts: [{ type: 'body' }], loading: false, physicsFrames: null, physicsUnavailable: false })
+    withContext({ mode: 'full', parts: [{ type: 'body' }], loading: false, physicsOffered: true, physicsFrames: null, physicsUnavailable: false })
     render(<StudioMainView />)
     expect(screen.getByRole('button', { name: 'sim.physics_run' })).toBeEnabled()
     expect(screen.queryByText('sim.physics_unavailable')).toBeNull()

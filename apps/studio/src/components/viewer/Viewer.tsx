@@ -39,6 +39,10 @@ const CAMERA_FOV_DESKTOP = 45
 const CAMERA_FOV_MOBILE = 60
 const ORBIT_MIN_DISTANCE_MM = 0.5
 const ORBIT_MAX_DISTANCE_MM = 5000  // far enough for large assemblies (mm)
+// The Canvas camera draws only the first 1000 mm unless told otherwise, and a part is
+// framed from about 2.6 times its longest side: past 385 mm the viewer opened empty.
+// Reach well past the orbit limit, so the part shows from wherever the camera can go.
+const CAMERA_FAR_MM = ORBIT_MAX_DISTANCE_MM * 2
 const SCENE_UP_VECTOR: [number, number, number] = [0, 0, 1]   // Z-up coordinate system
 
 /** Volumetric centroid per geometry: O(triangles), so computed once, not on every viewer render. */
@@ -774,14 +778,14 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
             </div>
 
             <ErrorBoundary t={t}>
-                <Canvas shadows frameloop="demand" dpr={dpr} className="h-full w-full" camera={{ position: initialCameraPos, fov, up: SCENE_UP_VECTOR }} gl={{ preserveDrawingBuffer: true, localClippingEnabled: clippingEnabled }}>
+                <Canvas shadows frameloop="demand" dpr={dpr} className="h-full w-full" camera={{ position: initialCameraPos, fov, far: CAMERA_FAR_MM, up: SCENE_UP_VECTOR }} gl={{ preserveDrawingBuffer: true, localClippingEnabled: clippingEnabled }}>
                     <color attach="background" args={[bgColor]} />
                     <ViewerPerformance />
                     <KeepRendering active={(animating && mode === 'grid') || !!hoveredParam} />
                     <SceneController ref={sceneRef} cameraViews={cameraViews} />
 
                     {orthoCamera && (
-                        <OrthographicCamera makeDefault position={initialCameraPos} zoom={50} up={SCENE_UP_VECTOR} />
+                        <OrthographicCamera makeDefault position={initialCameraPos} zoom={50} far={CAMERA_FAR_MM} up={SCENE_UP_VECTOR} />
                     )}
 
                     <Environment files={environmentFile(environmentPreset)} path={ENVIRONMENT_HDRI_PATH} />

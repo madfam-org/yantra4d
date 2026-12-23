@@ -64,7 +64,7 @@ describe('AnalyticsDashboard', () => {
     it('shows a loading state before the request settles', () => {
         globalThis.fetch = vi.fn(() => new Promise(() => {}))
         render(<AnalyticsDashboard />)
-        expect(screen.getByText('Loading analytics...')).toBeInTheDocument()
+        expect(screen.getByText('Loading analytics…')).toBeInTheDocument()
     })
 
     it('requests a 30 day window', async () => {
@@ -109,7 +109,7 @@ describe('AnalyticsDashboard', () => {
     it('scales the daily bars against the busiest day', async () => {
         const { container } = render(<AnalyticsDashboard />)
         await screen.findByText('Daily Renders')
-        const bars = container.querySelectorAll('.bg-blue-500\\/70')
+        const bars = container.querySelectorAll('.bg-primary')
         expect(bars).toHaveLength(2)
         expect(bars[0].style.width).toBe('50%')   // 10 of max 20
         expect(bars[1].style.width).toBe('100%')  // the max itself
@@ -138,7 +138,7 @@ describe('AnalyticsDashboard', () => {
         })
         const { container } = render(<AnalyticsDashboard />)
         await screen.findByText('Daily Renders')
-        expect(container.querySelector('.bg-blue-500\\/70').style.width).toBe('0%')
+        expect(container.querySelector('.bg-primary').style.width).toBe('0%')
     })
 
     it('surfaces an HTTP error and retries on demand', async () => {
@@ -167,7 +167,7 @@ describe('AnalyticsDashboard', () => {
     it('renders nothing when the payload is null', async () => {
         globalThis.fetch = mockFetchResolving(null)
         const { container } = render(<AnalyticsDashboard />)
-        await waitFor(() => expect(screen.queryByText('Loading analytics...')).not.toBeInTheDocument())
+        await waitFor(() => expect(screen.queryByText('Loading analytics…')).not.toBeInTheDocument())
         expect(container).toBeEmptyDOMElement()
     })
 })

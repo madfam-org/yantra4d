@@ -3,12 +3,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 const mockPatchFlags = vi.fn()
 
-vi.mock('../../hooks/useAdminProjects', () => ({
-    useAdminProjects: () => ({
-        patchFlags: mockPatchFlags,
-    }),
-}))
-
 vi.mock('@/components/ui/switch', () => ({
     Switch: ({ checked, onCheckedChange, 'aria-label': ariaLabel, ...props }) => (
         <button
@@ -24,7 +18,6 @@ vi.mock('lucide-react', () => ({
     Loader2: (props) => <span data-testid="loader" {...props} />,
     Check: (props) => <span {...props} />,
     X: (props) => <span {...props} />,
-    EyeOff: (props) => <span {...props} />,
 }))
 
 import ProjectFlagsRow from './ProjectFlagsRow'
@@ -47,7 +40,7 @@ describe('ProjectFlagsRow', () => {
     const renderRow = (project = defaultProject) =>
         render(
             <table><tbody>
-                <ProjectFlagsRow project={project} isLast={false} />
+                <ProjectFlagsRow project={project} patchFlags={mockPatchFlags} isLast={false} />
             </tbody></table>
         )
 
@@ -116,5 +109,14 @@ describe('ProjectFlagsRow', () => {
         renderRow()
         expect(screen.getByText('3')).toBeInTheDocument()
         expect(screen.getByText('10')).toBeInTheDocument()
+    })
+
+    it('offers the same switches and counts as a card on a phone', async () => {
+        render(<ul><ProjectFlagsRow project={{ ...defaultProject, name: 'Gridfinity Extended' }} patchFlags={mockPatchFlags} layout="card" /></ul>)
+        expect(screen.getByText('Gridfinity Extended')).toBeInTheDocument()
+        expect(screen.getByText('3 modes')).toBeInTheDocument()
+        expect(screen.getByText('10 params')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('switch', { name: /toggle unlisted/i }))
+        await waitFor(() => expect(mockPatchFlags).toHaveBeenCalledWith('gridfinity', { unlisted: true }))
     })
 })

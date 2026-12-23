@@ -176,8 +176,8 @@ def check(client: Client, print_client_id: bool) -> int:
     # ── confidentiality ──────────────────────────────────────────────────────
     if spec.get("is_confidential") is not False:
         failures.append(
-            f"spec.is_confidential is {spec.get('is_confidential')!r}, expected false. This is "
-            "a browser client: PKCE, no secret."
+            "spec.is_confidential must be the boolean false. This is a browser client: PKCE, "
+            "no secret."
         )
 
     # ── redirect URIs ────────────────────────────────────────────────────────

@@ -72,6 +72,10 @@ const cfBeaconToken = import.meta.env.PUBLIC_CF_BEACON_TOKEN || '';
     )}
   </head>
   <body class="min-h-screen bg-background text-foreground antialiased">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-primary-foreground"
+    >{t?.nav?.skip ?? 'Saltar al contenido'}</a>
     <slot />
     <script>
       // The tier beacon: one anonymous sendBeacon per session, only when the

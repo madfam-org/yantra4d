@@ -13,6 +13,8 @@
 export interface HeroSweep {
   slug: string;
   animation: string;
+  /** The cartridge mode the sweep animates; the Studio link opens it. */
+  mode: string;
   /** The parameters the sweep moves; the readout shows their sum. */
   params: string[];
   /** Readout label, from the sweep's own label. */
@@ -32,6 +34,7 @@ export interface HeroSweep {
 export const HERO_SWEEP: HeroSweep = {
   slug: 'scara-robotics',
   animation: 'reach-sweep',
+  mode: 'kinematic_chain',
   params: ['link1_length', 'link2_length'],
   label: { es: 'Alcance', en: 'Reach' },
   unit: 'mm',

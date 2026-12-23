@@ -12,12 +12,11 @@ interface Props {
   project: GalleryItem;
   studioUrl: string;
   openLabel: string;
-  hyperobjectLabel: string;
   categoryLabel: string;
   domainLabel?: string;
 }
 
-const { project, studioUrl, openLabel, hyperobjectLabel, categoryLabel, domainLabel } = Astro.props;
+const { project, studioUrl, openLabel, categoryLabel, domainLabel } = Astro.props;
 ---
 
 <a
@@ -26,38 +25,22 @@ const { project, studioUrl, openLabel, hyperobjectLabel, categoryLabel, domainLa
   rel="noopener noreferrer"
   data-testid="commons-card"
   data-slug={project.slug}
-  class={`group rounded-xl border overflow-hidden transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-    project.isHyperobject
-      ? 'border-blue-300 dark:border-blue-700 bg-gradient-to-b from-blue-50/50 to-card dark:from-blue-950/20 dark:to-card'
-      : 'border-border bg-card'
-  }`}
+  class="group flex sm:flex-col rounded-lg border border-border bg-card overflow-hidden transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 >
-  <div class="aspect-video bg-secondary/30 overflow-hidden relative">
+  <div class="relative w-28 shrink-0 bg-plate overflow-hidden sm:w-full sm:aspect-video">
     <img
       src={project.thumbnail}
       alt={project.name}
-      class="w-full h-full object-cover transition-transform group-hover:scale-105"
+      class="absolute inset-0 w-full h-full object-contain"
       loading="lazy"
       decoding="async"
       width="640"
       height="360"
     />
-    {project.isHyperobject && (
-      <span class="absolute top-2 right-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-sm">
-        🔷 {hyperobjectLabel}
-      </span>
-    )}
   </div>
-  <div class="p-4">
-    <div class="flex items-center justify-between mb-1 gap-1">
-      <h3 class="font-semibold text-sm truncate min-w-0">{project.name}</h3>
-      <div class="flex gap-1 shrink-0">
-        {project.isHyperobject && domainLabel && (
-          <span class="text-xs text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/40 rounded-full px-1.5 py-0.5 font-medium">{domainLabel}</span>
-        )}
-        <span class="text-xs text-muted-foreground bg-secondary/50 rounded-full px-2 py-0.5">{categoryLabel}</span>
-      </div>
-    </div>
+  <div class="min-w-0 p-3 sm:p-4">
+    <h3 class="font-semibold text-sm">{project.name}</h3>
+    <p class="mt-0.5 mb-2 text-xs text-muted-foreground">{[project.isHyperobject ? domainLabel : undefined, categoryLabel].filter(Boolean).join(' · ')}</p>
     <p class="text-xs text-muted-foreground mb-2 line-clamp-2">{project.description}</p>
     <span class="text-xs text-primary-readable group-hover:underline">{openLabel}</span>
   </div>

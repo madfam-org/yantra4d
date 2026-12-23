@@ -198,7 +198,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             aria-label={labels.allCategories}
             value={filter.category}
             onChange={(e) => update({ category: e.target.value })}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm min-h-[44px]"
+            className="rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm min-h-[44px]"
           >
             <option value="all">{labels.allCategories}</option>
             {categories.filter((c) => c !== 'all').map((c) => (
@@ -209,7 +209,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             aria-label={labels.allDomains}
             value={filter.domain}
             onChange={(e) => update({ domain: e.target.value })}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm min-h-[44px]"
+            className="rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm min-h-[44px]"
           >
             <option value="all">{labels.allDomains}</option>
             {domains.map((d) => (
@@ -225,23 +225,22 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             placeholder={labels.search}
             value={filter.query}
             onChange={(e) => update({ query: e.target.value })}
-            className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-1 focus:ring-ring"
+            className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
       </div>
 
       {/* The stage — or its still-tier stand-in. */}
       {tier === null && <div data-testid="commons-loading" className="h-[60vh] rounded-xl border border-border bg-zinc-950" aria-busy="true" />}
-      {tier === 'still' && (
+      {tier === 'still' && !(view.ready && view.count === 0) && (
         <StillStrip
           items={view.carousel}
           studioUrl={studioUrl}
           caption={labels.stillStrip}
           openLabel={labels.openStudio}
-          hyperobjectLabel={labels.hyperobject}
         />
       )}
-      {(tier === 'lite' || tier === 'full') && (
+      {(tier === 'lite' || tier === 'full') && !(view.ready && view.count === 0) && (
         <Suspense fallback={<div data-testid="commons-loading" className="h-[60vh] rounded-xl border border-border bg-zinc-950 flex items-center justify-center text-sm text-zinc-400" aria-busy="true">{labels.loading}</div>}>
           <ProjectCarousel3D
             lang={lang}
@@ -256,7 +255,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
       )}
 
       {view.ready && view.count === 0 && (
-        <p className="text-center text-muted-foreground" data-testid="commons-empty">{labels.noResults}</p>
+        <p className="py-12 text-center text-muted-foreground" role="status" data-testid="commons-empty">{labels.noResults}</p>
       )}
 
       {/* Results the island owns: filtered sets, or pages after the first. */}
@@ -270,7 +269,6 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             categoryLabels={labels.categories}
             domainLabels={labels.domains}
             openLabel={labels.openInStudio}
-            hyperobjectLabel={labels.hyperobject}
             showTabs={active}
           />
           {view.grid.length > (active ? dynamicGrid.length : PAGE_SIZE * pages) && (
@@ -280,7 +278,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
                 onClick={() => setPages((p) => p + 1)}
                 className="rounded-md border border-border px-4 py-2 text-sm min-h-[44px] hover:bg-secondary/40"
               >
-                {labels.showMore} · {fillTemplate(labels.showing, { shown: active ? dynamicGrid.length : PAGE_SIZE * pages, total: view.grid.length })}
+                {labels.showMore} · {fillTemplate(labels.showing, { shown: view.carousel.length + (active ? dynamicGrid.length : PAGE_SIZE * pages), total: view.count })}
               </button>
             </div>
           )}

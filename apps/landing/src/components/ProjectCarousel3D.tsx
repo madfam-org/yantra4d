@@ -180,7 +180,7 @@ function CarouselUIOverlay({ project, index, total, labels, studioUrl }: { proje
           <div className="p-3 sm:p-6 pt-0 pb-3 sm:pb-4 flex flex-col items-start gap-4">
             <div className="flex flex-wrap gap-2">
               {project.isHyperobject && (
-                <span className="px-2.5 py-1 rounded border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-medium tracking-wide uppercase">{labels.hyperobject}</span>
+                <span className="px-2.5 py-1 rounded border border-primary/30 bg-primary/10 text-primary-readable text-xs font-medium tracking-wide uppercase">{labels.hyperobject}</span>
               )}
               <span className="px-2 py-1 rounded bg-muted text-muted-foreground text-xs font-medium">{labels.categories[project.category] ?? project.category}</span>
             </div>

@@ -1,0 +1,17 @@
+name: tmp token check
+on:
+  push:
+    branches: [fix/ci-dependabot-checkout-token]
+permissions:
+  contents: read
+jobs:
+  checkout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: true
+          fetch-depth: 1
+          token: ${{ secrets.NO_SUCH_SECRET || github.token }}
+      - run: git submodule status && ls projects | wc -l && for d in projects libs/*/; do test -n "$(ls -A "$d")" || { echo "empty $d"; exit 1; }; done

@@ -598,7 +598,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
     const [animError, setAnimError] = useState(false)
     // Sticky record of "the animated grid gave up and turned itself off".
     // `animError` cannot carry this: onError sets animError AND animating=false,
-    // and the reset effect below immediately clears animError because animating
+    // and the reset below immediately clears animError because animating
     // just became false — so the error state is erased within a tick and nothing
     // outside the component can ever observe it. That invisibility is what made
     // the e2e read an app-initiated revert as a click that never landed. This
@@ -623,11 +623,13 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
         sceneRef.current.animateTo(camPos, [cx, cy, cz], 0.4)
     }, [mode, getModeBbox, progress])
 
-    // Reset animReady and animError when animation is toggled off or mode changes
-    useEffect(() => {
+    // Forget animReady and animError when the animation is toggled off, during the
+    // render that sees the change, so the next run starts from "preparing".
+    const [wasAnimating, setWasAnimating] = useState(animating)
+    if (wasAnimating !== animating) {
+        setWasAnimating(animating)
         if (!animating) { setAnimReady(false); setAnimError(false) }
-    }, [animating, mode])
-
+    }
 
     const getHighlightMode = useCallback((partType: string): HighlightMode => {
         // Assembly mode takes priority

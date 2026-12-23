@@ -32,7 +32,7 @@ function mockFetchResolving(body, ok = true, status = 200) {
 
 describe('RenderQueuePanel', () => {
     beforeEach(() => {
-        sessionStorage.clear()
+        localStorage.clear()
         globalThis.fetch = mockFetchResolving(BUSY)
     })
     afterEach(() => {
@@ -52,7 +52,7 @@ describe('RenderQueuePanel', () => {
     })
 
     it('sends the bearer token when one is stored', async () => {
-        sessionStorage.setItem('janua_access_token', 'tok-abc')
+        localStorage.setItem('janua_access_token', 'tok-abc')
         render(<RenderQueuePanel />)
         await screen.findByText('2 active')
         expect(globalThis.fetch).toHaveBeenCalledWith('/api/admin/renders/active', expect.objectContaining({

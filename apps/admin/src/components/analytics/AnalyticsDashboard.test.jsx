@@ -54,7 +54,7 @@ function mockFetchResolving(body, ok = true, status = 200) {
 
 describe('AnalyticsDashboard', () => {
     beforeEach(() => {
-        sessionStorage.clear()
+        localStorage.clear()
         globalThis.fetch = mockFetchResolving(FULL)
     })
     afterEach(() => {
@@ -77,7 +77,7 @@ describe('AnalyticsDashboard', () => {
     })
 
     it('sends the bearer token when one is stored', async () => {
-        sessionStorage.setItem('janua_access_token', 'tok-xyz')
+        localStorage.setItem('janua_access_token', 'tok-xyz')
         render(<AnalyticsDashboard />)
         await screen.findByText('Last 30 days')
         expect(globalThis.fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({

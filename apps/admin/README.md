@@ -32,7 +32,7 @@ npm run test:coverage # With 80% coverage thresholds
 ## Architecture
 
 - React + Vite + Shadcn UI (aliased from `apps/studio/src/components/ui/`)
-- Auth: `@janua/react-sdk` + `@janua/ui` (dev bypass when `AUTH_ENABLED !== 'true'`)
+- Auth: Janua's hosted login (OIDC + PKCE), through the Studio's `januaSso.ts` and `@janua/react-sdk` (dev bypass when `VITE_AUTH_ENABLED !== 'true'`). The admin has its own Janua client; see `docs/AUTH.md`, "The admin panel's Janua client"
 - API: Fetches from `/api/admin/*` endpoints (see `apps/api/routes/users/admin.py`)
 
 ## Test Coverage

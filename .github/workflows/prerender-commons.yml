@@ -94,12 +94,13 @@ jobs:
       # client-private cartridges are `update = none`, so git skips them and
       # they never reach a public artifact (same shape as deploy.yml's
       # build-landing, and never `recursive` — see "Submodule depth" at the
-      # top of .github/workflows/ci.yml).
+      # top of .github/workflows/ci.yml). A Dependabot pull request gets no
+      # secrets, so it falls back to the run's own token: the commons is public.
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
 
       - name: Confirm the commons submodule is populated
         run: |

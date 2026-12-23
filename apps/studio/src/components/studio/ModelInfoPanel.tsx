@@ -39,7 +39,7 @@ export default function ModelInfoPanel({ printEstimate, partCount, totalPieceCou
   if (!bbox && vol <= 0) return null
 
   return (
-    <div className="absolute top-2 right-2 z-10 sm:top-auto sm:bottom-2 sm:right-2" style={{ maxWidth: '200px' }}>
+    <div className="absolute top-14 right-2 z-10 sm:top-auto sm:bottom-2 sm:right-2" style={{ maxWidth: '200px' }}>
       <button
         onClick={() => setOpen(o => !o)}
         className="flex items-center gap-1 px-2 py-1 text-xs font-medium bg-card/90 border border-border rounded-t-md hover:bg-accent transition-colors backdrop-blur-sm w-full"

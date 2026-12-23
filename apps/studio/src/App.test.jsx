@@ -302,7 +302,7 @@ describe('App', { timeout: 30000 }, () => {
 
   it('studio view renders "powered by Yantra4D" tagline', async () => {
     await renderApp()
-    expect(screen.getByText('powered by Yantra4D')).toBeInTheDocument()
+    expect(await screen.findByText('powered by Yantra4D')).toBeInTheDocument()
   })
 
   it('embed mode hides header and skip link', async () => {

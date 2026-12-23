@@ -19,7 +19,7 @@ describe('usePanelLayout', () => {
     expect(result.current.layout).toEqual({
       sidebarSize: 25,
       sidebarCollapsed: false,
-      consoleSize: 30,
+      consoleSize: 20,
       consoleCollapsed: false,
     })
   })
@@ -85,7 +85,7 @@ describe('usePanelLayout', () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ sidebarSize: 18 }))
     const { result } = renderHook(() => usePanelLayout())
     expect(result.current.layout.sidebarSize).toBe(18)
-    expect(result.current.layout.consoleSize).toBe(30) // default
+    expect(result.current.layout.consoleSize).toBe(20) // default
     expect(result.current.layout.sidebarCollapsed).toBe(false) // default
   })
 
@@ -105,13 +105,13 @@ describe('usePanelLayout', () => {
     it('clamps console size below minSize (10) to default', () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ consoleSize: 2 }))
       const { result } = renderHook(() => usePanelLayout())
-      expect(result.current.layout.consoleSize).toBe(30) // DEFAULT_LAYOUT.consoleSize
+      expect(result.current.layout.consoleSize).toBe(20) // DEFAULT_LAYOUT.consoleSize
     })
 
     it('clamps console size above maxSize (50) to default', () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ consoleSize: 90 }))
       const { result } = renderHook(() => usePanelLayout())
-      expect(result.current.layout.consoleSize).toBe(30)
+      expect(result.current.layout.consoleSize).toBe(20)
     })
 
     it('preserves valid sizes within bounds', () => {

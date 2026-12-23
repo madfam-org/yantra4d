@@ -82,7 +82,7 @@ export default function AiChatPanel({ mode, projectSlug, params, setParams, onAp
             return (
               <div key={i} className="flex flex-wrap gap-1">
                 {Object.entries(msg.changes || {}).map(([k, v]) => (
-                  <span key={k} className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded bg-primary/15 text-primary">
+                  <span key={k} className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded bg-primary/15 text-primary-readable">
                     <Check className="h-2.5 w-2.5" /> {k} → {String(v)}
                   </span>
                 ))}
@@ -115,8 +115,8 @@ export default function AiChatPanel({ mode, projectSlug, params, setParams, onAp
 
       {/* Pending edits banner (code-editor) */}
       {mode === 'code-editor' && pendingEdits.length > 0 && (
-        <div className="flex items-center justify-between px-3 py-1.5 border-t border-border bg-yellow-500/10">
-          <span className="text-xs font-medium text-yellow-700 dark:text-yellow-400">
+        <div className="flex items-center justify-between px-3 py-1.5 border-t border-border bg-warning/10">
+          <span className="text-xs font-medium text-warning">
             {pendingEdits.length} edit{pendingEdits.length > 1 ? 's' : ''} pending
           </span>
           <div className="flex items-center gap-1">

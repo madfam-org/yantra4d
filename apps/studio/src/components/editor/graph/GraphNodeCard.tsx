@@ -68,7 +68,7 @@ function GraphNodeCard({ data, selected }: NodeProps<GraphFlowNode>) {
                   style={{ left: -11, top: '50%' }}
                   aria-label={t('graph.socket_handle', { socket, type })}
                 />
-                <span className={socketIssue ? 'text-destructive font-medium' : ''} title={socketIssue?.message}>
+                <span className={socketIssue ? 'text-destructive-readable font-medium' : ''} title={socketIssue?.message}>
                   {socket}
                 </span>
                 <span className="ml-1 opacity-60">{type}</span>
@@ -85,7 +85,7 @@ function GraphNodeCard({ data, selected }: NodeProps<GraphFlowNode>) {
         <div className="mt-1 text-[10px] font-medium">▸ {parts.join(', ')}</div>
       )}
       {nodeIssues.length > 0 && (
-        <div className="mt-1 text-[10px] text-destructive" title={nodeIssues.map((i) => i.message).join('\n')}>
+        <div className="mt-1 text-[10px] text-destructive-readable" title={nodeIssues.map((i) => i.message).join('\n')}>
           {t('graph.node_issue_count', { count: nodeIssues.length })}
         </div>
       )}

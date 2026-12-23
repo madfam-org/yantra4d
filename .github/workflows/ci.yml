@@ -532,14 +532,14 @@ jobs:
       # (line length, target-version, the ignore list); this pins the ENGINE
       # that reads them, which is the half that was still floating.
       #
-      # 0.16.5 is what CI installed on 2026-09-02 (run 33662503138, `backend`
-      # job: "Successfully installed ... ruff-0.16.5"), so pinning it changes
-      # nothing about today's result and only removes the drift.
+      # The first pin, 0.16.5, was what CI installed on 2026-09-02 (run
+      # 33662503138, `backend` job), so it changed no result and only removed
+      # the drift. Since then the version moves on purpose, in a pull request.
       #
       # The same pin is in apps/api/requirements-dev.txt so a developer's local
       # ruff is the one CI runs, and scripts/tests/test_ruff_pin.py fails if the
       # two ever disagree. Bump both together.
-      - run: pip install "ruff==0.16.5" "pip-audit==2.10.1"
+      - run: pip install "ruff==0.17.8" "pip-audit==2.10.1"
       # pip-audit gets an explicit --cache-dir in a directory this job
       # creates. Without one, pip-audit 2.10.1 asks platformdirs for its
       # default cache (~/.cache/pip-audit). platformdirs 4.14.8 (2026-11-20,

@@ -104,7 +104,7 @@ export default function SynthesisModal({ open, onOpenChange, onSynthesisComplete
         <div className="flex items-center justify-between p-4 sm:p-6 border-b border-border">
           <div>
             <h2 className="text-lg font-semibold flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-purple-500" />
+              <Sparkles className="w-5 h-5" />
               Hyperobject Synthesis Engine
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
@@ -129,7 +129,7 @@ export default function SynthesisModal({ open, onOpenChange, onSynthesisComplete
               className="flex min-h-[100px] sm:min-h-[150px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base sm:text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-none"
             />
           ) : (
-            <div className="flex-1 bg-black text-green-400 p-4 rounded-md font-mono text-xs whitespace-pre-wrap min-h-[200px] overflow-y-auto">
+            <div className="flex-1 bg-muted text-foreground p-4 rounded-md font-mono text-xs whitespace-pre-wrap min-h-[200px] overflow-y-auto">
               {logs.map((log, i) => (
                 <span key={i}>{log}</span>
               ))}
@@ -138,7 +138,7 @@ export default function SynthesisModal({ open, onOpenChange, onSynthesisComplete
           )}
 
           {error && (
-            <div className="p-3 bg-destructive/10 text-destructive rounded-md flex items-center gap-2 text-sm">
+            <div className="p-3 bg-destructive/10 text-destructive-readable rounded-md flex items-center gap-2 text-sm">
               <XCircle className="w-4 h-4 shrink-0" />
               <p>{error}</p>
             </div>
@@ -156,7 +156,6 @@ export default function SynthesisModal({ open, onOpenChange, onSynthesisComplete
           <Button
             onClick={handleSynthesize}
             disabled={isGenerating || !prompt.trim()}
-            className="bg-purple-600 hover:bg-purple-700 text-white"
           >
             {isGenerating ? (
               <>

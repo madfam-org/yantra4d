@@ -42,7 +42,7 @@ describe('OAuthCallback', () => {
         setSearchParams({ code: 'abc123', state: 'xyz789' })
         mockAuth.handleOAuthCallback.mockReturnValue(new Promise(() => { })) // never resolves
         render(<OAuthCallback auth={mockAuth} />)
-        expect(screen.getByText('Completing sign-in...')).toBeInTheDocument()
+        expect(screen.getByText('Completing sign-in…')).toBeInTheDocument()
         expect(screen.getByTestId('loader')).toBeInTheDocument()
     })
 

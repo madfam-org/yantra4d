@@ -16,17 +16,10 @@ const { lang, t } = Astro.props;
 >
   <Header lang={lang} t={t} />
   
-  <main class="pt-24 sm:pt-20">
-    <section class="relative min-h-[60vh] flex items-center justify-center px-6 overflow-hidden">
-      <div class="absolute inset-0 -z-10 bg-gradient-to-b from-background via-background to-purple-900/10"></div>
-      
-      <!-- Placeholder for 3D Background Element -->
-      <div class="absolute inset-0 -z-20 opacity-30">
-        <div class="w-full h-full bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-purple-500/20 via-transparent to-transparent"></div>
-      </div>
-
+  <main id="main" tabindex="-1" class="pt-16 outline-none">
+    <section class="px-6 py-16 sm:py-24">
       <div class="max-w-4xl mx-auto text-center">
-        <h1 class="text-4xl md:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-300 mb-6">
+        <h1 class="text-4xl md:text-6xl font-bold tracking-tight text-balance mb-6">
           {t.concepts.hyperobjects.heroTitle}
         </h1>
         <p class="text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
@@ -46,24 +39,21 @@ const { lang, t } = Astro.props;
             {t.concepts.hyperobjects.section1Body2}
           </p>
         </div>
-        <div class="bg-card border border-border rounded-xl p-2 aspect-square flex items-center justify-center bg-gradient-to-br from-card to-purple-900/20">
-           <img src="/projects/gridfinity.webp" alt="Gridfinity storage bins generated at several sizes from one parametric definition" loading="lazy" decoding="async" class="h-full w-full rounded-lg object-cover" />
+        <div class="bg-card border border-border rounded-xl p-2 aspect-square flex items-center justify-center">
+           <img src="/projects/gridfinity.webp" alt={t.concepts.hyperobjects.gridfinityAlt} loading="lazy" decoding="async" class="h-full w-full rounded-lg object-contain" />
         </div>
       </div>
 
       <div class="grid md:grid-cols-3 gap-8 py-12">
-        <div class="bg-card/50 border border-border p-6 rounded-lg backdrop-blur-sm">
-          <div class="text-4xl mb-4">🎛️</div>
+        <div class="bg-card border border-border p-6 rounded-lg">
           <h3 class="text-xl font-bold mb-2">{t.concepts.hyperobjects.parametricTitle}</h3>
           <p class="text-muted-foreground">{t.concepts.hyperobjects.parametricDesc}</p>
         </div>
-        <div class="bg-card/50 border border-border p-6 rounded-lg backdrop-blur-sm">
-          <div class="text-4xl mb-4">📦</div>
+        <div class="bg-card border border-border p-6 rounded-lg">
           <h3 class="text-xl font-bold mb-2">{t.concepts.hyperobjects.codeDrivenTitle}</h3>
           <p class="text-muted-foreground">{t.concepts.hyperobjects.codeDrivenDesc}</p>
         </div>
-        <div class="bg-card/50 border border-border p-6 rounded-lg backdrop-blur-sm">
-          <div class="text-4xl mb-4">🏭</div>
+        <div class="bg-card border border-border p-6 rounded-lg">
           <h3 class="text-xl font-bold mb-2">{t.concepts.hyperobjects.manufacturingTitle}</h3>
           <p class="text-muted-foreground">{t.concepts.hyperobjects.manufacturingDesc}</p>
         </div>

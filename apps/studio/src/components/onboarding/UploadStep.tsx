@@ -15,11 +15,12 @@ interface UploadStepProps {
 export default function UploadStep({ slug, setSlug, files, handleFileDrop, handleAnalyze, loading, t }: UploadStepProps) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="text-lg font-semibold">{t("onboard.upload_title")}</div>
+      <h1 className="text-lg font-semibold">{t("onboard.upload_title")}</h1>
 
       <div>
-        <label className="text-sm font-medium">{t("onboard.slug_label")}</label>
+        <label htmlFor="onboard-slug" className="text-sm font-medium">{t("onboard.slug_label")}</label>
         <input
+          id="onboard-slug"
           type="text"
           value={slug}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSlug(e.target.value.replace(/[^a-z0-9-_]/gi, ""))}
@@ -45,7 +46,7 @@ export default function UploadStep({ slug, setSlug, files, handleFileDrop, handl
           className="hidden"
           id="scad-upload"
         />
-        <label htmlFor="scad-upload" className="text-primary text-sm underline cursor-pointer inline-block min-h-[44px] leading-[44px]">
+        <label htmlFor="scad-upload" className="text-primary-readable text-sm underline cursor-pointer inline-block min-h-[44px] leading-[44px]">
           {t("onboard.browse")}
         </label>
       </div>

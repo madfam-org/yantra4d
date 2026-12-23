@@ -122,7 +122,7 @@ describe('GraphEditor canvas', () => {
     render(<Harness initial={broken} />)
     expect(screen.getByTestId('graph-node-drilled').dataset.hasIssue).toBe('true')
     expect(screen.getByTestId('graph-node-plate').dataset.hasIssue).toBe('false')
-    expect(screen.getByTestId('graph-socket-drilled-b').querySelector('.text-destructive')).not.toBeNull()
+    expect(screen.getByTestId('graph-socket-drilled-b').querySelector('.text-destructive-readable')).not.toBeNull()
   })
 
   it('marks a param that is both bound and an expression', () => {

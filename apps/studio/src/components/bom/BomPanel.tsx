@@ -87,7 +87,7 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
       toast.success(t('toast.copied_bom') || 'BOM copied to clipboard!')
     }).catch(err => {
       console.error('Failed to copy BOM: ', err)
-      toast.error('Failed to copy. Please try again.')
+      toast.error(t('bom.copy_failed'))
     })
   }
 
@@ -98,9 +98,9 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
           <Settings className="w-4 h-4 text-muted-foreground" />
           {t('bom.title')}
         </h2>
-        <Button variant="outline" size="sm" onClick={handleCopyBom} className="h-8 gap-1.5 text-xs" title="Copy text to clipboard">
+        <Button variant="outline" size="sm" onClick={handleCopyBom} className="min-h-[44px] lg:h-8 lg:min-h-0 gap-1.5 text-xs" title={t('bom.copy_title')}>
           <Copy className="h-3 w-3" />
-          <span className="sr-only sm:not-sr-only">Copy</span>
+          <span>{t('bom.copy')}</span>
         </Button>
       </div>
 
@@ -110,14 +110,14 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
           <div className="space-y-2">
             <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-2">
               <Printer className="w-3.5 h-3.5" />
-              Printed Parts
+              {t('bom.printed_parts')}
             </h3>
             <div className="rounded-md border border-border/60 overflow-hidden bg-muted/20">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="py-2 h-9">Item</TableHead>
-                    <TableHead className="py-2 h-9 text-right w-12">Qty</TableHead>
+                    <TableHead className="py-2 h-9">{t('bom.item')}</TableHead>
+                    <TableHead className="py-2 h-9 text-right w-12">{t('bom.qty')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -125,8 +125,8 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
                     <TableRow key={row.id}>
                       <TableCell className="py-2.5 font-medium text-xs flex items-center gap-2">
                         {getLabel(row as never, 'label', language)}
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 border-transparent bg-primary/10 text-primary uppercase">
-                          3D Print
+                        <Badge variant="secondary" className="text-xs px-1.5 py-0 border-transparent bg-primary/10 text-primary-readable">
+                          {t('bom.printed_badge')}
                         </Badge>
                       </TableCell>
                       <TableCell className="py-2.5 text-right font-mono text-xs">{row.quantity}</TableCell>
@@ -143,14 +143,14 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
           <div className="space-y-2">
             <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-2">
               <Wrench className="w-3.5 h-3.5" />
-              External Hardware
+              {t('bom.hardware')}
             </h3>
             <div className="rounded-md border border-border/60 overflow-hidden bg-muted/20">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="py-2 h-9">Item</TableHead>
-                    <TableHead className="py-2 h-9 text-right w-12">Qty</TableHead>
+                    <TableHead className="py-2 h-9">{t('bom.item')}</TableHead>
+                    <TableHead className="py-2 h-9 text-right w-12">{t('bom.qty')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -158,7 +158,7 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
                     <TableRow key={row.id as string}>
                       <TableCell className="py-2.5 font-medium text-xs">
                         {row.supplier_url ? (
-                          <a href={row.supplier_url as string} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 group">
+                          <a href={row.supplier_url as string} target="_blank" rel="noopener noreferrer" className="text-primary-readable hover:underline inline-flex items-center gap-1 group">
                             {getLabel(row as never, 'label', language)}
                             <ExternalLink className="w-3 h-3 opacity-50 group-hover:opacity-100 transition-opacity" />
                           </a>
@@ -168,7 +168,7 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
                       </TableCell>
                       <TableCell className="py-2.5 text-right font-mono text-xs">
                         {row.quantity as React.ReactNode}
-                        <span className="text-muted-foreground ml-1 font-sans text-[10px]">{(row.unit as string) || 'pcs'}</span>
+                        <span className="text-muted-foreground ml-1 font-sans text-[10px]">{(row.unit as string) || t('bom.pieces')}</span>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -186,11 +186,11 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
           size="sm"
           disabled
           className="w-full h-9 gap-2 text-xs opacity-60"
-          title="Coming soon — requires ForgeSight integration"
+          title={t('bom.quote_title')}
         >
           <Printer className="h-3 w-3" />
-          Get Quote
-          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Soon</Badge>
+          {t('bom.quote')}
+          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{t('bom.quote_soon')}</Badge>
         </Button>
       </div>
     </div>

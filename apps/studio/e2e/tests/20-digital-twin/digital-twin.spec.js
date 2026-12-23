@@ -27,7 +27,7 @@ test.describe('Digital Twin & WASM Circuit Breaker', () => {
         const rigidLabel = page.locator('text=Rigid Solid')
         // At zero energy, the material should be in its solid state
         if (await rigidLabel.isVisible().catch(() => false)) {
-            await expect(rigidLabel).toHaveClass(/text-green/)
+            await expect(rigidLabel).toHaveClass(/text-success/)
         }
     })
 

@@ -25,7 +25,7 @@ const GRIDFINITY = 'Gridfinity'
 // (Design/View/BOM/Export) are a [role="tablist"] too and come FIRST in the
 // DOM, so an unscoped `[role="tab"]`.first() reads "Design"/"Diseño".
 const modeTabs = page =>
-  page.locator('[role="tablist"][aria-label="Mode selection"] [role="tab"]').filter({ visible: true })
+  page.locator('[data-testid="mode-tabs"] [role="tab"]').filter({ visible: true })
 
 test.describe('Cross-Cutting — Browser Audit', () => {
   test.beforeAll(async ({ request }, testInfo) => {

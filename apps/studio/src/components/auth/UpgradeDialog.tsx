@@ -43,7 +43,7 @@ export default function UpgradeDialog({ isOpen, onClose, feature, alternatives =
             <AlertDialogContent className="sm:max-w-md">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="flex items-center gap-2 text-xl">
-                        <span>✨</span> {t("tier.upgrade_title") || "Unlock Limitless Creation"}
+                        {t("tier.upgrade_title") || "Unlock Limitless Creation"}
                     </AlertDialogTitle>
                     <AlertDialogDescription className="pt-2 text-base">
                         {notice ? (

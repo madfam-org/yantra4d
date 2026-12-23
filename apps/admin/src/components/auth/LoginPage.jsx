@@ -11,7 +11,7 @@ import { SignIn } from '@janua/ui'
  */
 export default function LoginPage({ auth }) {
     return (
-        <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <main className="flex min-h-screen items-center justify-center bg-background px-4">
             <div className="w-full max-w-sm space-y-0">
                 <div className="text-center mb-6">
                     <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground font-black text-sm tracking-tight">
@@ -42,6 +42,6 @@ export default function LoginPage({ auth }) {
                     </a>
                 </p>
             </div>
-        </div>
+        </main>
     )
 }

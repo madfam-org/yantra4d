@@ -52,7 +52,7 @@
       "alarm-red": {
         "role": "tertiary",
         "displayName": "Alarm Red",
-        "canonical": "hsl(0 84.2% 60.2%)"
+        "canonical": "hsl(0 72.2% 50.6%)"
       }
     },
     "typographyMeta": {
@@ -185,7 +185,7 @@
       },
       {
         "name": "The Error Text Rule",
-        "body": "Error and constraint text must clear 4.5:1; --destructive is a fill, not a text colour, until a readable error token exists.",
+        "body": "Error and constraint text must clear 4.5:1; --destructive is a fill; words use --destructive-readable.",
         "section": "colors"
       },
       {

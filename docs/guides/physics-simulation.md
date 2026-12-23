@@ -11,6 +11,10 @@
 > `stress_proxy_v1`), not a finite-element solve. The optimize endpoint is a
 > deterministic heuristic (`method: "heuristic"`, `approximation: true`). Real
 > PPF/FEM execution on GPU nodes is **roadmap**.
+>
+> The Studio does not show a physics control while no solver exists. The change
+> that registers one also sets `PHYSICS_OFFERED` to `true` in
+> `apps/studio/src/contexts/project/ProjectProvider.tsx`.
 
 Yantra4D includes a physics simulation pipeline designed around the **PPF Contact Solver** (`st-tech/ppf-contact-solver`, SIGGRAPH Asia 2024). The target capability is penetration-free FEM contact simulation for compliant mechanism hyperobjects.
 

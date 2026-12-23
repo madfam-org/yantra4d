@@ -49,7 +49,7 @@ export default function PluginLoader({ url, value, onChange, param }) {
   if (!url) return null
 
   if (error) {
-    return <div className="text-xs text-destructive">{error}</div>
+    return <div className="text-xs text-destructive-readable">{error}</div>
   }
 
   if (!Component) {

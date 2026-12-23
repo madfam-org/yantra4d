@@ -7,9 +7,9 @@ const mockPatchFlags = vi.fn()
 vi.mock('../../hooks/useAdminProjects', () => ({
     useAdminProjects: vi.fn(() => ({
         projects: [
-            { slug: 'gridfinity', name: 'Gridfinity Extended', is_demo: true, is_hyperobject: false, modes_count: 3, params_count: 10 },
-            { slug: 'din-rail-clip', name: 'DIN Rail Clip', is_demo: false, is_hyperobject: true, modes_count: 1, params_count: 4 },
-            { slug: 'voronoi', name: 'Voronoi', is_demo: false, is_hyperobject: false, modes_count: 2, params_count: 6 },
+            { slug: 'gridfinity', name: 'Gridfinity Extended', is_demo: true, is_hyperobject: false, mode_count: 3, parameter_count: 10 },
+            { slug: 'din-rail-clip', name: 'DIN Rail Clip', is_demo: false, is_hyperobject: true, mode_count: 1, parameter_count: 4 },
+            { slug: 'voronoi', name: 'Voronoi', is_demo: false, is_hyperobject: false, mode_count: 2, parameter_count: 6 },
         ],
         loading: false,
         error: null,
@@ -19,7 +19,7 @@ vi.mock('../../hooks/useAdminProjects', () => ({
 }))
 
 vi.mock('./ProjectFlagsRow', () => ({
-    default: ({ project }) => (
+    default: ({ project, layout }) => layout === 'card' ? <li>{project.name}</li> : (
         <tr data-testid={`flags-row-${project.slug}`}>
             <td>{project.slug}</td>
         </tr>
@@ -82,11 +82,23 @@ describe('ProjectList', () => {
         expect(mockRefresh).toHaveBeenCalled()
     })
 
-    it('renders mobile card view', () => {
+    it('shows cards instead of the table on a phone', () => {
+        const matchMedia = window.matchMedia
+        window.matchMedia = (query) => ({ ...matchMedia(query), matches: true })
         render(<ProjectList />)
-        // Mobile card view is a div with sm:hidden class
-        // Check that project names appear (cards show name || slug)
-        expect(screen.getAllByText('Gridfinity Extended').length).toBeGreaterThan(0)
+        window.matchMedia = matchMedia
+        expect(screen.getByText('Gridfinity Extended')).toBeInTheDocument()
+        expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+
+    it('filters by every word, in any order, and says when nothing matches', () => {
+        render(<ProjectList />)
+        const search = screen.getByRole('searchbox', { name: 'Search projects' })
+        fireEvent.change(search, { target: { value: 'clip din' } })
+        expect(screen.getByTestId('flags-row-din-rail-clip')).toBeInTheDocument()
+        expect(screen.queryByTestId('flags-row-voronoi')).not.toBeInTheDocument()
+        fireEvent.change(search, { target: { value: 'zzzz' } })
+        expect(screen.getByRole('status')).toHaveTextContent('No project matches “zzzz”.')
     })
 
     it('renders explanatory text about demo and hyperobject', () => {

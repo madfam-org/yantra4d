@@ -57,7 +57,7 @@ interface RangeLabelProps {
 function RangeLabel({ value }: RangeLabelProps) {
   return (
     <div
-      className="bg-background/80 text-amber-500 text-xs px-1.5 py-0.5 rounded shadow-sm border border-amber-500/30 backdrop-blur-sm whitespace-nowrap font-mono"
+      className="bg-background/90 text-warning text-xs px-1.5 py-0.5 rounded shadow-sm border border-warning/30 backdrop-blur-sm whitespace-nowrap font-mono"
       aria-hidden="true"
     >
       {typeof value === 'number' ? value.toFixed(value % 1 === 0 ? 0 : 1) : value}

@@ -36,6 +36,8 @@ export default {
     			},
     			primary: {
     				DEFAULT: 'hsl(var(--primary))',
+    				// Accent TEXT under 24px (DESIGN.md, the Readable Accent Rule).
+    				readable: 'hsl(var(--primary-readable))',
     				foreground: 'hsl(var(--primary-foreground))'
     			},
     			secondary: {
@@ -52,8 +54,14 @@ export default {
     			},
     			destructive: {
     				DEFAULT: 'hsl(var(--destructive))',
+    				// Error TEXT (DESIGN.md, the Error Text Rule).
+    				readable: 'hsl(var(--destructive-readable))',
     				foreground: 'hsl(var(--destructive-foreground))'
     			},
+    			// Status text and icons; tint a surface with the same token at 10-15 %.
+    			plate: 'hsl(var(--plate))',
+    			warning: 'hsl(var(--warning-readable) / <alpha-value>)',
+    			success: 'hsl(var(--success-readable) / <alpha-value>)',
     			border: 'hsl(var(--border))',
     			input: 'hsl(var(--input))',
     			ring: 'hsl(var(--ring))',

@@ -5,7 +5,7 @@ export class StudioHeaderPage extends BasePage {
     super(page)
     this.header = page.locator('header').first()
     this.projectName = this.header.locator('h1')
-    this.projectSelector = this.header.locator('select[aria-label="Select project"]')
+    this.projectSelector = this.header.locator('[data-testid="project-select"]')
     this.projectsLink = this.header.locator('a[href="/projects"]')
     this.undoButton = this.header.locator('button:has(.lucide-undo-2)')
     this.redoButton = this.header.locator('button:has(.lucide-redo-2)')

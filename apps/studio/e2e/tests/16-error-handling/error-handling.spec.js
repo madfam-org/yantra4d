@@ -93,7 +93,7 @@ test.describe('Error Handling', () => {
       route.fulfill({ status: 500, json: { error: 'Server down' } })
     })
     await goToProjects(page)
-    await expect(page.locator('.text-destructive')).toBeVisible({ timeout: 8000 })
+    await expect(page.locator('.text-destructive-readable')).toBeVisible({ timeout: 8000 })
   })
 
   test('verify failure shows error in console', async ({ page, sidebar, viewer }) => {

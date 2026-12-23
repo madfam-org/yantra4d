@@ -81,7 +81,7 @@ def _assembly_rows(manifest: dict, lang: str) -> list[tuple]:
     return [
         (
             step.get("step", position),
-            _localized(step["label"] if "label" in step else step, lang),
+            _localized(step.get("label", step), lang),
             _localized(step.get("notes"), lang),
         )
         for position, step in enumerate(manifest.get("assembly_steps") or [], start=1)

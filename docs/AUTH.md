@@ -706,6 +706,33 @@ Symptoms map one-to-one:
 | a CORS error on `/api/v1/oauth/token` | no active client lists the Studio origin among its redirect URIs |
 | `invalid_redirect_uri` | the registered URI differs from the one sent (path, slash, scheme) |
 
+### The admin panel's Janua client
+
+`admin.yantra4d.com` signs people in with the same hosted flow and the same
+module, as its **own** public client, `yantra4d-admin`. It is declared in
+`janua.admin-client.yaml`, checked by the same script, and differs from the
+Studio's in one way: the admin handles the return on a path, so its redirect
+URIs are `https://admin.yantra4d.com/auth/callback` and
+`http://localhost:5174/auth/callback`.
+
+**The client is not registered yet.** To register it: add a `yantra4d-admin`
+platform to enclii's `config/ecosystem-oidc-provision.yaml`, run
+`enclii secrets provision oidc --platform yantra4d-admin --reason "..."` under
+the operator's Enclii admin session, and pin the id it returns as
+`spec.client_id` in both files. While the pin is missing the admin's image
+build fails, and `deploy.yml` commits no digests when any app's build fails.
+
+Until December 2026 the login page embedded `@janua/ui`'s form. Its Google,
+GitHub and Janua buttons opened `/api/v1/auth/oauth/<provider>`, which is a 404;
+the client id was unknown to Janua; and the admin's API calls looked for the
+token in `sessionStorage` while the SDK keeps it in `localStorage`. The page now
+has one button. Google and GitHub appear on Janua's own page if they are ever
+configured there, with no change here.
+
+Being signed in is not being an administrator: the API decides that from the
+token's `is_admin` claim (see [`@require_platform_admin`](#require_platform_admin)), and the admin
+shows its error when a request is refused.
+
 ---
 
 ## Operator playbook: private projects and tier overrides

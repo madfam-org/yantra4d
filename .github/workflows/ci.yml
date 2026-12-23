@@ -979,12 +979,13 @@ jobs:
       - name: Validate Project Manifests
         run: python3 scripts/qa/validate_manifests.py
 
-      # The Studio's Janua client is declared in janua.client.yaml and applied
-      # by the ecosystem provisioner; several ways it can be wrong (a redirect
-      # that is not the origin deploy.yml sends, a confidential flag on a
+      # The Studio's and the admin's Janua clients are declared in
+      # janua.client.yaml and janua.admin-client.yaml and applied by the
+      # ecosystem provisioner; several ways they can be wrong (a redirect
+      # that is not the one deploy.yml sends, a confidential flag on a
       # browser client, a three-segment scope, a malformed pin) are otherwise
       # rejected only by Janua's server-side validator, after review and merge.
-      - name: Janua client manifest matches deploy.yml
+      - name: Janua client manifests match deploy.yml
         run: |
           pip install --quiet pyyaml
           python3 scripts/qa/check_janua_client.py

@@ -2,11 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { RefreshCw, AlertCircle, Loader2, Cpu, Info } from 'lucide-react'
-
-function authHeaders() {
-    const token = sessionStorage.getItem('janua_access_token')
-    return token ? { Authorization: `Bearer ${token}` } : {}
-}
+import { authHeaders } from '../../lib/adminAuth'
 
 export default function RenderQueuePanel() {
     const [data, setData] = useState(null)

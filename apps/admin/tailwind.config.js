@@ -8,9 +8,6 @@ export default {
         './src/**/*.{js,jsx}',
         // Also scan studio's shared shadcn components
         '../studio/src/components/ui/**/*.{js,jsx}',
-        // The Janua sign-in ships as TypeScript source and is styled by its
-        // host: unscanned, its layout utilities were never generated.
-        './node_modules/@janua/ui/src/**/*.{ts,tsx}',
     ],
     theme: {
         screens: {

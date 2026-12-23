@@ -484,9 +484,12 @@ def resolve_engine_config(data: dict, payload: dict, tier: str, *, allow_commons
     elif engine == "implicit":
         if export_format not in Config.IMPLICIT_ALLOWED_EXPORT_FORMATS:
             return engine, scad_path, None, (f"Export format '{export_format}' is not supported by implicit engine.", 400)
-    elif engine == "openscad":
-        if export_format not in Config.OPENSCAD_ALLOWED_EXPORT_FORMATS and export_format not in TRIMESH_CONVERTIBLE:
-            return engine, scad_path, None, (f"Export format '{export_format}' is not supported by OpenSCAD engine.", 400)
+    elif (
+        engine == "openscad"
+        and export_format not in Config.OPENSCAD_ALLOWED_EXPORT_FORMATS
+        and export_format not in TRIMESH_CONVERTIBLE
+    ):
+        return engine, scad_path, None, (f"Export format '{export_format}' is not supported by OpenSCAD engine.", 400)
 
     if metered:
         payload[METERED_FLAG] = True

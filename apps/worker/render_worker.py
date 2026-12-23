@@ -65,9 +65,13 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379")
-r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
+# No client-side read timeout: the loop below blocks in BLPOP for up to
+# RENDER_QUEUE_WAIT_SECONDS. redis-py 8 made 5 seconds the default, which cuts
+# off an idle wait of 5 seconds and reports it as a connection error.
+r = redis.Redis.from_url(REDIS_URL, decode_responses=True, socket_timeout=None)
 
 RENDER_QUEUE = getattr(render_orchestrator, "RENDER_QUEUE", "yantra_render_queue")
+RENDER_QUEUE_WAIT_SECONDS = 5
 ACTIVE_RENDER_JOBS_KEY = getattr(render_orchestrator, "ACTIVE_RENDER_JOBS_KEY", "yantra_render_active_jobs")
 ACTIVE_RENDER_META_PREFIX = getattr(render_orchestrator, "ACTIVE_RENDER_META_PREFIX", "yantra_render_job_meta:")
 CANCEL_ALL_KEY = getattr(render_orchestrator, "CANCEL_ALL_KEY", "yantra_render_cancel_all")
@@ -779,7 +783,7 @@ def run_worker():
 
     while True:
         try:
-            _, message = r.blpop(RENDER_QUEUE, timeout=5)
+            _, message = r.blpop(RENDER_QUEUE, timeout=RENDER_QUEUE_WAIT_SECONDS)
             if message:
                 try:
                     task = json.loads(message)

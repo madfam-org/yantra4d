@@ -4,11 +4,11 @@
   "generated_by": "scripts/qa/derive_mating_candidates.py",
   "status": "proposed",
   "inputs": {
-    "cartridges_scanned": 622,
-    "cartridges_public_total": 622,
+    "cartridges_scanned": 626,
+    "cartridges_public_total": 626,
     "cartridges_out_of_scope": 0,
     "scope_note": "every projects/*/project.json is read; only the client-private slugs named in PRIVATE_EXCLUDED are skipped, and since RFC 0038 P2 those are not under projects/ at all (they mount at private-projects/). The commons is one submodule, so projects/ is either fully checked out or empty; validate_manifests.py's ratchet is what refuses the empty case",
-    "interfaces_declared": 1217,
+    "interfaces_declared": 1258,
     "interfaces_with_resolved_family": 371,
     "objects_with_resolved_family": 231,
     "author_declared_pairs_in_scope": 367,
@@ -22,7 +22,7 @@
     "edges": 411,
     "isolated_graph_nodes": 66,
     "density_pct_over_graph_nodes": 1.5471,
-    "density_pct_over_catalog": 0.2128,
+    "density_pct_over_catalog": 0.2101,
     "author_declared_pairs_reproduced": 173,
     "author_declared_pairs_missing": 194,
     "author_declared_pairs_without_shared_family": 171
@@ -43,7 +43,7 @@
       "graph_nodes": 231,
       "isolated_graph_nodes_after": 62,
       "density_pct_over_graph_nodes": 2.0967,
-      "density_pct_over_catalog": 0.2884
+      "density_pct_over_catalog": 0.2847
     },
     {
       "tranche": "plausible",
@@ -55,7 +55,7 @@
       "graph_nodes": 231,
       "isolated_graph_nodes_after": 51,
       "density_pct_over_graph_nodes": 2.1532,
-      "density_pct_over_catalog": 0.2962
+      "density_pct_over_catalog": 0.2924
     },
     {
       "tranche": "speculative",
@@ -67,19 +67,23 @@
       "graph_nodes": 231,
       "isolated_graph_nodes_after": 39,
       "density_pct_over_graph_nodes": 2.5711,
-      "density_pct_over_catalog": 0.3536
+      "density_pct_over_catalog": 0.3491
     }
   ],
   "rejected_interfaces": {
     "counts": {
       "standard_absent": 26,
-      "standard_internal": 629,
-      "standard_unrecognized": 191
+      "standard_internal": 664,
+      "standard_unrecognized": 197
     },
     "unrecognized_standards": [
       {
         "standard": "iso_8559",
         "interfaces": 28
+      },
+      {
+        "standard": "10 mm tuning machine hole",
+        "interfaces": 6
       },
       {
         "standard": "FPV frame camera side plate, outer face, on the camera side-screw axis",
@@ -192,13 +196,9 @@
       {
         "standard": "3/4-1in mobility tube",
         "interfaces": 1
-      },
-      {
-        "standard": "3/4-1in tube",
-        "interfaces": 1
       }
     ],
-    "unrecognized_standards_distinct": 139
+    "unrecognized_standards_distinct": 140
   },
   "rules": [
     {

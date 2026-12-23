@@ -129,6 +129,6 @@ describe('UserOverview', () => {
     it('shows an unknown tier key as it comes', async () => {
         globalThis.fetch = mockFetchResolving({ enterprise: { max_projects: 9 } })
         render(<UserOverview />)
-        const badge = await screen.findByText('enterprise')
+        expect(await screen.findByText('enterprise')).toBeInTheDocument()
     })
 })

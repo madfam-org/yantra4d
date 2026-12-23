@@ -55,7 +55,7 @@ export default function CarouselUIOverlay({ project, loc, index, total, onOpen }
                                 {project.name}
                             </CardTitle>
                             {project.version && (
-                                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold">
+                                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary-readable text-xs font-semibold">
                                     v{project.version}
                                 </span>
                             )}
@@ -81,7 +81,7 @@ export default function CarouselUIOverlay({ project, loc, index, total, onOpen }
                         {/* Badges */}
                         <div className="flex flex-wrap gap-2">
                             {project.is_hyperobject && (
-                                <span className="px-2.5 py-1 rounded border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-medium tracking-wide uppercase">
+                                <span className="px-2.5 py-1 rounded border border-primary/30 bg-primary/10 text-primary-readable text-xs font-medium tracking-wide uppercase">
                                     Hyperobject
                                 </span>
                             )}

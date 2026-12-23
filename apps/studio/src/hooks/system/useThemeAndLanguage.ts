@@ -37,8 +37,10 @@ export function useThemeAndLanguage({ currentView, projectName }: ThemeAndLangua
   useEffect(() => {
     document.title = currentView === 'projects'
       ? 'Yantra4D'
+      : currentView === 'onboard'
+      ? `${t('onboard.closed_title')} — Yantra4D`
       : `${projectName} — Yantra4D`
-  }, [currentView, projectName])
+  }, [currentView, projectName, t])
 
   // Handle OAuth callback
   useEffect(() => {

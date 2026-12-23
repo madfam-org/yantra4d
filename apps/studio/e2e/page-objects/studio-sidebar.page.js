@@ -115,7 +115,7 @@ export class StudioSidebarPage extends BasePage {
     // Scope to the tablist the user can actually see. The two previous branches
     // of the .or() were the same selector written twice: `this.sidebar` IS
     // [data-testid="studio-sidebar"].
-    return this.sidebar.locator('[role="tablist"][aria-label="Mode selection"]:visible').first()
+    return this.sidebar.locator('[data-testid="mode-tabs"]:visible').first()
   }
 
   /**

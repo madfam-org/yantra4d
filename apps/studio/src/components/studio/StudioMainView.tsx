@@ -32,8 +32,8 @@ function RenderStatusChip({ loading, progress, progressPhase, parts, t }: Render
     const elapsed = progress > 0 ? `${Math.round(progress)}s` : ''
     const phase = progressPhase || ''
     return (
-      <div className="absolute top-2 left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none">
-        <span className="h-2 w-2 rounded-full bg-yellow-500 motion-safe:animate-pulse" />
+      <div className="absolute top-14 left-2 sm:top-2 sm:left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none">
+        <span className="h-2 w-2 rounded-full bg-warning motion-safe:animate-pulse" />
         {t('status.rendering')}{elapsed ? ` (${elapsed})` : ''}{phase ? ` — ${phase}` : ''}
       </div>
     )
@@ -41,8 +41,8 @@ function RenderStatusChip({ loading, progress, progressPhase, parts, t }: Render
 
   if (parts.length > 0) {
     return (
-      <div className="absolute top-2 left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none">
-        <span className="h-2 w-2 rounded-full bg-green-500" />
+      <div className="absolute top-14 left-2 sm:top-2 sm:left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none">
+        <span className="h-2 w-2 rounded-full bg-success" />
         {t('status.ready')}
       </div>
     )
@@ -63,16 +63,16 @@ function PrerenderedPreviewBadge({ commonsPin, changed, t }: PrerenderedPreviewB
     <div
       data-testid="prerendered-preview-badge"
       role="status"
-      className="absolute top-2 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-2rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none"
+      className="absolute top-14 sm:top-2 left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-1rem)] sm:max-w-[calc(100%-2rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none"
     >
       <div className="font-medium">{t('preview.prerendered_label')}</div>
       {commonsPin && (
-        <div className="text-[10px] text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           {t('preview.prerendered_pin', { pin: commonsPin.slice(0, 7) })}
         </div>
       )}
       {changed && (
-        <div data-testid="prerendered-preview-changed" className="mt-0.5 text-amber-600 dark:text-amber-400">
+        <div data-testid="prerendered-preview-changed" className="mt-0.5 text-warning">
           {t('preview.params_changed')}
         </div>
       )}
@@ -280,9 +280,9 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       {/* Simulation tools. The stress map and the parameter search are
           estimates; physics needs a solver backend on the server. */}
       {mode && parts.length > 0 && !loading && (
-        <div className="absolute bottom-4 left-4 z-20 flex flex-col gap-2 max-w-[220px]">
+        <div className="absolute bottom-4 left-28 sm:left-32 z-20 flex flex-col gap-2 max-w-[200px]">
           {physicsJobId ? (
-            <div className="px-3 py-1.5 text-xs font-semibold rounded shadow bg-card border border-border">
+            <div className="px-3 py-1.5 text-xs font-medium rounded-md bg-card border border-border">
               {t('sim.physics_running', { progress: Math.round(physicsProgress) })}
             </div>
           ) : (
@@ -291,13 +291,13 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
               onClick={handleRunPhysics}
               disabled={physicsFrames !== null || physicsUnavailable}
               aria-describedby={physicsUnavailable ? 'physics-unavailable-note' : undefined}
-              className={`px-3 py-1.5 text-xs font-semibold rounded shadow transition-colors disabled:cursor-not-allowed ${physicsFrames !== null ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted border border-border'} ${physicsUnavailable ? 'opacity-60' : ''}`}
+              className={`min-h-[44px] lg:min-h-9 px-3 py-1.5 text-left text-xs font-medium rounded-md transition-colors disabled:cursor-not-allowed ${physicsFrames !== null ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted border border-border'} ${physicsUnavailable ? 'opacity-60' : ''}`}
             >
               {physicsFrames !== null ? t('sim.physics_done') : t('sim.physics_run')}
             </button>
           )}
           {physicsUnavailable && (
-            <p id="physics-unavailable-note" className="px-2 py-1 text-[10px] leading-snug rounded bg-card/90 text-muted-foreground border border-border">
+            <p id="physics-unavailable-note" className="px-2 py-1 text-xs leading-snug rounded bg-card text-muted-foreground border border-border">
               {t('sim.physics_unavailable')}
             </p>
           )}
@@ -307,17 +307,17 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
             onClick={handleRunFEA}
             disabled={stressSimulationActive}
             title={t('sim.stress_note')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded shadow transition-colors ${stressSimulationActive ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted border border-border'}`}
+            className={`min-h-[44px] lg:min-h-9 px-3 py-1.5 text-left text-xs font-medium rounded-md transition-colors ${stressSimulationActive ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted border border-border'}`}
           >
             {stressSimulationActive ? t('sim.stress_active') : t('sim.stress_run')}
           </button>
 
           {/* Heuristic parameter estimate */}
           {optimizationJobId ? (
-            <div className="px-3 py-1.5 text-xs font-semibold rounded shadow bg-purple-900 border border-purple-500 text-white flex flex-col gap-1 max-w-[200px]">
+            <div className="px-3 py-1.5 text-xs font-medium rounded-md bg-card border border-border flex flex-col gap-1 max-w-[200px]">
               <div>{t('sim.optimize_running', { progress: Math.round(optimizationProgress) })}</div>
               {optimizationLogs.length > 0 && (
-                <div className="text-[10px] opacity-80 truncate">
+                <div className="text-xs text-muted-foreground truncate">
                   {optimizationLogs[optimizationLogs.length - 1]}
                 </div>
               )}
@@ -327,7 +327,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
               type="button"
               onClick={handleOptimizeTopology}
               title={t('sim.optimize_note')}
-              className="px-3 py-1.5 text-xs font-semibold rounded shadow bg-purple-600 text-white hover:bg-purple-500 border border-purple-400 transition-colors"
+              className="min-h-[44px] lg:min-h-9 px-3 py-1.5 text-left text-xs font-medium rounded-md bg-card text-foreground hover:bg-muted border border-border transition-colors"
             >
               {t('sim.optimize_run')}
             </button>
@@ -341,9 +341,9 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       )}
       {/* Accessible live region for render status and model summary */}
       <div aria-live="polite" className="sr-only" role="status">
-        {loading ? 'Rendering in progress' : parts.length > 0 ? (
+        {loading ? t('a11y.rendering') : parts.length > 0 ? (
           <>
-            Render complete.
+            {t('a11y.render_complete')}
             {printEstimate && (() => {
               const pe = printEstimate as Record<string, unknown>
               const total = pe.total as Record<string, unknown> | undefined
@@ -389,7 +389,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         style={{ flex: 1.618 }}
         role="log"
         aria-live="polite"
-        aria-label="Render console"
+        aria-label={t('console.log')}
       >
         {logs as React.ReactNode}
       </div>
@@ -400,9 +400,9 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
           <button
             onClick={() => setEstimateOpen(o => !o)}
             className="w-8 min-w-[44px] bg-muted hover:bg-accent border-l border-border flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-foreground transition-colors py-2"
-            title={estimateOpen ? 'Collapse estimate' : 'Expand estimate'}
+            title={t('print.toggle')}
             aria-expanded={estimateOpen}
-            aria-label="Toggle print estimate panel"
+            aria-label={t('print.toggle')}
           >
             {estimateOpen
               ? <ChevronRight className="h-3 w-3 shrink-0" />
@@ -413,7 +413,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
                     className="text-[9px] font-medium leading-none select-none"
                     style={{ writingMode: 'vertical-rl', textOrientation: 'mixed', transform: 'rotate(180deg)' }}
                   >
-                    Print Estimate
+                    {t('print.title')}
                   </span>
                 </>
               )
@@ -479,10 +479,10 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
           <button
             onClick={onToggleConsole}
             className="w-full flex items-center justify-center gap-2 px-3 py-1.5 bg-muted text-xs font-mono text-muted-foreground hover:bg-accent border-t border-border transition-colors"
-            aria-label="Expand console"
+            aria-label={t('console.expand')}
           >
             <ChevronUp className="h-3 w-3 shrink-0" />
-            <span className="font-medium text-foreground">Console</span>
+            <span className="font-medium text-foreground">{t('console.title')}</span>
             <span className="truncate max-w-xs text-left">{lastLogLine}</span>
           </button>
         )}
@@ -502,10 +502,11 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
             onClick={() => setConsoleExpanded(e => !e)}
             className="w-full flex items-center gap-2 px-3 py-2 bg-muted text-xs font-mono text-muted-foreground hover:bg-accent transition-colors min-h-[44px]"
             aria-expanded={consoleExpanded}
-            aria-label="Toggle console panel"
+            aria-label={t('console.toggle')}
+            data-testid="console-toggle"
           >
             {consoleExpanded ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronUp className="h-3 w-3 shrink-0" />}
-            <span className="font-medium text-foreground">Console</span>
+            <span className="font-medium text-foreground">{t('console.title')}</span>
             <span className="truncate flex-1 text-left">{lastLogLine}</span>
           </button>
           {consoleExpanded && (
@@ -515,7 +516,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
                 className="bg-muted px-3 py-2 font-mono text-xs text-foreground overflow-y-auto whitespace-pre-wrap max-h-[30vh] phone-landscape:max-h-[20vh]"
                 role="log"
                 aria-live="polite"
-                aria-label="Render console"
+                aria-label={t('console.log')}
               >
                 {logs as React.ReactNode}
               </div>

@@ -13,7 +13,7 @@ interface SaveStepProps {
 export default function SaveStep({ saveSummary, onBack, onSave, onCancel, loading, t }: SaveStepProps) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="text-lg font-semibold">{t("onboard.save_title")}</div>
+      <h1 className="text-lg font-semibold">{t("onboard.save_title")}</h1>
       <div className="text-sm text-muted-foreground">
         {saveSummary}
       </div>

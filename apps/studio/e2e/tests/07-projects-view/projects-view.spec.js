@@ -96,7 +96,7 @@ test.describe('Projects View', () => {
     })
     await goToProjects(page)
     // The fetch handler throws Error(`HTTP ${status}`) before reading JSON body
-    await expect(page.locator('.text-destructive').or(page.getByText('HTTP 500')).or(page.getByText('Server error'))).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('.text-destructive-readable').or(page.getByText('HTTP 500')).or(page.getByText('Server error'))).toBeVisible({ timeout: 10000 })
     // Retry and Open Demo buttons should be present
     await expect(page.getByText(/Retry|Reintentar/i)).toBeVisible({ timeout: 5000 })
     await expect(page.getByText(/Open Demo|Abrir Proyecto Demo/i)).toBeVisible({ timeout: 5000 })

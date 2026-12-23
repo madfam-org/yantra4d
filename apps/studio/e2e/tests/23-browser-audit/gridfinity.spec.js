@@ -58,7 +58,7 @@ test.describe('Gridfinity — Browser Audit', () => {
     // The pinned commons owns the mode list, including restored OpenSCAD modes.
     // Scoped to the mode tablist and to what is on screen: the sidebar's
     // section tabs (Design/View/BOM/Export) are a [role="tablist"] too.
-    const tabs = page.locator('[role="tablist"][aria-label="Mode selection"] [role="tab"]')
+    const tabs = page.locator('[data-testid="mode-tabs"] [role="tab"]')
       .filter({ visible: true })
     expect(manifest.modes.length).toBeGreaterThan(0)
     await expect(tabs).toHaveCount(manifest.modes.length)

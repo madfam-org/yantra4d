@@ -29,8 +29,8 @@ export default function RateLimitBanner() {
   return (
     <div className={`px-4 py-2 text-sm text-center ${
       isExhausted
-        ? 'bg-destructive/15 text-destructive'
-        : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200'
+        ? 'bg-destructive/15 text-destructive-readable'
+        : 'bg-warning/10 text-warning'
     }`}>
       {isExhausted ? (
         <>
@@ -41,7 +41,7 @@ export default function RateLimitBanner() {
           {!wasmAvailable && !canAccess('basic') ? (
             <>{' '}<a href="https://yantra4d.com/#pricing" className="underline font-medium">{t('demo.create_account')}</a></>
           ) : !wasmAvailable && !canAccess('pro') ? (
-            <>{' '}<a href="https://yantra4d.com/#pricing" className="underline font-medium">Upgrade to Pro</a></>
+            <>{' '}<a href="https://yantra4d.com/#pricing" className="underline font-medium">{t('ratelimit.upgrade_pro')}</a></>
           ) : null}
         </>
       ) : (
@@ -51,7 +51,7 @@ export default function RateLimitBanner() {
             <span>{t('ratelimit.wasm_suggestion')}</span>
           )}
           {!wasmAvailable && !canAccess('pro') && (
-            <a href="https://yantra4d.com/#pricing" className="underline font-medium">Upgrade for more</a>
+            <a href="https://yantra4d.com/#pricing" className="underline font-medium">{t('ratelimit.upgrade_more')}</a>
           )}
         </>
       )}

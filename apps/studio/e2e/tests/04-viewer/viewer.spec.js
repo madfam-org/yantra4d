@@ -59,11 +59,10 @@ test.describe('Studio Viewer', () => {
 
   test('axes toggle switches icon on click', async ({ viewer }) => {
     await expect(viewer.axesToggle).toBeVisible()
-    const textBefore = await viewer.axesToggle.textContent()
+    const before = await viewer.axesToggle.getAttribute('aria-label')
     await viewer.toggleAxes()
-    // Wait for the icon text to actually change (React re-render)
-    const expected = textBefore === '⊞' ? '⊟' : '⊞'
-    await expect(viewer.axesToggle).toHaveText(expected, { timeout: 10000 })
+    // The button names its next action, so its name changes with the state.
+    await expect(viewer.axesToggle).not.toHaveAttribute('aria-label', before, { timeout: 10000 })
   })
 
   // Animation toggle (grid mode only)
@@ -171,7 +170,7 @@ test.describe('Studio Viewer', () => {
   test('console has role="log" and aria-live', async ({ viewer }) => {
     await expect(viewer.console).toHaveAttribute('role', 'log')
     await expect(viewer.console).toHaveAttribute('aria-live', 'polite')
-    await expect(viewer.console).toHaveAttribute('aria-label', 'Render console')
+    await expect(viewer.console).toHaveAttribute('aria-label', /Render console|Consola de renderizado/)
   })
 
   test('console shows "Ready." initially', async ({ viewer }) => {

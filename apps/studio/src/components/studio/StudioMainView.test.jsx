@@ -194,11 +194,11 @@ describe('StudioMainView', () => {
     const liveRegions = container.querySelectorAll('.sr-only[aria-live="polite"]')
     expect(liveRegions.length).toBeGreaterThanOrEqual(1)
     const liveRegion = liveRegions[0]
-    expect(liveRegion.textContent).toBe('Rendering in progress')
+    expect(liveRegion.textContent).toBe('a11y.rendering')
 
     useProject.mockReturnValue({ ...baseContext, loading: false, parts: [{ id: 'body' }] })
     rerender(<StudioMainView />)
-    expect(liveRegion.textContent).toContain('Render complete')
+    expect(liveRegion.textContent).toContain('a11y.render_complete')
   })
 
   it('displays console logs', () => {
@@ -210,7 +210,7 @@ describe('StudioMainView', () => {
   it('renders mobile console toggle button', () => {
     setViewport('mobile')
     render(<StudioMainView />)
-    expect(screen.getByLabelText('Toggle console panel')).toBeInTheDocument()
+    expect(screen.getByLabelText('console.toggle')).toBeInTheDocument()
   })
 
   // --- One layout tree ------------------------------------------------------
@@ -235,14 +235,14 @@ describe('StudioMainView', () => {
     render(<StudioMainView />)
     // The mobile console bar is the mobile tree's marker; the resizable panel
     // group is the desktop tree's.
-    expect(screen.queryByLabelText('Toggle console panel')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('console.toggle')).not.toBeInTheDocument()
     expect(screen.getAllByTestId('resizable-panel-group').length).toBeGreaterThan(0)
   })
 
   it('mounts only the mobile tree at a mobile viewport', () => {
     setViewport('mobile')
     render(<StudioMainView />)
-    expect(screen.getByLabelText('Toggle console panel')).toBeInTheDocument()
+    expect(screen.getByLabelText('console.toggle')).toBeInTheDocument()
     expect(screen.queryAllByTestId('resizable-panel-group')).toHaveLength(0)
   })
 
@@ -372,7 +372,7 @@ describe('StudioMainView', () => {
   it('estimate toggle is offered with a volume and withdrawn when estimation is disabled', () => {
     withContext({ printEstimate: { volumeMm3: 1234 } })
     const { unmount } = render(<StudioMainView />)
-    expect(screen.getAllByLabelText('Toggle print estimate panel').length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText('print.toggle').length).toBeGreaterThan(0)
     unmount()
 
     withContext({
@@ -380,7 +380,7 @@ describe('StudioMainView', () => {
       manifest: { print_estimation: { enabled: false } },
     })
     render(<StudioMainView />)
-    expect(screen.queryAllByLabelText('Toggle print estimate panel')).toHaveLength(0)
+    expect(screen.queryAllByLabelText('print.toggle')).toHaveLength(0)
   })
 
   it('compare mode renders a slot per comparison', () => {

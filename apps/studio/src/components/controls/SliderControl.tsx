@@ -83,12 +83,13 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                         {paramLabel}
                     </Label>
                 </Tooltip>
-                <div className="flex-shrink-0 text-right w-14">
+                <div className="flex-shrink-0 text-right w-16">
                     {editing ? (
                         <input
                             type="number"
                             inputMode="decimal"
-                            className="w-full text-sm text-right bg-input border border-border rounded px-1 py-1 h-7"
+                            aria-label={paramLabel}
+                            className="w-full text-base md:text-sm font-mono text-right bg-background border border-border rounded px-1 py-1 h-11 lg:h-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             value={editValue}
                             min={param.min} max={param.max} step={param.step}
                             autoFocus
@@ -98,7 +99,7 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                         />
                     ) : (
                         <span
-                            className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors border-b border-dashed border-muted-foreground/60 hover:border-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:rounded-sm h-7 inline-flex items-center justify-end w-full"
+                            className="font-mono text-sm text-foreground cursor-pointer hover:text-foreground transition-colors border-b border-dashed border-muted-foreground/60 hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-sm h-11 lg:h-7 inline-flex items-center justify-end w-full"
                             onClick={() => { setEditing(true); setEditValue(String(displayValue)) }}
                             role="button"
                             tabIndex={0}
@@ -145,7 +146,7 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                                 style={{ left: `${starPct}%` }}
                                 data-testid={`default-star-${param.id}`}
                             >
-                                <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
+                                <Star className="h-3 w-3 text-muted-foreground fill-current" />
                             </div>
                         </>
                     )

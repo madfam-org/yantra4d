@@ -200,7 +200,7 @@ export async function waitForModesReady(page, expectedModeIds, timeout = 15_000)
   // Assert against the app's own rendered tablist — the same source of truth
   // getActiveMode() reads — rather than a proxy like the header title, which
   // updates from a different piece of state and can land first.
-  const tablist = page.locator('[role="tablist"][aria-label="Mode selection"]:visible').first()
+  const tablist = page.locator('[data-testid="mode-tabs"]:visible').first()
   await tablist.waitFor({ state: 'visible', timeout })
   await expect
     .poll(

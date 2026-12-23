@@ -624,6 +624,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and nothing else; the path is still logged at ERROR, which is the useful half.
 
 ### Changed
+- **Dependabot's Pull Requests Can Pass CI** — GitHub gives Dependabot's runs no
+  repository secrets, so seven jobs stopped at checkout with an empty token whatever
+  the update changed. Those checkouts now fall back to the run's own token; the
+  submodules they fetch are public.
 - **Pushes Are Classified Too — the Deploy's Digest Bump No Longer Reruns the
   Full Matrix** — the `changes` job classified pull requests only, so merging a
   PR ran the whole matrix for the merge commit and then ran it *again* for the

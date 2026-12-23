@@ -813,6 +813,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has one button that opens Janua's hosted login, as the Studio does. The admin's own
   client is declared in `janua.admin-client.yaml` (`docs/AUTH.md`, "The admin panel's
   Janua client").
+- **PDF Datasheets Work Again** — "Generate Datasheet" answered 500 for every published
+  cartridge, because the PDF expected a plain-text description and every manifest
+  translates it. The PDF and HTML datasheets now print the description in the requested
+  language, read the older bill-of-materials and assembly-step formats the schema still
+  allows, print `&` and `<` as text, and wrap long names instead of printing them over
+  the next column.
 - **Switching Mode Left the Previous Mode's Controls on Screen** — the Studio's
   mode filter read only `visible_in_modes`, but the manifest schema also scopes a
   parameter with `modes`, and 3979 parameters across 465 pinned cartridges use

@@ -10,7 +10,12 @@
     "demo": "Demo",
     "commons": "Commons",
     "cdg": "CDG",
-    "openStudio": "Open Studio →"
+    "openStudio": "Open Studio →",
+    "main": "Main",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "skip": "Skip to content"
   },
   "hero": {
     "titleLine1": "Open hyperobjects.",
@@ -22,7 +27,7 @@
     "subtitle": "Open, parametric hardware you can resize, remix and manufacture — every cartridge free, forever. Open one in Studio and set it to your dimensions.",
     "categories": {
       "all": "All",
-      "commons": "🔷 Commons",
+      "commons": "Commons",
       "storage": "Storage",
       "mechanical": "Mechanical",
       "art": "Art & Generative",
@@ -226,7 +231,7 @@
       "items": "Universal Gear Generator (module/pressure/teeth) · Parametric Knobs (D-shaft) · VESA Mounts",
       "stat": "Zero e-waste"
     },
-    "impactHeading": "Real-World Impact",
+    "impactHeading": "The Commons in numbers",
     "impact1label": "Open cartridges",
     "impact2label": "Standards referenced",
     "impact3label": "Declared interfaces",
@@ -341,7 +346,8 @@
       "codeDrivenTitle": "Code-Driven",
       "codeDrivenDesc": "Written in CadQuery or OpenSCAD, version-controlled with Git, shareable like open-source software.",
       "manufacturingTitle": "Manufacturing Ready",
-      "manufacturingDesc": "Exports the exact instance as STL, 3MF, STEP and more, ready for your slicer or CAD."
+      "manufacturingDesc": "Exports the exact instance as STL, 3MF, STEP and more, ready for your slicer or CAD.",
+      "gridfinityAlt": "Gridfinity storage bins generated at several sizes from one parametric definition"
     },
     "cdg": {
       "title": "Common Denominator Geometry",
@@ -354,7 +360,9 @@
       "fasteners": "Standardized Screw Holes & Fasteners",
       "tolerances": "Predictable Tolerances for 3D Printing",
       "remixTitle": "Remix Culture, Native",
-      "remixBody": "Because interfaces are standardized, a part built to one standard can meet a part built to the same standard by someone else. Fork a cartridge, keep its interface, change the rest."
+      "remixBody": "Because interfaces are standardized, a part built to one standard can meet a part built to the same standard by someone else. Fork a cartridge, keep its interface, change the rest.",
+      "flangeAlt": "Bolt-circle flange plate — a declared bolt_pattern interface shared across the commons",
+      "viseAlt": "Precision pin vise, its body, collet and bench block shown as separate printable parts"
     },
     "commons": {
       "title": "The Commons",
@@ -393,7 +401,12 @@
     "copyright": "Yantra4D. Open source under AGPLv3.",
     "docs": "Docs",
     "studio": "Studio",
-    "gallery": "Gallery"
+    "gallery": "Gallery",
+    "by": "By",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "status": "Status",
+    "nav": "Footer"
   },
   "tier": {
     "liteOn": "Lite mode",
@@ -428,6 +441,7 @@
       "infrastructure": "Infrastructure",
       "wearable": "Wearable",
       "soft-robotics": "Soft robotics",
+      "music": "Music",
       "agriculture": "Agriculture"
     }
   }

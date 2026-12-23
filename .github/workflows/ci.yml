@@ -52,6 +52,11 @@ env:
 # So `recursive` cloned roughly 330 MB of duplicate library per job and no
 # consumer read a byte of it. Restore `recursive` for a job only when that job
 # provably needs a NESTED submodule, and name the submodule when you do.
+#
+# Checkout token: `secrets.MADFAM_BOT_PAT || github.token`. A run started by
+# Dependabot gets no repository secrets, and an empty `token` stops the checkout
+# before the job tests anything. All the submodules fetched here are public, so
+# the run's own token can read them. scripts/tests/test_ci_checkout_token.py.
 
 jobs:
   # Round two of the CI economics work #84 started. #84 stopped a *superseded*
@@ -471,7 +476,12 @@ jobs:
       - name: Audit build tooling (advisory)
         run: npm audit --audit-level=high --legacy-peer-deps || true
       - run: npm run lint
+      # With sign-in on, as deploy.yml builds it. Off (the local default), the
+      # bundler drops every line of sign-in code and the check below would be
+      # looking at a bundle nobody ships.
       - run: npm run build
+        env:
+          VITE_AUTH_ENABLED: "true"
       # Assert the production auth endpoint was baked into the bundle. This
       # replaces a status probe pinned to a hashed asset filename, which 404'd
       # after the next build and silently stopped checking anything.
@@ -505,7 +515,7 @@ jobs:
           # .github/workflows/ci.yml (G29).
           submodules: true
           fetch-depth: 1
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -532,14 +542,14 @@ jobs:
       # (line length, target-version, the ignore list); this pins the ENGINE
       # that reads them, which is the half that was still floating.
       #
-      # 0.16.5 is what CI installed on 2026-09-02 (run 33662503138, `backend`
-      # job: "Successfully installed ... ruff-0.16.5"), so pinning it changes
-      # nothing about today's result and only removes the drift.
+      # The first pin, 0.16.5, was what CI installed on 2026-09-02 (run
+      # 33662503138, `backend` job), so it changed no result and only removed
+      # the drift. Since then the version moves on purpose, in a pull request.
       #
       # The same pin is in apps/api/requirements-dev.txt so a developer's local
       # ruff is the one CI runs, and scripts/tests/test_ruff_pin.py fails if the
       # two ever disagree. Bump both together.
-      - run: pip install "ruff==0.16.5" "pip-audit==2.10.1"
+      - run: pip install "ruff==0.17.8" "pip-audit==2.10.1"
       # pip-audit gets an explicit --cache-dir in a directory this job
       # creates. Without one, pip-audit 2.10.1 asks platformdirs for its
       # default cache (~/.cache/pip-audit). platformdirs 4.14.8 (2026-11-20,
@@ -553,10 +563,23 @@ jobs:
       # without calling platformdirs. XDG_CACHE_HOME would not help:
       # $RUNNER_TEMP is itself below /home/runner.
       # scripts/tests/test_pip_audit_cache_dir.py enforces this.
+      #
+      # One dated exception, approved by the repository owner on 2026-12-22:
+      # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, moderate), a crash in pillow's
+      # ImageMath integer division. Every release up to 13.0.0 is affected and
+      # none is fixed yet; upstream merged the fix (python-pillow/Pillow#10641)
+      # for 13.1.0, due 2027-01-02. Nothing in apps/api uses ImageMath. The
+      # exception names that one CVE and stops applying after 2027-01-15 (UTC):
+      # from then on the audit fails on it again. Remove it once 13.1.0 is out.
       - name: Audit backend dependencies
         run: |
           install -d -m 700 "$RUNNER_TEMP/pip-audit-cache"
-          pip-audit --desc --cache-dir "$RUNNER_TEMP/pip-audit-cache"
+          ignored=()
+          if [ "$(date -u +%Y%m%d)" -le 20270115 ]; then
+            ignored=(--ignore-vuln CVE-2026-137940)
+            echo "::warning title=pip-audit exception::CVE-2026-137940 (pillow) is ignored through 2027-01-15; remove the exception once pillow 13.1.0 is released."
+          fi
+          pip-audit --desc --cache-dir "$RUNNER_TEMP/pip-audit-cache" "${ignored[@]}"
       - run: ruff check .
       # apps/worker was never linted by anything: this job's `ruff check .` runs
       # under `working-directory: apps/api`, and no other job installs ruff, so
@@ -716,7 +739,15 @@ jobs:
       # alongside it because blob alone writes nothing to stdout — the first cut
       # of this left each shard's log silent about which specs ran, which makes
       # triaging one shard harder than before sharding existed.
-      - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=blob,list
+      #
+      # Firefox runs headed on a virtual screen. Headless, the Firefox 162 that Playwright 1.66
+      # ships refuses every WebGL context on these GPU-less runners, so the viewer never gets a
+      # canvas; with a screen it uses Mesa's software renderer. `--with-deps` above installs xvfb.
+      - name: Run the browser tests
+        run: >-
+          ${{ matrix.project == 'firefox' && 'xvfb-run -a' || '' }}
+          npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=blob,list
+          ${{ matrix.project == 'firefox' && '--headed' || '' }}
         env:
           CI: true
       # if: always() stays — e2e-report merges these even when shards fail, and a
@@ -807,7 +838,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -857,7 +888,7 @@ jobs:
           # exports the differential suite also compares on.
           submodules: true
           fetch-depth: 1
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -893,7 +924,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -954,7 +985,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -966,12 +997,13 @@ jobs:
       - name: Validate Project Manifests
         run: python3 scripts/qa/validate_manifests.py
 
-      # The Studio's Janua client is declared in janua.client.yaml and applied
-      # by the ecosystem provisioner; several ways it can be wrong (a redirect
-      # that is not the origin deploy.yml sends, a confidential flag on a
+      # The Studio's and the admin's Janua clients are declared in
+      # janua.client.yaml and janua.admin-client.yaml and applied by the
+      # ecosystem provisioner; several ways they can be wrong (a redirect
+      # that is not the one deploy.yml sends, a confidential flag on a
       # browser client, a three-segment scope, a malformed pin) are otherwise
       # rejected only by Janua's server-side validator, after review and merge.
-      - name: Janua client manifest matches deploy.yml
+      - name: Janua client manifests match deploy.yml
         run: |
           pip install --quiet pyyaml
           python3 scripts/qa/check_janua_client.py
@@ -1057,7 +1089,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
           fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -1073,7 +1105,7 @@ jobs:
         # solid-hyperobjects / soft-hyperobjects), never a floating tag: the bar
         # the platform clears must be the bar the commons cleared. The repo is
         # public (2026-09-05), so no token is needed to fetch it.
-        run: pip install "hyperobjects-spec[geometry] @ git+https://github.com/madfam-org/hyperobjects-spec.git@c102717d2040af03ad5582b91c68ed320df65a23"
+        run: pip install "hyperobjects-spec[geometry] @ git+https://github.com/madfam-org/hyperobjects-spec.git@3d7e5ca6e16f62cd55ca50760d870ec8d8178c58"
       - name: Structural conformance (full commons)
         shell: bash
         run: |
@@ -1163,7 +1195,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -1212,7 +1244,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"

@@ -295,7 +295,8 @@ Projects can optionally declare `hyperobject` metadata to be classified as **Bou
 {
   "hyperobject": {
     // domain: household | industrial | medical | commercial | infrastructure | agriculture |
-    //         construction | energy | wearable | consumer-electronics | soft-robotics | hybrid
+    //         construction | energy | wearable | consumer-electronics | soft-robotics | music |
+    //         hybrid
     //         (legacy one-offs still accepted, not for new work: consumer | electronics | play)
     "domain": "medical",
     "cdg_interfaces": [                // Common Denominator Geometry interfaces

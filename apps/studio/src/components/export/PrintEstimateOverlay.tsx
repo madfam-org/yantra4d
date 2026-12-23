@@ -123,7 +123,7 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
 
   if (inline) {
     return (
-      <div role="status" aria-label="Print estimate" className="p-3 text-xs space-y-2 h-full pb-safe">
+      <div role="group" aria-label={t('print.title')} className="p-3 text-xs space-y-2 h-full pb-safe">
         <div className="font-semibold text-sm text-foreground">{t('print.title')}</div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -200,15 +200,15 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
         {/* Aggregate total */}
         <div className="border-t border-border pt-2 space-y-1">
           {partEstimates && (
-            <div className="text-muted-foreground font-medium mb-1">Total</div>
+            <div className="text-muted-foreground font-medium mb-1">{t('print.total')}</div>
           )}
           <EstimateRows est={estimate} t={t} costRange={costRange} />
           {costRange?.source === 'forgesight' && (
-            <div className="text-[10px] text-primary/70 mt-1 font-medium">
-              Market pricing via ForgeSight
+            <div className="text-xs text-primary-readable mt-1 font-medium">
+              {t('print.market_source')}
             </div>
           )}
-          <div className="text-[10px] text-muted-foreground/60 mt-1 italic">
+          <div className="text-xs text-muted-foreground mt-1">
             {costRange ? (t('print.disclaimer_time') || 'Time estimate \u00b130%') : (t('print.disclaimer') || 'Estimate (\u00b130% for typical parts)')}
           </div>
         </div>
@@ -218,11 +218,11 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
           <div className="border-t border-border pt-2">
             <button
               onClick={() => setBreakdownOpen(o => !o)}
-              className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors w-full font-medium"
+              className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors w-full min-h-[44px] lg:min-h-0 font-medium"
               aria-expanded={breakdownOpen}
             >
               {breakdownOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-              Per Part
+              {t('print.per_part')}
             </button>
             {breakdownOpen && (
               <div className="mt-2 space-y-3">
@@ -242,7 +242,7 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
 
   // Legacy absolute overlay (kept for backward compat)
   return (
-    <div role="status" aria-label="Print estimate" className="absolute bottom-2 right-2 pb-safe bg-card border border-border rounded-lg p-3 text-xs space-y-2 min-w-[180px] z-10">
+    <div role="group" aria-label={t('print.title')} className="absolute bottom-2 right-2 pb-safe bg-card border border-border rounded-lg p-3 text-xs space-y-2 min-w-[180px] z-10">
       <div className="font-semibold text-sm">{t('print.title')}</div>
 
       <div className="flex items-center gap-2">

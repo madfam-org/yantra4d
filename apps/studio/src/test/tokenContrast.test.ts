@@ -83,8 +83,15 @@ const PAIRS: Pair[] = [
   { fg: 'primary-readable', bg: 'background', floor: TEXT, role: 'accent text and links' },
   { fg: 'primary-readable', bg: 'muted', floor: TEXT, role: 'accent text on quiet panels' },
   { fg: 'destructive-foreground', bg: 'destructive', floor: TEXT, role: 'destructive buttons' },
-  { fg: 'destructive', bg: 'background', floor: TEXT, role: 'constraint and error messages' },
-  { fg: 'destructive', bg: 'card', floor: TEXT, role: 'constraint and error messages in panels' },
+  { fg: 'destructive-readable', bg: 'background', floor: TEXT, role: 'error messages' },
+  { fg: 'destructive-readable', bg: 'card', floor: TEXT, role: 'error messages in panels' },
+  { fg: 'destructive-readable', bg: 'muted', floor: TEXT, role: 'error messages on quiet panels' },
+  { fg: 'warning-readable', bg: 'background', floor: TEXT, role: 'warnings' },
+  { fg: 'warning-readable', bg: 'card', floor: TEXT, role: 'warnings in panels' },
+  { fg: 'warning-readable', bg: 'muted', floor: TEXT, role: 'warnings on quiet panels' },
+  { fg: 'success-readable', bg: 'background', floor: TEXT, role: 'success states' },
+  { fg: 'success-readable', bg: 'card', floor: TEXT, role: 'success states in panels' },
+  { fg: 'success-readable', bg: 'muted', floor: TEXT, role: 'success states on quiet panels' },
   { fg: 'primary', bg: 'secondary', floor: NON_TEXT, role: 'slider range on its track' },
   { fg: 'primary', bg: 'background', floor: NON_TEXT, role: 'slider thumb ring and selected states' },
   { fg: 'ring', bg: 'background', floor: NON_TEXT, role: 'focus ring' },
@@ -93,11 +100,6 @@ const PAIRS: Pair[] = [
 
 /** Measured below floor on 2026-11-20 (ratchet: see the header). */
 const RECORDED_DEBT: ReadonlyArray<{ theme: Theme; fg: string; bg: string }> = [
-  { theme: 'light', fg: 'destructive-foreground', bg: 'destructive' }, // 3.60
-  { theme: 'light', fg: 'destructive', bg: 'background' }, // 3.76
-  { theme: 'light', fg: 'destructive', bg: 'card' }, // 3.76
-  { theme: 'dark', fg: 'destructive', bg: 'background' }, // 1.99
-  { theme: 'dark', fg: 'destructive', bg: 'card' }, // 1.99
   { theme: 'dark', fg: 'primary', bg: 'secondary' }, // 2.86
   { theme: 'light', fg: 'input', bg: 'background' }, // 1.27
   { theme: 'dark', fg: 'input', bg: 'background' }, // 1.34

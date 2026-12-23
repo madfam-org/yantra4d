@@ -46,12 +46,32 @@ async function mockGraphCartridge(page) {
   return writes
 }
 
-/** Drag from one node's output handle to another node's input socket. */
+async function centreOf(locator) {
+  const box = await locator.boundingBox()
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/**
+ * Drag from one node's output handle to another node's input socket.
+ *
+ * Not `dragTo`: React Flow pans the canvas while a connection is dragged near its edge, and this
+ * canvas is so short that the sockets are near it. They slide under a pointer that is standing
+ * still, and the drop lands on the neighbouring socket. So follow the socket, as a person does,
+ * and let go once it has stopped and is the one highlighted.
+ */
 async function connect(page, source, target, socket) {
   await page.locator('.react-flow__controls-fitview').click()
   const from = page.locator(`.react-flow__handle[data-nodeid="${source}"][data-handleid="out"]`)
   const to = page.locator(`.react-flow__handle[data-nodeid="${target}"][data-handleid="${socket}"]`)
-  await from.dragTo(to)
+  await from.hover() // waits for "fit view" to stop moving the handle, so the press lands on it
+  await page.mouse.down()
+  await expect(async () => {
+    const aim = await centreOf(to)
+    await page.mouse.move(aim.x, aim.y)
+    await expect(to).toHaveClass(/\bconnectingto\b/, { timeout: 500 })
+    expect(await centreOf(to)).toEqual(aim)
+  }).toPass({ intervals: [50], timeout: 10_000 })
+  await page.mouse.up()
 }
 
 test.describe('Graph editor', () => {

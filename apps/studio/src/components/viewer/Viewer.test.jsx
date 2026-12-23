@@ -636,8 +636,24 @@ describe('Viewer', () => {
     expect(screen.getByTestId('animation-toggle')).toHaveAttribute('data-anim-state', 'playing')
   })
 
+  it('starts from preparing again when the animation is switched off and back on', () => {
+    const props = {
+      ...defaultProps,
+      mode: 'grid',
+      parts: [{ type: 'base', url: '/api/render/base.stl' }],
+      colors: { base: '#ff0000' },
+    }
+    const { rerender } = render(<Viewer {...props} animating={true} />)
+    act(() => { capturedAnimatedGridOnReady?.() })
+    expect(screen.getByTestId('animation-toggle')).toHaveAttribute('data-anim-state', 'playing')
+
+    rerender(<Viewer {...props} animating={false} />)
+    rerender(<Viewer {...props} animating={true} />)
+    expect(screen.getByTestId('animation-toggle')).toHaveAttribute('data-anim-state', 'preparing')
+  })
+
   // The reason the e2e could not tell an app-initiated revert from a lost
-  // click: onError sets animError AND animating=false, and the reset effect
+  // click: onError sets animError AND animating=false, and the reset
   // clears animError as soon as animating is false, so the error is gone within
   // a tick. animAborted survives it.
   it('reports data-anim-state error after the grid aborts, and clears it on the next user click', () => {
@@ -1051,13 +1067,13 @@ describe('Viewer', () => {
   it('ortho toggle button reflects orthoCamera state', () => {
     render(<Viewer {...defaultProps} orthoCamera={false} />)
     const btn = screen.getByTestId('ortho-toggle')
-    expect(btn.getAttribute('aria-pressed')).toBe('false')
+    expect(btn).toHaveAccessibleName('viewer.ortho_off')
   })
 
-  it('ortho toggle button shows pressed state when ortho is active', () => {
+  it('ortho toggle button names the way back when ortho is active', () => {
     render(<Viewer {...defaultProps} orthoCamera={true} />)
     const btn = screen.getByTestId('ortho-toggle')
-    expect(btn.getAttribute('aria-pressed')).toBe('true')
+    expect(btn).toHaveAccessibleName('viewer.ortho_on')
   })
 
   it('calls setOrthoCamera when ortho toggle is clicked', () => {

@@ -41,6 +41,7 @@ DOMAIN_PALETTE: dict[str, tuple[int, int]] = {
     "infrastructure": (210, 230),   # blue → indigo
     "hybrid":         (330, 300),   # pink → purple
     "soft-robotics":  (100, 140),   # lime → green
+    "music":          (48, 62),     # brass → gold
     "":               (220, 240),   # neutral slate for unclassified
 }
 

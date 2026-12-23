@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] — Sprints 13–15
 
 ### Added
+- **The `music` domain** (2026-12-19), in step with hyperobjects-spec 0.25.0: the manifest
+  schema accepts it, and the Studio filter, the landing cards, the placeholder tiles and the
+  guides name it. On the landing, `music` cartridges file under the mechanical category.
 - **Mesh oracle seam with an optional geom-core backend** (lane G4, 2026-10-18).
   `apps/api/services/engine/mesh_metrics.py` (`MeshOracle`: `TrimeshOracle`,
   `GeomCoreOracle`) now answers the Cotiza quote export's volume/area/bbox and,
@@ -621,6 +624,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and nothing else; the path is still logged at ERROR, which is the useful half.
 
 ### Changed
+- **Dependabot's Pull Requests Can Pass CI** — GitHub gives Dependabot's runs no
+  repository secrets, so seven jobs stopped at checkout with an empty token whatever
+  the update changed. Those checkouts now fall back to the run's own token; the
+  submodules they fetch are public.
 - **Pushes Are Classified Too — the Deploy's Digest Bump No Longer Reruns the
   Full Matrix** — the `changes` job classified pull requests only, so merging a
   PR ran the whole matrix for the merge commit and then ran it *again* for the
@@ -800,6 +807,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Admin Panel Sign-In** — `admin.yantra4d.com` could not sign anyone in: its Google,
+  GitHub and Janua buttons opened a path Janua does not serve, its client id was unknown
+  to Janua, and its API calls looked for the token where nothing stores it. The page now
+  has one button that opens Janua's hosted login, as the Studio does. The admin's own
+  client is declared in `janua.admin-client.yaml` (`docs/AUTH.md`, "The admin panel's
+  Janua client").
 - **Switching Mode Left the Previous Mode's Controls on Screen** — the Studio's
   mode filter read only `visible_in_modes`, but the manifest schema also scopes a
   parameter with `modes`, and 3979 parameters across 465 pinned cartridges use

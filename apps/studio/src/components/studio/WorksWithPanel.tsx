@@ -93,7 +93,7 @@ function PartnerRow({ partner, t }: PartnerRowProps) {
             <span className="truncate text-sm font-medium leading-tight">{partner.name}</span>
             <span
               className={`inline-flex shrink-0 items-center gap-0.5 text-[10px] font-medium ${
-                mates ? 'text-primary' : 'text-muted-foreground'
+                mates ? 'text-primary-readable' : 'text-muted-foreground'
               }`}
             >
               {mates ? (

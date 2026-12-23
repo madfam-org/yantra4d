@@ -87,12 +87,12 @@ Counts below are generated from the manifests, not maintained by hand — see
 
 | | |
 | :-- | --: |
-| Cartridges | 512 |
-| With declared CDG interfaces | 502 |
-| Carrying an explicit license | 512 |
+| Cartridges | 626 |
+| With declared CDG interfaces | 540 |
+| Carrying an explicit license | 626 |
 | Dual-engine (CadQuery B-Rep + OpenSCAD CSG) | 20 |
-| Distinct external standards referenced | 416 |
-| Licensed CERN-OHL-W-2.0 | 512 of 512 |
+| Distinct external standards referenced | 468 |
+| Licensed CERN-OHL-W-2.0 | 626 of 626 |
 
 <!-- END COMMONS_COUNTS -->
 
@@ -219,6 +219,11 @@ The compose stack runs with authentication off and renders as the top tier, so e
 
 ---
 
+## Model Context Protocol
+
+Search the public project catalog from a local MCP client. See the
+[Yantra4D MCP setup](scripts/mcp-server/README.md).
+
 ## 🤝 Community & License
 Yantra4D is licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**. Our hyperobjects are always released under the **CERN-OHL-W-2.0** (Weakly Reciprocal) open hardware license.
 
@@ -227,3 +232,7 @@ Yantra4D is licensed under the **GNU Affero General Public License v3.0 (AGPLv3)
 Shared configuration links preserve Unicode text through JSON escapes and retain legacy decoding. See the [share-link contract and limits](docs/guides/troubleshooting.md#shareable-urls).
 
 Viewer artifact loading has independent completion and lifecycle guarantees. See [blank-viewer diagnostics and shared STL task ownership](docs/guides/troubleshooting.md#blank-viewer--no-stl); render completion alone does not prove canvas delivery.
+
+## Capability inventory
+
+[Capability inventory](docs/capability-inventory.json) lists source-reviewed user tasks, entry points and supporting implementation. Coverage is partial.

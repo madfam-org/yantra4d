@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "product": "yantra4d",
+  "service": "yantra4d",
+  "owner": "yantra4d",
+  "coverage": "partial",
+  "source_revision": "5620f340bfdd5afa9ee85dae3f6d7d489e114b41",
+  "observed_at": "2026-12-09T13:19:02+00:00",
+  "capabilities": [
+    {
+      "id": "catalog",
+      "label": "Buscar proyectos paramétricos",
+      "job": "Consultar el catálogo de proyectos y sus facetas.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/projects/catalog_search.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/catalog/search",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/projects/catalog_search.py"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "estimate",
+      "label": "Estimar un render",
+      "job": "Consultar la estimación de un render con los parámetros del proyecto.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/estimate",
+          "action": "read",
+          "access": "optional_account",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "render",
+      "label": "Generar un modelo paramétrico",
+      "job": "Enviar parámetros al motor de render y obtener la geometría.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/render",
+          "action": "write",
+          "access": "tier_limited",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "export",
+      "label": "Descargar geometría",
+      "job": "Obtener el artefacto exportado del proyecto en el formato disponible.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/download.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/download/{file_format}/{filename}",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/download.py"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "thickness",
+      "label": "Analizar espesor",
+      "job": "Solicitar un análisis de espesor de la geometría del proyecto.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/projects/{slug}/analyze/thickness",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "overhang",
+      "label": "Analizar voladizos",
+      "job": "Identificar voladizos para evaluar la geometría que se va a fabricar.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/projects/{slug}/analyze/overhang",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "search-catalog-mcp",
+      "label": "Buscar en el catálogo público mediante MCP",
+      "job": "Localizar entradas públicas desde un agente configurado con el servidor MCP del proyecto.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/scripts/mcp-server/server.py",
+      "surfaces": [
+        {
+          "kind": "mcp",
+          "entry": "search_public_catalog",
+          "action": "read",
+          "access": "configured_mcp_client",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/scripts/mcp-server/server.py"
+        }
+      ],
+      "offers": []
+    }
+  ]
+}

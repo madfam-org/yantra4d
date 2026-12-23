@@ -43,7 +43,7 @@ export default function GraphInspector(props: GraphInspectorProps) {
 
   if (!spec) {
     return (
-      <div className="px-3 py-2 text-xs text-destructive" data-testid="graph-inspector">
+      <div className="px-3 py-2 text-xs text-destructive-readable" data-testid="graph-inspector">
         {t('graph.unknown_type', { type: node.type })}
       </div>
     )
@@ -73,7 +73,7 @@ export default function GraphInspector(props: GraphInspectorProps) {
         <span className="text-muted-foreground">{node.type} → {spec.output}</span>
         <button
           type="button"
-          className="ml-auto inline-flex items-center gap-1 text-destructive hover:underline min-h-[32px] md:min-h-0"
+          className="ml-auto inline-flex items-center gap-1 text-destructive-readable hover:underline min-h-[32px] md:min-h-0"
           onClick={() => props.onDelete(node.id)}
           aria-label={t('graph.delete_node', { id: node.id })}
         >
@@ -82,7 +82,7 @@ export default function GraphInspector(props: GraphInspectorProps) {
       </div>
 
       {issues.filter((i) => !i.param && !i.socket).map((issue, i) => (
-        <div key={i} className="px-3 py-1 text-[11px] text-destructive" role="alert">{issue.message}</div>
+        <div key={i} className="px-3 py-1 text-[11px] text-destructive-readable" role="alert">{issue.message}</div>
       ))}
 
       {Object.keys(spec.inputs).length > 0 && (
@@ -93,7 +93,7 @@ export default function GraphInspector(props: GraphInspectorProps) {
             const issue = issues.find((i) => i.socket === socket)
             return (
               <div key={socket} className="flex items-center gap-1.5 py-0.5">
-                <span className={`font-mono ${issue ? 'text-destructive font-semibold' : ''}`}>{socket}</span>
+                <span className={`font-mono ${issue ? 'text-destructive-readable font-semibold' : ''}`}>{socket}</span>
                 <span className="text-[10px] text-muted-foreground">{type}</span>
                 <span className="ml-auto font-mono">{ref ?? <span className="text-muted-foreground">{t('graph.unconnected')}</span>}</span>
                 {ref && (

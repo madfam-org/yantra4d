@@ -229,27 +229,10 @@ describe('accent text never uses text-primary on small copy', () => {
       (a) => /\btext-xs\b/.test(a) || /\btext-lg\b/.test(a)
     )
     for (const a of smallCopy) {
-      // The one permitted exception is the decorative ⚡ glyph, which is
-      // redundant with the heading beside it (see the `decor` classification
-      // in the audit) and so carries no information at any contrast.
-      if (a.includes('h-10 w-10') && a.includes('bg-primary/10')) continue
       expect(a, `small-copy class kept a bare text-primary: ${a}`).not.toMatch(
         /\btext-primary\b(?!-)/
       )
     }
-  })
-
-  it('leaves the decorative ⚡ glyph on plain --primary, by design', () => {
-    // Pinned deliberately: this emoji is purely ornamental and duplicated by
-    // the adjacent ".SCAD Paramétrico" heading, so no contrast floor applies.
-    // If it ever becomes the sole carrier of meaning, this test should be
-    // deleted and the glyph moved to --primary-readable.
-    const html = loadTemplate('HyperCommons.astro')
-    const glyph = classAttrs(html).find(
-      (a) => a.includes('h-10 w-10') && a.includes('bg-primary/10')
-    )
-    expect(glyph).toBeDefined()
-    expect(glyph).toContain('text-primary')
   })
 
   it('the impact stats keep plain --primary (they qualify as large text)', () => {

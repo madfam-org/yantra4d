@@ -77,6 +77,28 @@ def test_normalize_family_pco_hyphen_and_spi_neck():
     assert normalize_family("SPI 20-410 / 24-410 / 28-410 (8 TPI)") == "spi-neck"
 
 
+def test_normalize_family_1020_tray_is_not_t_slot():
+    # The 1020 propagation tray is its own family; "1020" alone once matched T-slot.
+    assert normalize_family("1020 tray") == "tray-1020"
+    assert normalize_family("1020 flat") == "tray-1020"
+    assert normalize_family("1020 propagation tray (10 x 20 in)") == "tray-1020"
+    assert normalize_family("10 x 20 in seed flat") == "tray-1020"
+    # Extrusions keep their family, by series or by name.
+    assert normalize_family("2020 T-slot (6 mm slot)") == "t-slot-extrusion"
+    assert normalize_family("2020/2040 extrusion (20 mm module, 6 mm slot, M5)") == "t-slot-extrusion"
+    assert normalize_family("1020 extrusion") == "t-slot-extrusion"
+    assert normalize_family("OpenBuilds V-slot") == "t-slot-extrusion"
+
+
+def test_1020_tray_lid_mates_the_tray_and_no_t_slot_part(tmp_path):
+    _write(tmp_path, "seed-tray", [_iface("grid", "1020 tray")])
+    _write(tmp_path, "tray-lid", [_iface("profile", "1020 tray")])
+    _write(tmp_path, "tslot-bracket", [_iface("profile", "2020 T-slot (6 mm slot)")])
+    g = get_graph()
+    pairs = {frozenset((e["a"], e["b"])) for e in g["edges"]}
+    assert pairs == {frozenset(("seed-tray", "tray-lid"))}
+
+
 def test_normalize_family_drone_mount_split_from_led_matrix():
     # the FPV motor bolt square is not an LED matrix; WS2812 strings stay addressable
     assert normalize_family("16x16 / 19x19 / 9x9 brushless motor mount") == "drone-motor-mount"

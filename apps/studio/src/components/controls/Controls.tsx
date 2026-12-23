@@ -87,6 +87,7 @@ interface MaterialPickerWidgetProps {
 }
 
 function MaterialPickerWidget({ params, setParams, materials, setMaterials }: MaterialPickerWidgetProps) {
+    const { t } = useLanguage()
     const [loading, setLoading] = useState(false)
     const selected = (params.target_material as string) || null
 
@@ -115,8 +116,8 @@ function MaterialPickerWidget({ params, setParams, materials, setMaterials }: Ma
         <div className="space-y-4 pb-4 border-b border-border">
             <div className="space-y-2">
                 <Label htmlFor="material-target" className="text-sm font-semibold flex items-center justify-between">
-                    <span>Material Target</span>
-                    {loading && <span className="text-xs font-normal text-muted-foreground animate-pulse">Loading...</span>}
+                    <span>{t('ctrl.material_target')}</span>
+                    {loading && <span className="text-xs font-normal text-muted-foreground ">{t('ui.loading')}</span>}
                 </Label>
                 <select
                     id="material-target"
@@ -124,7 +125,7 @@ function MaterialPickerWidget({ params, setParams, materials, setMaterials }: Ma
                     value={selected || ""}
                     onChange={handleSelect}
                 >
-                    <option value="">Theoretical (No Compensations)</option>
+                    <option value="">{t('ctrl.material_none')}</option>
                     {materials.map(mat => {
                         const m = mat.material
                         return (
@@ -364,7 +365,7 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
             )}
 
             {hasNoParameters && visiblePresets.length === 0 && (
-                <p className="text-sm text-muted-foreground px-4 py-6 text-center">No parameters available for this mode.</p>
+                <p className="text-sm text-muted-foreground px-4 py-6 text-center">{t('ctrl.no_parameters')}</p>
             )}
 
             {/* Size Presets */}
@@ -379,6 +380,8 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
                                 ? 'bg-primary text-primary-foreground border-primary'
                                 : 'bg-background text-muted-foreground border-border hover:text-foreground'
                                 }`}
+                            aria-pressed={activePresetId === p.id}
+                            aria-label={p.svg ? getLabel(p, 'label', language) : undefined}
                             onClick={() => onApplyPreset(p)}
                         >
                             {p.svg ? (
@@ -528,7 +531,7 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
                                 unitSystem={unitSystem}
                             />
                             {constraintsByParam[param.id]?.map((v, i) => (
-                                <p key={i} className={`text-xs mt-1 ${v.severity === 'error' ? 'text-destructive' : 'text-yellow-600 dark:text-yellow-400'}`} role="alert">
+                                <p key={i} className={`text-xs mt-1 ${v.severity === 'error' ? 'text-destructive-readable' : 'text-warning'}`} role="alert">
                                     {typeof v.message === 'string' ? v.message : (v.message as Record<string, string>)[language] || (v.message as Record<string, string>).en || String(v.message)}
                                 </p>
                             ))}

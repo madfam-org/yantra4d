@@ -319,6 +319,26 @@ describe('generate — private cartridges are dropped', () => {
     expect(stats.sweptCartridges).toBe(2)
   })
 
+  it('keeps music as a domain of its own, on the card and in the count', () => {
+    const repo = makeRepo({ manifests: [{ slug: 'a-neck' }] })
+    fs.writeFileSync(
+      path.join(repo, 'projects', 'a-neck', 'project.json'),
+      JSON.stringify({
+        project: { slug: 'a-neck', name: 'A neck', description: 'A neck', tags: [] },
+        hyperobject: {
+          is_hyperobject: true,
+          domain: 'music',
+          cdg_interfaces: [{ id: 'frets', geometry_type: 'pocket' }],
+        },
+      }),
+    )
+    const { output, stats } = generate({ repo, env: {} })
+    expect(output).toContain('domain: "music"')
+    // A pocket reads as storage in every other domain.
+    expect(output).toContain('category: "mechanical"')
+    expect(stats.domains).toBe(1)
+  })
+
   it('leaves `unlisted` semantics unchanged — unlisted is not private', () => {
     const repo = makeRepo({
       manifests: [{ slug: 'public-widget' }, { slug: 'quiet-widget', unlisted: true }],

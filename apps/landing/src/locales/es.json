@@ -10,7 +10,12 @@
     "demo": "Demo",
     "commons": "Procomún",
     "cdg": "CDG",
-    "openStudio": "Abrir Studio →"
+    "openStudio": "Abrir Studio →",
+    "main": "Principal",
+    "menu": "Menú",
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú",
+    "skip": "Saltar al contenido"
   },
   "hero": {
     "titleLine1": "Hiperobjetos abiertos.",
@@ -22,7 +27,7 @@
     "subtitle": "Hardware abierto y paramétrico que puedes redimensionar, remezclar y fabricar — cada cartucho libre, para siempre. Abre uno en Studio y ajústalo a tus dimensiones.",
     "categories": {
       "all": "Todos",
-      "commons": "🔷 Procomún",
+      "commons": "Procomún",
       "storage": "Almacenamiento",
       "mechanical": "Mecánico",
       "art": "Arte y Generativo",
@@ -226,7 +231,7 @@
       "items": "Generador Universal de Engranes (módulo/presión/dientes) · Perillas Paramétricas (eje-D) · Montajes VESA",
       "stat": "Cero residuos electrónicos"
     },
-    "impactHeading": "Impacto Real",
+    "impactHeading": "El Procomún en cifras",
     "impact1label": "Cartuchos abiertos",
     "impact2label": "Estándares citados",
     "impact3label": "Interfaces declaradas",
@@ -341,7 +346,8 @@
       "codeDrivenTitle": "Impulsado por Código",
       "codeDrivenDesc": "Escrito en CadQuery u OpenSCAD, versionado con Git, compartible como software de código abierto.",
       "manufacturingTitle": "Listo para Manufactura",
-      "manufacturingDesc": "Exporta la instancia exacta como STL, 3MF, STEP y más, lista para tu laminador o CAD."
+      "manufacturingDesc": "Exporta la instancia exacta como STL, 3MF, STEP y más, lista para tu laminador o CAD.",
+      "gridfinityAlt": "Cajas Gridfinity de varios tamaños generadas desde una sola definición paramétrica"
     },
     "cdg": {
       "title": "Geometría de Denominador Común",
@@ -354,7 +360,9 @@
       "fasteners": "Agujeros de Tornillo y Sujetadores Estandarizados",
       "tolerances": "Tolerancias Predecibles para Impresión 3D",
       "remixTitle": "Cultura Remix, Nativa",
-      "remixBody": "Como las interfaces están estandarizadas, una pieza hecha para un estándar puede encontrarse con otra hecha para el mismo estándar por alguien más. Haz fork de un cartucho, conserva su interfaz, cambia el resto."
+      "remixBody": "Como las interfaces están estandarizadas, una pieza hecha para un estándar puede encontrarse con otra hecha para el mismo estándar por alguien más. Haz fork de un cartucho, conserva su interfaz, cambia el resto.",
+      "flangeAlt": "Brida con círculo de pernos: una interfaz bolt_pattern declarada y compartida en el Procomún",
+      "viseAlt": "Prensa de precisión: cuerpo, boquilla y bloque de banco como piezas imprimibles separadas"
     },
     "commons": {
       "title": "El Procomún",
@@ -393,7 +401,12 @@
     "copyright": "Yantra4D. Código abierto bajo AGPLv3.",
     "docs": "Docs",
     "studio": "Studio",
-    "gallery": "Galería"
+    "gallery": "Galería",
+    "by": "Por",
+    "privacy": "Privacidad",
+    "terms": "Términos",
+    "status": "Estado",
+    "nav": "Pie de página"
   },
   "tier": {
     "liteOn": "Modo ligero",
@@ -428,6 +441,7 @@
       "infrastructure": "Infraestructura",
       "wearable": "Vestible",
       "soft-robotics": "Robótica blanda",
+      "music": "Música",
       "agriculture": "Agricultura"
     }
   }

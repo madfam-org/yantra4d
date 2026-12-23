@@ -17,27 +17,16 @@ const sweepLang = lang === 'en' ? 'en' : 'es';
 const restValue = sweep.values[sweep.restFrame];
 const lowest = sweep.values[0];
 const highest = sweep.values[sweep.values.length - 1];
-const projectUrl = `${studioUrl}/project/${sweep.slug}`;
+// Straight to the mode the picture shows: the cartridge's first mode is a gear, not the arm.
+const projectUrl = `${studioUrl}/project/${sweep.slug}/${sweep.mode}`;
 ---
 
 
-<section class="relative flex min-h-screen phone-landscape:min-h-[80vh] flex-col items-center justify-center px-6 pt-24 pb-28 overflow-hidden">
+<section class="relative flex flex-col items-center px-6 pt-24 pb-20 overflow-hidden">
   <!-- Static decoration keeps the initial viewport idle; interaction and the
        visible 3D gallery retain their own motion. -->
   <div class="absolute inset-0 -z-10 bg-gradient-to-b from-background via-background/90 to-background" />
-  <div class="absolute inset-0 -z-20 opacity-20">
-    <div class="w-full h-full bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-primary/30 via-transparent to-transparent"></div>
-  </div>
-  
-  <!-- "Vicarious" Configurator UI Mockup Background (Abstract) -->
-  <div class="absolute inset-0 -z-15 flex items-center justify-center opacity-10 pointer-events-none transform scale-110">
-     <div class="grid grid-cols-12 gap-4 w-full h-full max-w-7xl p-8">
-        <div class="col-span-3 border border-primary/20 rounded-lg"></div>
-        <div class="col-span-9 border border-primary/20 rounded-lg"></div>
-     </div>
-  </div>
-
-  <div class="mx-auto max-w-5xl text-center z-10 space-y-8">
+  <div class="mx-auto max-w-5xl text-center z-10 space-y-6">
     <!--
       Badge label uses text-primary-readable: at 14px this is small text, and
       --primary measures 3.60:1 on this bg-primary/10 surface — under 4.5:1.
@@ -48,7 +37,7 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
       {t?.heroNew?.badge ?? 'v0.1.0 Public Beta'}
     </div>
 
-    <h1 class="text-2xl xs:text-3xl phone-landscape:text-2xl sm:text-5xl phone-landscape:sm:text-4xl md:text-7xl lg:text-8xl font-black tracking-tight leading-tight">
+    <h1 class="text-2xl xs:text-3xl phone-landscape:text-2xl sm:text-5xl phone-landscape:sm:text-4xl md:text-6xl lg:text-7xl font-black tracking-tight leading-tight text-balance">
       <span class="text-foreground">
         {t?.hero?.titleLine1 ?? 'Tus Diseños.'}
       </span>
@@ -62,10 +51,10 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
       {t?.hero?.subtitle ? fillTemplate(t.hero.subtitle, { cartridges: COMMONS_STATS.cartridges }) : ''}
     </p>
 
-    <div class="flex flex-col sm:flex-row items-center justify-center gap-6 pt-8">
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-6 pt-2">
       <a
         href="#gallery"
-        class="group relative inline-flex h-12 items-center justify-center overflow-hidden rounded-md bg-primary px-8 font-medium text-primary-foreground transition-all duration-300 hover:bg-primary/90 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+        class="group relative inline-flex h-12 items-center justify-center overflow-hidden rounded-md bg-primary px-8 font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <span class="mr-2">{t?.heroNew?.journeyBtn ?? 'Begin Your Journey'}</span>
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform group-hover:translate-y-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -89,8 +78,8 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
       the still tier, and the WebGL probe waits for the visitor. "View in 3D"
       loads the live stage on request, on the lite/full tiers only.
     -->
-    <figure class="hero-sweep mx-auto w-full max-w-3xl pt-6" data-hero-sweep data-state="still">
-      <div class="hero-sweep-stage relative mx-auto aspect-[16/10] w-full sm:aspect-[2/1]" data-hero-sweep-stage>
+    <figure class="hero-sweep mx-auto w-full max-w-3xl" data-hero-sweep data-state="still">
+      <div class="hero-sweep-stage relative mx-auto aspect-[16/10] w-full sm:aspect-[5/2]" data-hero-sweep-stage>
         <img
           src={sweepPictureUrl(sweep, sweep.restFrame, 672)}
           srcset={`${sweepPictureUrl(sweep, sweep.restFrame, 672)} 672w, ${sweepPictureUrl(sweep, sweep.restFrame, 1344)} 1344w`}
@@ -158,7 +147,7 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
   </div>
 
   <!-- Scroll Indicator -->
-  <div class="absolute bottom-8 left-1/2 -translate-x-1/2">
+  <div class="absolute bottom-8 left-1/2 -translate-x-1/2" aria-hidden="true">
     <svg class="h-6 w-6 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
     </svg>
@@ -207,7 +196,7 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
 
 <script>
   import { HERO_SWEEP, sweepFrameUrl, sweepPictureUrl } from '../data/hero-sweep';
-  import { currentTier, settleTier, TIER_CHANGE_EVENT, type Tier } from '../lib/tier';
+  import { currentTier, readCheapSignals, settleTier, TIER_CHANGE_EVENT, type Tier } from '../lib/tier';
 
   type Stage = { show(index: number): void; setPaused(paused: boolean): void; dispose(): void };
 
@@ -220,11 +209,14 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
   const range = root?.querySelector<HTMLInputElement>('[data-hero-sweep-range]');
   const pause = root?.querySelector<HTMLButtonElement>('[data-hero-sweep-pause]');
   const view3d = root?.querySelector<HTMLButtonElement>('[data-hero-sweep-3d]');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Today's preferences, read the way the tier reads them (the shared scene-tier, `lib/tier.ts`).
+  const preferences = readCheapSignals(window);
+  const reduced = preferences.reducedMotion;
   let index = HERO_SWEEP.restFrame;
-  // Visitors who asked for less data get the rest picture and the slider, never an automatic download.
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-  let paused = reduced || saveData;
+  // Visitors who asked for less data (Save-Data or prefers-reduced-data) get the rest picture and
+  // the slider, never an automatic download.
+  const reducedData = preferences.reducedData;
+  let paused = reduced || reducedData;
   let driven = false;
   let timer = 0;
   let stage: Stage | null = null;
@@ -385,7 +377,7 @@ const projectUrl = `${studioUrl}/project/${sweep.slug}`;
   const warm = () =>
     whenIdle(() => {
       // Warm the same candidate the visible picture will pick, or the warmed files are never shown.
-      if (!saveData) {
+      if (!reducedData) {
         HERO_SWEEP.values.forEach((_, i) => {
           const img = new Image();
           if (still) img.sizes = still.sizes;

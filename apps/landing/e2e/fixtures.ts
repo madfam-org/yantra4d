@@ -6,7 +6,7 @@
  * `still` project, which must land on still from its own signals (reduced
  * motion) with no override at all. Headless Chromium would otherwise be
  * classified by user agent, so every 3D profile says what it wants explicitly —
- * see BOT_UA_RE in src/lib/tier-core.js.
+ * see BOT_UA_RE in src/vendor/scene-tier/core.js (the shared @madfam/scene-tier).
  *
  * Every number the specs compare against comes from perf-budgets.json, read
  * here once. Nothing in e2e/ hardcodes a budget.
@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import { brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect, type Page } from '@playwright/test';
-import { TIER_STORAGE_KEY, TIER_VERSION } from '../src/lib/tier-core.js';
+import { TIER_STORAGE_KEY, TIER_VERSION } from '../src/lib/tier';
 
 export type Tier = 'still' | 'lite' | 'full';
 

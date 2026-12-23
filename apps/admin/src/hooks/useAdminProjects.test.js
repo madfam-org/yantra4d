@@ -5,7 +5,7 @@ import { useAdminProjects } from './useAdminProjects'
 describe('useAdminProjects', () => {
     beforeEach(() => {
         vi.restoreAllMocks()
-        sessionStorage.clear()
+        localStorage.clear()
     })
 
     it('fetches projects on mount', async () => {
@@ -107,7 +107,7 @@ describe('useAdminProjects', () => {
     })
 
     it('includes auth token in headers when available', async () => {
-        sessionStorage.setItem('janua_access_token', 'test-token-123')
+        localStorage.setItem('janua_access_token', 'test-token-123')
         globalThis.fetch = vi.fn().mockResolvedValueOnce({
             ok: true,
             json: () => Promise.resolve([]),

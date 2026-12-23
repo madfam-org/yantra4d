@@ -86,6 +86,7 @@ const FAMILY_LABELS: Record<string, string> = {
   'drip-irrigation': 'Drip irrigation',
   conduit: 'Conduit (EMT)',
   'net-cup': 'Net cup',
+  'tray-1020': '1020 propagation tray',
   'iso-hex-fastener': 'ISO hex fastener',
   'shaft-spline': 'Shaft / spline',
   'servo-spline': 'Servo spline',

@@ -102,21 +102,19 @@ export default function OnboardingWizard({ onComplete, onCancel }: OnboardingWiz
     .replace("{params}", String((manifest?.parameters as unknown[])?.length || 0))
 
   return (
-    // The onboarding route renders standalone, without the app header, so E2E
-    // specs need an anchor of their own to wait on.
-    <div data-testid="onboarding-wizard" className="flex flex-col gap-4 p-4 sm:p-6 max-w-2xl mx-auto">
+    <main data-testid="onboarding-wizard" className="flex flex-col gap-4 p-4 sm:p-6 max-w-2xl mx-auto">
       {/* Step indicator */}
-      <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mb-4">
         {STEP_KEYS.map((key, i) => (
-          <span key={key} className={`${i === step ? "text-foreground font-semibold" : ""}`}>
-            {i > 0 && <span className="mx-1">›</span>}
+          <span key={key} aria-current={i === step ? "step" : undefined} className={`${i === step ? "text-foreground font-semibold" : ""}`}>
+            {i > 0 && <span className="mr-2" aria-hidden="true">›</span>}
             {t(key)}
           </span>
         ))}
       </div>
 
       {error && (
-        <div className="bg-destructive/10 text-destructive px-4 py-2 rounded-md text-sm">
+        <div role="alert" className="bg-destructive/10 text-destructive-readable px-4 py-2 rounded-md text-sm">
           {error}
         </div>
       )}
@@ -163,6 +161,6 @@ export default function OnboardingWizard({ onComplete, onCancel }: OnboardingWiz
           t={t}
         />
       )}
-    </div>
+    </main>
   )
 }

@@ -52,7 +52,7 @@ test.describe('Custom MSH — Browser Audit', () => {
     // 6 visible mode tabs: project.json gained `multi_rack` ("Multi-Rack")
     // between Staining Rack and Box Base — holder, rack, multi_rack, base, lid,
     // assembly.
-    const tabs = page.locator('[role="tablist"][aria-label="Mode selection"] [role="tab"]').filter({ visible: true })
+    const tabs = page.locator('[data-testid="mode-tabs"] [role="tab"]').filter({ visible: true })
     await expect(tabs).toHaveCount(6)
   })
 

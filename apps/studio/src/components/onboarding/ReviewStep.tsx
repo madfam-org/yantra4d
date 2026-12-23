@@ -19,11 +19,11 @@ interface ReviewStepProps {
 export default function ReviewStep({ analysis, warnings, onBack, onNext, t }: ReviewStepProps) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="text-lg font-semibold">{t("onboard.review_title")}</div>
+      <h1 className="text-lg font-semibold">{t("onboard.review_title")}</h1>
 
       {warnings.length > 0 && (
-        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-md p-3">
-          <div className="flex items-center gap-1 text-sm font-medium text-yellow-700 dark:text-yellow-400 mb-1">
+        <div className="bg-warning/10 border border-warning/30 rounded-md p-3">
+          <div className="flex items-center gap-1 text-sm font-medium text-warning mb-1">
             <AlertTriangle className="h-4 w-4" /> {t("onboard.warnings")}
           </div>
           <ul className="list-disc list-inside text-sm text-muted-foreground">

@@ -1051,13 +1051,13 @@ describe('Viewer', () => {
   it('ortho toggle button reflects orthoCamera state', () => {
     render(<Viewer {...defaultProps} orthoCamera={false} />)
     const btn = screen.getByTestId('ortho-toggle')
-    expect(btn.getAttribute('aria-pressed')).toBe('false')
+    expect(btn).toHaveAccessibleName('viewer.ortho_off')
   })
 
-  it('ortho toggle button shows pressed state when ortho is active', () => {
+  it('ortho toggle button names the way back when ortho is active', () => {
     render(<Viewer {...defaultProps} orthoCamera={true} />)
     const btn = screen.getByTestId('ortho-toggle')
-    expect(btn.getAttribute('aria-pressed')).toBe('true')
+    expect(btn).toHaveAccessibleName('viewer.ortho_on')
   })
 
   it('calls setOrthoCamera when ortho toggle is clicked', () => {

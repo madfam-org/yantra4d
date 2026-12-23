@@ -375,7 +375,7 @@ describe('StudioSidebar', () => {
   it('renders collapse button when onCollapse is provided', () => {
     const onCollapse = vi.fn()
     render(<StudioSidebar variant="desktop" onCollapse={onCollapse} />)
-    const collapseBtn = screen.getByLabelText('Collapse sidebar')
+    const collapseBtn = screen.getByLabelText('sidebar.collapse')
     expect(collapseBtn).toBeInTheDocument()
     fireEvent.click(collapseBtn)
     expect(onCollapse).toHaveBeenCalledOnce()

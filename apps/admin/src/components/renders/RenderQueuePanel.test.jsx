@@ -42,7 +42,7 @@ describe('RenderQueuePanel', () => {
     it('shows a loading state before the request settles', () => {
         globalThis.fetch = vi.fn(() => new Promise(() => {}))
         render(<RenderQueuePanel />)
-        expect(screen.getByText('Loading render status...')).toBeInTheDocument()
+        expect(screen.getByText('Loading render status…')).toBeInTheDocument()
     })
 
     it('queries the active renders endpoint', async () => {
@@ -70,7 +70,7 @@ describe('RenderQueuePanel', () => {
         render(<RenderQueuePanel />)
         expect(await screen.findByText('gridfinity')).toBeInTheDocument()
         expect(screen.getByText('stemfie')).toBeInTheDocument()
-        expect(screen.getByText('1240ms')).toBeInTheDocument()
+        expect(screen.getByText('1240 ms')).toBeInTheDocument()
         expect(screen.getByText('Recent Renders')).toBeInTheDocument()
     })
 
@@ -133,7 +133,7 @@ describe('RenderQueuePanel', () => {
     it('renders nothing when the payload is null', async () => {
         globalThis.fetch = mockFetchResolving(null)
         const { container } = render(<RenderQueuePanel />)
-        await waitFor(() => expect(screen.queryByText('Loading render status...')).not.toBeInTheDocument())
+        await waitFor(() => expect(screen.queryByText('Loading render status…')).not.toBeInTheDocument())
         expect(container).toBeEmptyDOMElement()
     })
 })

@@ -15,7 +15,6 @@ type Props = {
   categoryLabels?: Record<string, string>;
   domainLabels?: Record<string, string>;
   openLabel?: string;
-  hyperobjectLabel?: string;
   /** The category tablist; the island hides it while its own toolbar is showing. */
   showTabs?: boolean;
 };
@@ -43,14 +42,13 @@ export default function ProjectGalleryGrid({
   categoryLabels: categoryLabelsProp,
   domainLabels: domainLabelsProp,
   openLabel: openLabelProp,
-  hyperobjectLabel: hyperobjectLabelProp,
   showTabs = true,
 }: Props) {
   const isEs = lang === 'es';
 
   const categoryLabels: Record<string, string> = categoryLabelsProp ?? {
     all: t?.gallery.categories.all ?? 'Todos',
-    commons: (t as any)?.gallery?.categories?.commons ?? '🔷 Commons',
+    commons: (t as any)?.gallery?.categories?.commons ?? 'Commons',
     storage: t?.gallery.categories.storage ?? 'Almacenamiento',
     mechanical: t?.gallery.categories.mechanical ?? 'Mecánico',
     art: t?.gallery.categories.art ?? 'Arte y Generativo',
@@ -61,17 +59,16 @@ export default function ProjectGalleryGrid({
   const domainLabel = (domain: string) =>
     domainLabelsProp?.[domain] ?? (isEs ? DOMAIN_LABELS[domain]?.es : DOMAIN_LABELS[domain]?.en) ?? domain;
   const openLabel = openLabelProp ?? t?.gallery.openInStudio ?? 'Abrir en Studio →';
-  const hyperobjectLabel = hyperobjectLabelProp ?? (isEs ? 'Hiperobjeto' : 'Hyperobject');
 
   return (
     <div>
       {showTabs && (
-        <div className="flex overflow-x-auto snap-x gap-2 justify-start sm:justify-center sm:flex-wrap mb-8 pb-1" role="tablist" aria-label="Project categories">
+        <div className="flex overflow-x-auto snap-x gap-2 justify-start sm:justify-center sm:flex-wrap mb-8 pb-1" role="group" aria-label={isEs ? 'Categorías' : 'Categories'}>
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
-              role="tab"
-              aria-selected={activeCategory === cat}
+              type="button"
+              aria-pressed={activeCategory === cat}
               onClick={() => setActiveCategory(cat)}
               className={`snap-start shrink-0 px-4 py-2.5 min-h-[44px] text-sm rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                 activeCategory === cat
@@ -96,42 +93,24 @@ export default function ProjectGalleryGrid({
               rel="noopener noreferrer"
               data-testid="commons-card"
               data-slug={project.slug}
-              className={`group rounded-xl border overflow-hidden transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                project.isHyperobject
-                  ? 'border-blue-300 dark:border-blue-700 bg-gradient-to-b from-blue-50/50 to-card dark:from-blue-950/20 dark:to-card'
-                  : 'border-border bg-card'
-              }`}
+              className="group flex sm:flex-col rounded-lg border border-border bg-card overflow-hidden transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <div className="aspect-video bg-secondary/30 overflow-hidden relative">
+              <div className="relative w-28 shrink-0 bg-plate overflow-hidden sm:w-full sm:aspect-video">
                 <img
                   src={project.thumbnail}
                   alt={project.name}
-                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                  className="absolute inset-0 w-full h-full object-contain"
                   loading="lazy"
                   decoding="async"
                   width="640"
                   height="360"
                 />
-                {project.isHyperobject && (
-                  <span className="absolute top-2 right-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-sm">
-                    🔷 {hyperobjectLabel}
-                  </span>
-                )}
               </div>
-              <div className="p-4">
-                <div className="flex items-center justify-between mb-1 gap-1">
-                  <h3 className="font-semibold text-sm truncate min-w-0">{project.name}</h3>
-                  <div className="flex gap-1 shrink-0">
-                    {project.isHyperobject && project.domain && (
-                      <span className="text-xs text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/40 rounded-full px-1.5 py-0.5 font-medium">
-                        {domainLabel(project.domain)}
-                      </span>
-                    )}
-                    <span className="text-xs text-muted-foreground bg-secondary/50 rounded-full px-2 py-0.5">
-                      {categoryLabels[project.category] ?? project.category}
-                    </span>
-                  </div>
-                </div>
+              <div className="min-w-0 p-3 sm:p-4">
+                <h3 className="font-semibold text-sm">{project.name}</h3>
+                <p className="mt-0.5 mb-2 text-xs text-muted-foreground">
+                  {[project.isHyperobject && project.domain ? domainLabel(project.domain) : null, categoryLabels[project.category] ?? project.category].filter(Boolean).join(' · ')}
+                </p>
                 {description && <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{description}</p>}
                 {/* 12px call-to-action: text-primary measures 3.83:1 on the
                     card surface, under the 4.5:1 small-text floor. */}

@@ -33,7 +33,7 @@ export function summaryEntries(values: Record<string, unknown>, summaryKeys: str
 }
 
 export default function PresetGallery({ presets = [], currentMode, onSelect, activePreset, summaryKeys = [] }: PresetGalleryProps) {
-    const { t } = useLanguage()
+    const { t, language } = useLanguage()
 
     const visiblePresets = (presets as Preset[]).filter(p =>
         !p.visible_in_modes || p.visible_in_modes.includes(currentMode)
@@ -43,14 +43,14 @@ export default function PresetGallery({ presets = [], currentMode, onSelect, act
 
     return (
         <div data-testid="preset-gallery">
-            <h3 className="text-lg font-semibold mb-3">
+            <h2 className="text-lg font-semibold mb-3">
                 {t('storefront.presets', 'Configurations')}
-            </h3>
+            </h2>
 
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-3">
                 {visiblePresets.map(preset => {
                     const rawLabel = preset.label
-                    const label = (typeof rawLabel === 'object' && rawLabel !== null ? (rawLabel as Record<string, string>).en : rawLabel) || preset.id
+                    const label = (typeof rawLabel === 'object' && rawLabel !== null ? ((rawLabel as Record<string, string>)[language] || (rawLabel as Record<string, string>).en) : rawLabel) || preset.id
                     const isActive = preset.id === activePreset
 
                     return (
@@ -74,16 +74,16 @@ export default function PresetGallery({ presets = [], currentMode, onSelect, act
                             {preset.values && (
                                 <ul className="list-none p-0 m-0 space-y-0.5 w-full">
                                     {summaryEntries(preset.values, summaryKeys).slice(0, 3).map(([k, v]) => (
-                                        <li key={k} className="flex justify-between text-xs text-muted-foreground">
-                                            <span className="font-mono opacity-70">{k}</span>
-                                            <span className="font-medium text-foreground">{String(v)}</span>
+                                        <li key={k} className="flex justify-between gap-2 text-xs text-muted-foreground">
+                                            <span className="min-w-0 truncate font-mono" title={k}>{k}</span>
+                                            <span className="shrink-0 font-mono text-foreground" data-value>{String(v)}</span>
                                         </li>
                                     ))}
                                 </ul>
                             )}
 
                             {isActive && (
-                                <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                                <span className="text-xs bg-primary/10 text-primary-readable px-2 py-0.5 rounded-full">
                                     {t('storefront.active', 'Active')}
                                 </span>
                             )}

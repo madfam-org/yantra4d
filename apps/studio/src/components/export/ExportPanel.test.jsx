@@ -230,7 +230,7 @@ describe('ExportPanel', () => {
     // Guest tier allows stl only, so 3MF carries the lock marker and its click
     // triggers the upgrade prompt instead of selecting the format.
     const locked = screen.getByRole('button', { name: /3MF/ })
-    expect(locked.textContent).toMatch(/🔒/)
+    expect(locked.textContent).toMatch(/Pro/)
     fireEvent.click(locked)
     expect(onExportFormatChange).not.toHaveBeenCalled()
   })

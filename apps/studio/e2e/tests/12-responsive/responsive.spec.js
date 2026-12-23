@@ -117,7 +117,7 @@ test.describe('Responsive Design', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await goToStudioMobile(page)
     // The overflow "..." menu should be visible on mobile
-    const overflowBtn = page.locator('button[title="More actions"]:visible').first()
+    const overflowBtn = page.locator('[data-testid="header-more"]:visible').first()
     // The re-click loop this replaces was NOT convergent, despite its comment.
     // Its isVisible() check and its click() are separate round-trips, so a
     // click that opened the menu after the preceding check read false earned a
@@ -299,7 +299,7 @@ test.describe('Responsive Design', () => {
     // Radix trigger, with no settle wait at all. It has simply not been unlucky
     // yet: a lost click here fails on `menu` never becoming visible within 3s
     // rather than on a poll, but it is the same race.
-    const overflowBtn = page.locator('button[title="More actions"]:visible').first()
+    const overflowBtn = page.locator('[data-testid="header-more"]:visible').first()
     await openDropdownMenu(overflowBtn)
     const menu = page.locator('[role="menu"]')
     await expect(menu).toBeVisible({ timeout: 15_000 })
@@ -342,7 +342,7 @@ test.describe('Responsive Design', () => {
   test('mobile: console expand/collapse works', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await goToStudioMobile(page)
-    const consoleToggle = page.getByTestId('main').getByLabel('Toggle console panel').first()
+    const consoleToggle = page.getByTestId('main').getByTestId('console-toggle').first()
     const logArea = page.locator('[role="log"]').first()
     if (await consoleToggle.isVisible({ timeout: 10000 }).catch(() => false)) {
       await expect(logArea).toBeHidden()

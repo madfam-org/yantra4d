@@ -32,7 +32,7 @@ export default function ContributeByPullRequest({ onBrowse }: ContributeByPullRe
   return (
     <main
       data-testid="onboard-contribute"
-      className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-4 py-10 text-center text-foreground"
+      className="flex min-h-full flex-col items-center justify-center gap-4 bg-background px-4 py-10 text-center text-foreground"
     >
       <GitPullRequest className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
       <h1 className="max-w-lg text-2xl font-bold [text-wrap:balance]">{t('onboard.closed_title')}</h1>

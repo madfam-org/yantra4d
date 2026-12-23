@@ -13,7 +13,7 @@ interface StorefrontViewProps {
 }
 
 export default function StorefrontView({ onExitStorefront }: StorefrontViewProps) {
-    const { t } = useLanguage()
+    const { t, language } = useLanguage()
     const { manifest } = useManifest()
     const { setParams, handleGenerate, projectSlug } = useProject()
 
@@ -22,8 +22,8 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
     const [copied, setCopied] = useState(false)
 
     const project = manifest?.project ?? {} as Record<string, unknown>
-    const name = (typeof project.name === 'object' ? (project.name as Record<string, string>)?.en : project.name) || project.slug || ''
-    const description = (typeof project.description === 'object' ? (project.description as Record<string, string>)?.en : project.description) || ''
+    const name = (typeof project.name === 'object' ? ((project.name as Record<string, string>)?.[language] ?? (project.name as Record<string, string>)?.en) : project.name) || project.slug || ''
+    const description = (typeof project.description === 'object' ? ((project.description as Record<string, string>)?.[language] ?? (project.description as Record<string, string>)?.en) : project.description) || ''
     const tags = project.tags as string[] | undefined
     const thumbnail = typeof project.thumbnail === 'string' && project.thumbnail.length > 0 ? project.thumbnail : null
     const presets = manifest?.presets ?? []
@@ -100,7 +100,7 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                             className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground min-h-[44px] min-w-[44px] justify-center"
                             onClick={onExitStorefront}
                             data-testid="exit-storefront"
-                            title="Exit storefront preview"
+                            title={t('storefront.exitPreview')}
                         >
                             <ExternalLink size={14} />
                             {t('storefront.exitPreview', 'Exit Preview')}
@@ -140,7 +140,7 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                             <tbody>
                                 {bom.map((item, i) => (
                                     <tr key={i}>
-                                        <td className="py-2 pr-4 border-b border-border/50">{(typeof item.label === 'object' ? item.label?.en : item.label) || item.id}</td>
+                                        <td className="py-2 pr-4 border-b border-border/50">{(typeof item.label === 'object' ? (item.label?.[language] ?? item.label?.en) : item.label) || item.id}</td>
                                         <td className="py-2 pr-4 border-b border-border/50">{(item.qty as number) ?? 1}</td>
                                         <td className="py-2 pr-4 border-b border-border/50">
                                             {item.url

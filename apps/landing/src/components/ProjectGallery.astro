@@ -73,7 +73,7 @@ const labels: GalleryLabels = {
   loading: g?.loading ?? 'Cargando el procomún…',
   categories: {
     all: cats?.all ?? 'Todos',
-    commons: cats?.commons ?? '🔷 Commons',
+    commons: cats?.commons ?? 'Procomún',
     storage: cats?.storage ?? 'Almacenamiento',
     mechanical: cats?.mechanical ?? 'Mecánico',
     art: cats?.art ?? 'Arte y Generativo',
@@ -84,7 +84,7 @@ const labels: GalleryLabels = {
   domains: g?.domains ?? {},
 };
 
-const moreLabel = `${labels.showMore} · ${fillTemplate(labels.showing, { shown: Math.min(PAGE_SIZE, grid.length), total: grid.length })}`;
+const moreLabel = `${labels.showMore} · ${fillTemplate(labels.showing, { shown: stage.length + Math.min(PAGE_SIZE, grid.length), total: items.length })}`;
 ---
 
 <section id="gallery" class="cv-auto py-16 sm:py-24 px-6">
@@ -122,7 +122,6 @@ const moreLabel = `${labels.showMore} · ${fillTemplate(labels.showing, { shown:
             project={project}
             studioUrl={STUDIO_URL}
             openLabel={labels.openInStudio}
-            hyperobjectLabel={labels.hyperobject}
             categoryLabel={labels.categories[project.category] ?? project.category}
             domainLabel={labels.domains[project.domain]}
           />

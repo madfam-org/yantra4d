@@ -16,6 +16,11 @@
         outline: 2px solid hsl(var(--ring));
         outline-offset: 2px;
     }
+    /* `hidden` must win over a display utility on the same element: the gallery
+       filter hides a `grid` this way. */
+    [hidden] {
+        display: none !important;
+    }
     [id] {
         scroll-margin-top: 3.5rem;
     }

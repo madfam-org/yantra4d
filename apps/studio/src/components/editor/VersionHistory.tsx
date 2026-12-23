@@ -64,7 +64,7 @@ export default function VersionHistory({ projectSlug, onClose }: VersionHistoryP
         )}
 
         {error && (
-          <p className="text-xs text-destructive px-3 py-4 text-center">{error}</p>
+          <p className="text-xs text-destructive-readable px-3 py-4 text-center">{error}</p>
         )}
 
         {!loading && !error && commits.length === 0 && (
@@ -80,7 +80,7 @@ export default function VersionHistory({ projectSlug, onClose }: VersionHistoryP
             aria-pressed={selectedHash === commit.hash}
           >
             <div className="flex items-baseline gap-2">
-              <span className="text-xs font-mono text-primary shrink-0">{commit.short_hash}</span>
+              <span className="text-xs font-mono text-primary-readable shrink-0">{commit.short_hash}</span>
               <span className="text-xs text-muted-foreground truncate">{commit.date}</span>
             </div>
             <p className="text-xs mt-0.5 line-clamp-2">{commit.message}</p>

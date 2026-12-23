@@ -17,7 +17,7 @@ vi.mock('@janua/react-sdk', () => ({
 
 // Mock Shadcn UI
 vi.mock('@/components/ui/button', () => ({
-    Button: ({ children, ...props }) => <button {...props}>{children}</button>,
+    Button: ({ children, ref, ...props }) => <button ref={ref} {...props}>{children}</button>,
 }))
 vi.mock('@/components/ui/badge', () => ({
     Badge: ({ children, ...props }) => <span data-testid="badge" {...props}>{children}</span>,
@@ -109,5 +109,19 @@ describe('AdminShell', () => {
         // Backdrop should appear
         const backdrop = document.querySelector('.bg-black\\/40')
         expect(backdrop).toBeInTheDocument()
+    })
+
+    it('moves focus into the drawer, closes on Escape and gives focus back', () => {
+        render(<AdminShell auth={defaultAuth} />)
+        const menuBtn = screen.getByRole('button', { name: /open sidebar/i })
+        expect(menuBtn).toHaveAttribute('aria-expanded', 'false')
+        fireEvent.click(menuBtn)
+        expect(screen.getByRole('button', { name: /close sidebar/i })).toHaveFocus()
+        expect(menuBtn).toHaveAttribute('aria-expanded', 'true')
+        expect(document.querySelector('.bg-black\\/40')).toBeInTheDocument()
+        fireEvent.keyDown(document, { key: 'Escape' })
+        expect(menuBtn).toHaveAttribute('aria-expanded', 'false')
+        expect(document.querySelector('.bg-black\\/40')).not.toBeInTheDocument()
+        expect(menuBtn).toHaveFocus()
     })
 })

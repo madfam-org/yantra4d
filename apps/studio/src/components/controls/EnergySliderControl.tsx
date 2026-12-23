@@ -24,14 +24,14 @@ export default function EnergySliderControl({ value, onChange, thermodynamics, l
 
     // Determine the current state based on energy (temperature)
     let stateLabel = language === 'es' ? 'Sólido Rígido' : 'Rigid Solid'
-    let stateColor = 'text-green-500'
+    let stateColor = 'text-success'
 
     if (value !== undefined && value >= tg) {
         stateLabel = language === 'es' ? 'Deformación Estructural (Colapso)' : 'Structural Deformation (Collapse)'
-        stateColor = 'text-red-500'
+        stateColor = 'text-destructive-readable'
     } else if (value !== undefined && value >= tg * 0.8) {
         stateLabel = language === 'es' ? 'Cerca del Límite de Transición' : 'Approaching Transition Limit'
-        stateColor = 'text-yellow-500'
+        stateColor = 'text-warning'
     }
 
     return (

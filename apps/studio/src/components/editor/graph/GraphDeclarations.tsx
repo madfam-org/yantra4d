@@ -107,7 +107,7 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
                 <span className="text-muted-foreground">= {id in scope ? String(scope[id]) : '—'}</span>
                 <button
                   type="button"
-                  className="ml-auto text-muted-foreground hover:text-destructive"
+                  className="ml-auto text-muted-foreground hover:text-destructive-readable"
                   onClick={() => onDocChange(undeclareParameter(doc, id))}
                   aria-label={t('graph.undeclare', { id })}
                 >
@@ -115,15 +115,15 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
                 </button>
               </div>
               {!manifestParam && (
-                <div className="text-[10px] text-amber-600 dark:text-amber-400" role="status">
+                <div className="text-[10px] text-warning" role="status">
                   {t('graph.declared_missing_from_manifest', { id })}
                 </div>
               )}
               {showMap && options.length > LIMITS.max_map_entries && (
-                <div className="text-[10px] text-destructive">{t('graph.limit_reached', { limit: LIMITS.max_map_entries })}</div>
+                <div className="text-[10px] text-destructive-readable">{t('graph.limit_reached', { limit: LIMITS.max_map_entries })}</div>
               )}
               {showMap && !(id in scope) && (
-                <div className="text-[10px] text-destructive">{t('graph.map_required', { id })}</div>
+                <div className="text-[10px] text-destructive-readable">{t('graph.map_required', { id })}</div>
               )}
               {showMap && (
                 <MapEditor
@@ -165,12 +165,12 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
                     <ArrowDown className="h-3 w-3" />
                   </button>
                   <button type="button" aria-label={t('graph.remove_derived', { id: entry.id })}
-                    className="text-muted-foreground hover:text-destructive" onClick={() => onDocChange(removeDerived(doc, entry.id))}>
+                    className="text-muted-foreground hover:text-destructive-readable" onClick={() => onDocChange(removeDerived(doc, entry.id))}>
                     <X className="h-3 w-3" />
                   </button>
                 </div>
                 {issue || check.error ? (
-                  <div className="text-[10px] text-destructive">{issue?.message ?? check.error}</div>
+                  <div className="text-[10px] text-destructive-readable">{issue?.message ?? check.error}</div>
                 ) : (
                   <div className="text-[10px] text-muted-foreground">= {String(check.value)}</div>
                 )}
@@ -189,7 +189,7 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
             {t('graph.add_derived')}
           </button>
         </div>
-        {addError && <div className="text-[10px] text-destructive">{addError}</div>}
+        {addError && <div className="text-[10px] text-destructive-readable">{addError}</div>}
         {derived.length >= LIMITS.max_derived && (
           <div className="text-[10px] text-muted-foreground">{t('graph.limit_reached', { limit: LIMITS.max_derived })}</div>
         )}

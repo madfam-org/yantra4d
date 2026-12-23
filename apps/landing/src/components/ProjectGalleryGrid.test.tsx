@@ -22,9 +22,9 @@ describe('ProjectGalleryGrid', () => {
 
   it('renders category filter tabs', () => {
     render(<ProjectGalleryGrid {...defaultProps} />)
-    expect(screen.getByRole('tablist', { name: 'Project categories' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Categorías' })).toBeInTheDocument()
     // Default lang=es so we get Spanish labels
-    expect(screen.getByRole('tab', { name: 'Todos' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Todos' })).toBeInTheDocument()
   })
 
   it('renders all projects by default', () => {
@@ -40,7 +40,7 @@ describe('ProjectGalleryGrid', () => {
     const setActive = vi.fn((c) => { activeCat = c })
     const { rerender } = render(<ProjectGalleryGrid {...defaultProps} setActiveCategory={setActive} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Mecánico' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mecánico' }))
     expect(setActive).toHaveBeenCalledWith('mechanical')
 
     // Simulate re-render with new prop
@@ -64,7 +64,7 @@ describe('ProjectGalleryGrid', () => {
     expect(screen.queryByText('Voronoi Generator')).not.toBeInTheDocument()
 
     // Click all
-    fireEvent.click(screen.getByRole('tab', { name: 'Todos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }))
     expect(setActive).toHaveBeenCalledWith('all')
 
     rerender(<ProjectGalleryGrid {...defaultProps} activeCategory="all" projects={MOCK_PROJECTS} setActiveCategory={setActive} />)
@@ -126,22 +126,22 @@ describe('ProjectGalleryGrid', () => {
     } as any
 
     render(<ProjectGalleryGrid {...defaultProps} lang="en" t={t} />)
-    expect(screen.getByRole('tab', { name: 'All' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Storage' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Storage' })).toBeInTheDocument()
   })
 
   it('highlights active category tab', () => {
-    // Note: The UI renders <button role="tab">. 'Almacenamiento' has 'aria-selected'="false".
+    // Note: The UI renders <button type="button">. 'Almacenamiento' has 'aria-pressed'="false".
     render(<ProjectGalleryGrid {...defaultProps} activeCategory="mechanical" />)
-    const allTab = screen.getByRole('tab', { name: 'Todos' })
-    expect(allTab).toHaveAttribute('aria-selected', 'false')
-    const mechanicalTab = screen.getByRole('tab', { name: 'Mecánico' })
-    expect(mechanicalTab).toHaveAttribute('aria-selected', 'true')
+    const allTab = screen.getByRole('button', { name: 'Todos' })
+    expect(allTab).toHaveAttribute('aria-pressed', 'false')
+    const mechanicalTab = screen.getByRole('button', { name: 'Mecánico' })
+    expect(mechanicalTab).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('renders Commons category tab', () => {
     render(<ProjectGalleryGrid {...defaultProps} />)
-    const commonsTab = screen.getByRole('tab', { name: /Commons/i })
+    const commonsTab = screen.getByRole('button', { name: /Commons/i })
     expect(commonsTab).toBeInTheDocument()
   })
 
@@ -150,7 +150,7 @@ describe('ProjectGalleryGrid', () => {
     const { rerender } = render(<ProjectGalleryGrid {...defaultProps} setActiveCategory={setActive} />)
 
     // Use getByRole matching exact text
-    const commonsTab = screen.getByRole('tab', { name: /Commons/i })
+    const commonsTab = screen.getByRole('button', { name: /Commons/i })
     fireEvent.click(commonsTab)
     expect(setActive).toHaveBeenCalledWith('commons')
 
@@ -164,14 +164,9 @@ describe('ProjectGalleryGrid', () => {
     expect(screen.queryByText('Voronoi Generator')).not.toBeInTheDocument()
   })
 
-  it('renders hyperobject badge on hyperobject cards, in the page language', () => {
-    const { unmount } = render(<ProjectGalleryGrid {...defaultProps} />)
-    // Default lang is es: the badge reads "Hiperobjeto" (it used to say
-    // "Hyperobject" on the Spanish page).
-    expect(screen.getAllByText(/Hiperobjeto/).length).toBeGreaterThan(0)
-    unmount()
-    render(<ProjectGalleryGrid {...defaultProps} lang="en" />)
-    expect(screen.getAllByText(/Hyperobject/).length).toBeGreaterThan(0)
+  it('does not badge what every card has in common', () => {
+    render(<ProjectGalleryGrid {...defaultProps} />)
+    expect(screen.queryAllByText(/Hiperobjeto|Hyperobject/)).toHaveLength(0)
   })
 
   it('takes labels from the island when given', () => {
@@ -182,20 +177,18 @@ describe('ProjectGalleryGrid', () => {
         categoryLabels={{ all: 'Everything', storage: 'Boxes', mechanical: 'Gears', art: 'Art', commons: 'Commons' }}
         domainLabels={{ medical: 'Clinic' }}
         openLabel="Go →"
-        hyperobjectLabel="Family"
         showTabs={false}
       />,
     )
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
     expect(screen.getAllByText('Boxes').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Clinic').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Clinic/).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Go →').length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Family/).length).toBeGreaterThan(0)
   })
 
   it('shows domain label on hyperobject cards', () => {
     render(<ProjectGalleryGrid {...defaultProps} />)
     // slide-holder has domain: 'medical' → shows 'Médico' in Spanish (default lang)
-    expect(screen.getAllByText('Médico').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Médico/).length).toBeGreaterThan(0)
   })
 })

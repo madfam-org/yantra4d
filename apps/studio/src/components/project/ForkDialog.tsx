@@ -46,7 +46,7 @@ export default function ForkDialog({ slug, projectName, onClose, onForked }: For
     >
       <div role="dialog" aria-modal="true" aria-label="Fork project" className="bg-card rounded-lg border border-border shadow-lg p-6 max-w-[95vw] sm:max-w-md w-full mx-4 max-h-[90dvh] overflow-y-auto" onClick={(e: React.MouseEvent) => e.stopPropagation()} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Escape') onClose() }}>
         <div className="flex items-center gap-2 mb-4">
-          <GitFork className="h-5 w-5 text-primary" />
+          <GitFork className="h-5 w-5 text-primary-readable" />
           <h2 className="text-lg font-semibold">Fork Project</h2>
         </div>
         <p className="text-sm text-muted-foreground mb-4">
@@ -62,10 +62,10 @@ export default function ForkDialog({ slug, projectName, onClose, onForked }: For
           placeholder="my-project-name"
         />
         {!isValid && newSlug && (
-          <p className="text-xs text-destructive mb-2">3-50 chars, lowercase alphanumeric with hyphens</p>
+          <p className="text-xs text-destructive-readable mb-2">3-50 chars, lowercase alphanumeric with hyphens</p>
         )}
         {error && (
-          <p className="text-xs text-destructive mb-2">{error}</p>
+          <p className="text-xs text-destructive-readable mb-2">{error}</p>
         )}
         <div className="flex justify-end gap-2 mt-4">
           <Button variant="ghost" onClick={onClose} disabled={loading}>Cancel</Button>

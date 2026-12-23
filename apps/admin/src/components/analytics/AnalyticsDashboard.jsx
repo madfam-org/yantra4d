@@ -2,11 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { RefreshCw, AlertCircle, Loader2, BarChart3, Download, Activity } from 'lucide-react'
-
-function authHeaders() {
-    const token = sessionStorage.getItem('janua_access_token')
-    return token ? { Authorization: `Bearer ${token}` } : {}
-}
+import { authHeaders } from '../../lib/adminAuth'
 
 export default function AnalyticsDashboard() {
     const [data, setData] = useState(null)
@@ -33,16 +29,16 @@ export default function AnalyticsDashboard() {
 
     if (loading) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+            <div role="status" className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin" />
-                <p className="text-sm">Loading analytics...</p>
+                <p className="text-sm">Loading analytics…</p>
             </div>
         )
     }
 
     if (error) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-destructive">
+            <div role="alert" className="flex flex-col items-center justify-center gap-3 py-16 text-destructive-readable">
                 <AlertCircle className="h-6 w-6" />
                 <p className="text-sm">Failed to load analytics: {error}</p>
                 <Button variant="outline" size="sm" onClick={fetchAnalytics}>Retry</Button>
@@ -57,8 +53,8 @@ export default function AnalyticsDashboard() {
             {/* Toolbar */}
             <div className="flex items-center justify-between">
                 <Badge variant="secondary">Last {data.period_days} days</Badge>
-                <Button variant="ghost" size="icon" onClick={fetchAnalytics} title="Refresh">
-                    <RefreshCw className="h-4 w-4" />
+                <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" onClick={fetchAnalytics} title="Refresh">
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" /><span className="sr-only">Refresh</span>
                 </Button>
             </div>
 
@@ -68,22 +64,16 @@ export default function AnalyticsDashboard() {
                     icon={BarChart3}
                     label="Total Renders"
                     value={data.total_renders}
-                    color="text-blue-500"
-                    bgColor="bg-blue-500/10"
                 />
                 <MetricCard
                     icon={Download}
                     label="Total Exports"
                     value={data.total_exports}
-                    color="text-green-500"
-                    bgColor="bg-green-500/10"
                 />
                 <MetricCard
                     icon={Activity}
                     label="Total Events"
                     value={data.total_events}
-                    color="text-violet-500"
-                    bgColor="bg-violet-500/10"
                 />
             </div>
 
@@ -95,8 +85,8 @@ export default function AnalyticsDashboard() {
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="border-b border-border bg-muted/50">
-                                    <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Project</th>
-                                    <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Renders</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Project</th>
+                                    <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">Renders</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -121,13 +111,13 @@ export default function AnalyticsDashboard() {
             {data.daily_renders.length > 0 && (
                 <div className="space-y-3">
                     <h2 className="text-sm font-semibold text-foreground">Daily Renders</h2>
-                    <div className="rounded-lg border border-border overflow-hidden max-h-[400px] overflow-y-auto">
+                    <div className="rounded-lg border border-border overflow-hidden max-h-[400px] overflow-y-auto" tabIndex={0} role="region" aria-label="Renders per day">
                         <table className="w-full text-sm">
-                            <thead className="sticky top-0">
+                            <thead className="sticky top-0 bg-card">
                                 <tr className="border-b border-border bg-muted/50">
-                                    <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date</th>
-                                    <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Renders</th>
-                                    <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Bar</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Date</th>
+                                    <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">Renders</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground"><span className="sr-only">Share of the busiest day</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -142,9 +132,9 @@ export default function AnalyticsDashboard() {
                                             <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{day.date}</td>
                                             <td className="px-4 py-2 text-right tabular-nums text-sm">{day.count}</td>
                                             <td className="px-4 py-2">
-                                                <div className="h-3 w-full max-w-[200px] rounded-full bg-muted">
+                                                <div className="h-2 w-full max-w-[200px] rounded-full bg-muted" aria-hidden="true">
                                                     <div
-                                                        className="h-3 rounded-full bg-blue-500/70"
+                                                        className="h-2 rounded-full bg-primary"
                                                         style={{ width: `${barWidth}%` }}
                                                     />
                                                 </div>
@@ -184,16 +174,14 @@ export default function AnalyticsDashboard() {
     )
 }
 
-function MetricCard({ icon: Icon, label, value, color, bgColor }) {
+function MetricCard({ icon: Icon, label, value }) {
     return (
         <div className="rounded-lg border border-border bg-card p-4 space-y-2">
             <div className="flex items-center gap-2">
-                <div className={`flex h-8 w-8 items-center justify-center rounded-md ${bgColor}`}>
-                    <Icon className={`h-4 w-4 ${color}`} />
-                </div>
-                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</span>
+                <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <span className="text-xs font-medium text-muted-foreground">{label}</span>
             </div>
-            <p className="text-2xl font-bold tabular-nums">{value.toLocaleString()}</p>
+            <p className="text-2xl font-bold font-mono tabular-nums">{value.toLocaleString()}</p>
         </div>
     )
 }

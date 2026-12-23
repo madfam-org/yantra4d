@@ -18,8 +18,18 @@
     --muted-foreground: 240 3.8% 40%;
     --accent: 240 4.8% 95.9%;
     --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
+    /* Fill for destructive buttons; carries --destructive-foreground at 4.62:1. */
+    --destructive: 0 72.2% 50.6%;
     --destructive-foreground: 0 0% 98%;
+    /* Status TEXT and icons, the same pattern as --primary-readable: each clears
+       4.5:1 on the page, on --muted, and on its own 10-15 % tint. The fills
+       above never do that job. */
+    --destructive-readable: 0 72% 41%;
+    --warning-readable: 32 95% 28%;
+    --success-readable: 142 72% 25%;
+    /* The ground the cartridge renders are shot on. A thumbnail frame uses it so
+       an uncropped 4:3 render sits on one continuous plate, not in bars. */
+    --plate: 80 12% 95%;
     --border: 240 5.9% 87%;
     --input: 240 5.9% 90%;
     --ring: 240 10% 3.9%;
@@ -60,6 +70,9 @@
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
+    --destructive-readable: 0 84% 74%;
+    --warning-readable: 43 90% 60%;
+    --success-readable: 142 60% 55%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;

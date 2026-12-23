@@ -2,11 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { RefreshCw, AlertCircle, Loader2, Cpu, Info } from 'lucide-react'
-
-function authHeaders() {
-    const token = sessionStorage.getItem('janua_access_token')
-    return token ? { Authorization: `Bearer ${token}` } : {}
-}
+import { authHeaders } from '../../lib/adminAuth'
 
 export default function RenderQueuePanel() {
     const [data, setData] = useState(null)
@@ -33,16 +29,16 @@ export default function RenderQueuePanel() {
 
     if (loading) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+            <div role="status" className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin" />
-                <p className="text-sm">Loading render status...</p>
+                <p className="text-sm">Loading render status…</p>
             </div>
         )
     }
 
     if (error) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-destructive">
+            <div role="alert" className="flex flex-col items-center justify-center gap-3 py-16 text-destructive-readable">
                 <AlertCircle className="h-6 w-6" />
                 <p className="text-sm">Failed to load render status: {error}</p>
                 <Button variant="outline" size="sm" onClick={fetchRenders}>Retry</Button>
@@ -61,8 +57,8 @@ export default function RenderQueuePanel() {
                         {data.active_renders} active
                     </Badge>
                 </div>
-                <Button variant="ghost" size="icon" onClick={fetchRenders} title="Refresh">
-                    <RefreshCw className="h-4 w-4" />
+                <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" onClick={fetchRenders} title="Refresh">
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" /><span className="sr-only">Refresh</span>
                 </Button>
             </div>
 
@@ -87,9 +83,9 @@ export default function RenderQueuePanel() {
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="border-b border-border bg-muted/50">
-                                    <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Project</th>
-                                    <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mode</th>
-                                    <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">Duration</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Project</th>
+                                    <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Mode</th>
+                                    <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">Duration</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -100,7 +96,7 @@ export default function RenderQueuePanel() {
                                     >
                                         <td className="px-4 py-2.5 font-mono text-sm">{render.project}</td>
                                         <td className="px-4 py-2.5 text-muted-foreground">{render.mode}</td>
-                                        <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{render.duration_ms}ms</td>
+                                        <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{render.duration_ms} ms</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -110,13 +106,13 @@ export default function RenderQueuePanel() {
             ) : (
                 <div className="flex flex-col items-center justify-center gap-3 py-12 text-muted-foreground">
                     <Cpu className="h-8 w-8" />
-                    <p className="text-sm">No active renders at the moment.</p>
+                    <p className="text-sm">{data.active_renders > 0 ? 'No finished renders to show yet.' : 'No active renders at the moment.'}</p>
                 </div>
             )}
 
             {/* Integration note */}
             {data.note && (
-                <div className="flex items-start gap-2.5 rounded-md border border-blue-500/30 bg-blue-500/10 px-3 py-2.5 text-blue-600 dark:text-blue-400">
+                <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 px-3 py-2.5 text-muted-foreground">
                     <Info className="mt-0.5 h-4 w-4 shrink-0" />
                     <p className="text-xs leading-relaxed">{data.note}</p>
                 </div>

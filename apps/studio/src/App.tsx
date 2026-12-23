@@ -1,17 +1,17 @@
 import { lazy, Suspense, useState, useCallback, useEffect } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Button } from "@/components/ui/button"
-import { Sun, Moon, Monitor, Globe, PanelLeft } from 'lucide-react'
+import { PanelLeft, Lock, SearchX, CloudOff } from 'lucide-react'
 import { Toaster } from "@/components/ui/sonner"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable"
 import { useProject } from './contexts/project/ProjectProvider'
 import { useManifest } from './contexts/project/ManifestProvider'
 import { useThemeAndLanguage } from './hooks/system/useThemeAndLanguage'
-import { usePlatform } from './contexts/system/PlatformProvider'
 import { useIsMobile, useIsDesktop } from './hooks/system/useMediaQuery'
 import { usePanelLayout } from './hooks/system/usePanelLayout'
 import StudioHeader from './components/studio/StudioHeader'
+import SiteHeader from './components/studio/SiteHeader'
 import StudioSidebar from './components/studio/StudioSidebar'
 import StudioMainView from './components/studio/StudioMainView'
 import ConfirmRenderDialog from './components/feedback/ConfirmRenderDialog'
@@ -114,12 +114,11 @@ function App() {
   }, [toggleSidebar, toggleConsole])
 
   // Initialize theme/lang/auth side effects
-  const { t, language, toggleLanguage, theme, cycleTheme } = useThemeAndLanguage({
+  const { t, theme, cycleTheme } = useThemeAndLanguage({
     currentView,
     projectName: manifest?.project?.name as string,
   })
 
-  const { platformName, platformLogo, loading: platformLoading } = usePlatform()
 
   const [forkDialogSlug, setForkDialogSlug] = useState<string | null>(null)
   const handleForkRequest = useCallback(() => setForkDialogSlug(projectSlug), [projectSlug])
@@ -133,7 +132,7 @@ function App() {
   if (isStorefront) {
     return (
       <ErrorBoundary t={t}>
-        <Suspense fallback={<div className="flex items-center justify-center h-dvh text-muted-foreground">Loading storefront...</div>}>
+        <Suspense fallback={<div className="flex items-center justify-center h-dvh text-muted-foreground">{t('ui.loading')}</div>}>
           <StorefrontView
             onExitStorefront={() => {
               searchParams.delete('mode')
@@ -146,37 +145,18 @@ function App() {
   }
 
   if (!isEmbed && currentView === 'projects') {
-    const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
     return (
       <div className="flex flex-col h-dvh w-full bg-background text-foreground">
-        <header className="h-12 border-b border-border bg-card flex items-center justify-between px-4 shrink-0">
-          <div className="flex items-center gap-2">
-            {!platformLoading && (
-              <>
-                <img src={platformLogo} alt="Logo" className="h-6 w-auto" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                <h1 className="text-lg font-bold tracking-tight">{platformName}</h1>
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <AuthButton />
-            <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" onClick={toggleLanguage} title={language === 'es' ? t('lang.switch_to_en') : t('lang.switch_to_es')}>
-              <Globe className="h-5 w-5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" onClick={cycleTheme} title={t(`theme.${theme}`)}>
-              <ThemeIcon className="h-5 w-5" />
-            </Button>
-          </div>
-        </header>
+        <SiteHeader catalog theme={theme} cycleTheme={cycleTheme} t={t} />
         {isDemo && <DemoBanner />}
         <RateLimitBanner />
-        <div className="flex-1 overflow-y-auto">
+        <main data-scroll-root className="flex-1 overflow-y-auto">
           <ErrorBoundary t={t}>
-            <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground">Loading...</div>}>
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground">{t('ui.loading')}</div>}>
               <ProjectsView />
             </Suspense>
           </ErrorBoundary>
-        </div>
+        </main>
       </div>
     )
   }
@@ -184,8 +164,11 @@ function App() {
   if (currentView === 'onboard') {
     return (
       <ErrorBoundary t={t}>
-        <Suspense fallback={<div className="flex items-center justify-center h-dvh text-muted-foreground">Loading...</div>}>
-          <OnboardRoute />
+        <Suspense fallback={<div className="flex items-center justify-center h-dvh text-muted-foreground">{t('ui.loading')}</div>}>
+          <div className="flex h-dvh flex-col bg-background text-foreground">
+            <SiteHeader theme={theme} cycleTheme={cycleTheme} t={t} />
+            <div className="flex-1 overflow-y-auto"><OnboardRoute /></div>
+          </div>
         </Suspense>
       </ErrorBoundary>
     )
@@ -211,7 +194,7 @@ function App() {
   if (manifestError) {
     const notFound = manifestError === 'project_not_found'
     const locked = manifestError === 'project_locked'
-    const glyph = locked ? '🔒' : notFound ? '🔍' : '📡'
+    const ErrorIcon = locked ? Lock : notFound ? SearchX : CloudOff
     const titleKey = locked
       ? 'error.project_locked_title'
       : notFound ? 'error.project_not_found_title' : 'error.server_unreachable_title'
@@ -219,8 +202,10 @@ function App() {
       ? (manifestAuthRequired ? 'error.project_locked_body' : 'error.project_locked_signed_in_body')
       : notFound ? 'error.project_not_found_body' : 'error.server_unreachable_body'
     return (
-      <div className="flex flex-col items-center justify-center h-dvh bg-background text-foreground gap-4 px-4 text-center">
-        <div className="text-6xl">{glyph}</div>
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+        {!isEmbed && <SiteHeader theme={theme} cycleTheme={cycleTheme} t={t} />}
+        <main className="flex flex-col items-center justify-center flex-1 gap-4 px-4 text-center">
+        <ErrorIcon className="h-10 w-10 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
         <h1 className="text-2xl font-bold">{t(titleKey)}</h1>
         <p className="text-muted-foreground max-w-md">
           {t(bodyKey, { slug: projectSlug })}
@@ -236,6 +221,7 @@ function App() {
             {t('error.browse_projects')}
           </Button>
         </div>
+      </main>
       </div>
     )
   }
@@ -272,7 +258,7 @@ function App() {
         tabIndex={-1} lets the skip link move focus here without adding a tab
         stop of its own.
       */}
-      <div id="main-content" tabIndex={-1} className="flex flex-1 overflow-hidden min-h-0 outline-none">
+      <main id="main-content" tabIndex={-1} className="flex flex-1 overflow-hidden min-h-0 outline-none">
 
       {/*
         Only the tree that is actually on screen is mounted.
@@ -320,7 +306,7 @@ function App() {
               <ResizablePanel id="editor" defaultSize={40} minSize={25} maxSize={60}>
                 <div className="flex flex-col h-full min-h-0 border-r border-border">
                   <ErrorBoundary t={t}>
-                    <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground text-sm">Loading editor...</div>}>
+                    <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground text-sm">{t('ui.loading')}</div>}>
                       <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} onForkRequest={handleForkRequest} />
                       <GitPanel slug={projectSlug} />
                     </Suspense>
@@ -352,9 +338,9 @@ function App() {
         {layout.sidebarCollapsed && !editorOpen && (
           <button
             onClick={toggleSidebar}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 p-2 bg-card border border-border border-l-0 rounded-r-md shadow-sm hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-            title="Show sidebar"
-            aria-label="Show sidebar"
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 flex min-h-[44px] min-w-[32px] items-center justify-center bg-card border border-border border-l-0 rounded-r-md shadow-sm hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+            title={t('sidebar.show')}
+            aria-label={t('sidebar.show')}
             aria-expanded={false}
           >
             <PanelLeft className="h-4 w-4" />
@@ -369,9 +355,9 @@ function App() {
         {editorSheet && (
           <Sheet open={editorSheet} onOpenChange={(open: boolean) => { if (!open) toggleEditor() }}>
             <SheetContent side="bottom" className="max-h-[60vh] overflow-y-auto p-0 flex flex-col pb-safe">
-              <SheetTitle className="sr-only">Code Editor</SheetTitle>
+              <SheetTitle className="sr-only">{t('editor.sheet_title')}</SheetTitle>
               <ErrorBoundary t={t}>
-                <Suspense fallback={<div className="flex items-center justify-center h-32 text-muted-foreground text-sm">Loading editor...</div>}>
+                <Suspense fallback={<div className="flex items-center justify-center h-32 text-muted-foreground text-sm">{t('ui.loading')}</div>}>
                   <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} onForkRequest={handleForkRequest} />
                   <GitPanel slug={projectSlug} />
                 </Suspense>
@@ -402,7 +388,7 @@ function App() {
       </div>
       )}
 
-      </div>{/* /#main-content */}
+      </main>{/* /#main-content */}
 
       {/* AI Configurator overlay */}
       {aiPanelOpen && !editorOpen && (
@@ -417,7 +403,7 @@ function App() {
           )}
           <div className="fixed right-0 top-12 phone-landscape:top-10 bottom-0 w-full sm:w-80 z-40 border-l border-border shadow-lg bg-background max-h-[calc(100dvh-3rem)] phone-landscape:max-h-[calc(100dvh-2.5rem)] pb-safe pr-safe">
             <ErrorBoundary t={t}>
-              <Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading AI...</div>}>
+              <Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">{t('ui.loading')}</div>}>
                 <AiChatPanel
                   mode="configurator"
                   projectSlug={projectSlug}

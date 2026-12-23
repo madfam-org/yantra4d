@@ -32,7 +32,7 @@ export class CommonsRenderLimitError extends Error {
   readonly retryAfterSeconds: number | null
 
   constructor(status: number, text: string, body: Record<string, unknown>) {
-    super(`Render request failed (HTTP ${status}): ${text}`)
+    super(`Render request failed (HTTP ${status}): ${renderFailureText(text)}`)
     this.name = 'CommonsRenderLimitError'
     this.status = status
     this.code = String(body.error_code)
@@ -42,6 +42,21 @@ export class CommonsRenderLimitError extends Error {
     this.resetAt = typeof quota.reset_at === 'string' ? quota.reset_at : null
     this.retryAfterSeconds = typeof body.retry_after_seconds === 'number' ? body.retry_after_seconds : null
   }
+}
+
+/**
+ * The sentence inside a failed render response. The API answers with JSON
+ * (`{"error": "...", "request_id": "..."}`); the console and the toast are for
+ * a person, so they get the sentence and not the envelope.
+ */
+export function renderFailureText(text: string): string {
+  try {
+    const body = JSON.parse(text)
+    if (body && typeof body === 'object' && typeof body.error === 'string' && body.error) return body.error
+  } catch {
+    // Not JSON: say it as it came.
+  }
+  return text
 }
 
 /** The quota error a failed render response carries, or null when it is another error. */

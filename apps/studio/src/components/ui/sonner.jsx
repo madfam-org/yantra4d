@@ -9,6 +9,23 @@ import {
 import { useTheme } from "next-themes"
 import { Toaster as Sonner } from "sonner"
 
+// Sonner ships its own palette for `richColors`, and its light "info" text is
+// 4.35:1 on its own tint. These are the Studio's tokens instead.
+const surface = { bg: "hsl(var(--card))", border: "hsl(var(--border))" }
+const TOAST_COLORS = Object.fromEntries(
+  Object.entries({
+    normal: "--foreground",
+    info: "--foreground",
+    success: "--success-readable",
+    warning: "--warning-readable",
+    error: "--destructive-readable",
+  }).flatMap(([type, token]) => [
+    [`--${type}-bg`, surface.bg],
+    [`--${type}-border`, surface.border],
+    [`--${type}-text`, `hsl(var(${token}))`],
+  ])
+)
+
 const Toaster = ({
   ...props
 }) => {
@@ -18,6 +35,7 @@ const Toaster = ({
     <Sonner
       theme={theme}
       className="toaster group"
+      style={TOAST_COLORS}
       icons={{
         success: <CircleCheck className="h-4 w-4" />,
         info: <Info className="h-4 w-4" />,

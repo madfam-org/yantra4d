@@ -199,22 +199,22 @@ export default function GitPanel({ slug }: GitPanelProps) {
           <GitBranch className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-xs font-medium">{status?.branch || '...'}</span>
           {status && !status.clean && (
-            <span className="text-xs text-yellow-600 dark:text-yellow-400">
+            <span className="text-xs text-warning">
               {allChanged.length} changed
             </span>
           )}
           {status?.ahead !== undefined && status.ahead > 0 && (
-            <span className="text-xs text-blue-600 dark:text-blue-400">
+            <span className="text-xs text-primary-readable">
               {status.ahead} ahead
             </span>
           )}
           {status?.behind !== undefined && status.behind > 0 && (
-            <span className="text-xs text-orange-600 dark:text-orange-400">
+            <span className="text-xs text-warning">
               {status.behind} behind
             </span>
           )}
           {status?.clean && (
-            <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-0.5">
+            <span className="text-xs text-success flex items-center gap-0.5">
               <Check className="h-3 w-3" /> Clean
             </span>
           )}
@@ -250,10 +250,10 @@ export default function GitPanel({ slug }: GitPanelProps) {
       </div>
 
       {error && (
-        <div className="px-3 py-1.5 text-xs bg-destructive/15 text-destructive">{error}</div>
+        <div className="px-3 py-1.5 text-xs bg-destructive/15 text-destructive-readable">{error}</div>
       )}
       {success && (
-        <div className="px-3 py-1.5 text-xs bg-green-500/15 text-green-700 dark:text-green-400">{success}</div>
+        <div className="px-3 py-1.5 text-xs bg-success/10 text-success">{success}</div>
       )}
 
       {/* Connect to GitHub (when no remote) */}
@@ -296,9 +296,9 @@ export default function GitPanel({ slug }: GitPanelProps) {
                 className="rounded"
               />
               <span className="truncate">{file}</span>
-              {status?.modified?.includes(file) && <span className="text-yellow-600 dark:text-yellow-400">M</span>}
-              {status?.untracked?.includes(file) && <span className="text-green-600 dark:text-green-400">?</span>}
-              {status?.deleted?.includes(file) && <span className="text-red-600 dark:text-red-400">D</span>}
+              {status?.modified?.includes(file) && <span className="text-warning">M</span>}
+              {status?.untracked?.includes(file) && <span className="text-success">?</span>}
+              {status?.deleted?.includes(file) && <span className="text-destructive-readable">D</span>}
             </label>
           ))}
         </div>

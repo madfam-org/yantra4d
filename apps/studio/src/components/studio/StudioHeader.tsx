@@ -1,15 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React from 'react'
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Sun, Moon, Monitor, Globe, Undo2, Redo2, Share2, Code2, Sparkles, MoreHorizontal, Ruler } from 'lucide-react'
+import { Sun, Moon, Monitor, Undo2, Redo2, Share2, Code2, Sparkles, WandSparkles, MoreHorizontal, Ruler, ArrowLeft, Check } from 'lucide-react'
 import AuthButton from '../auth/AuthButton'
 import AuthGate from '../auth/AuthGate'
 import ProjectSelector from '../project/ProjectSelector'
+import LanguageMenu from './LanguageMenu'
 import { SUPPORTED_LANGUAGES } from '../../config/languages'
 import { useProjectMeta } from '../../hooks/project/useProjectMeta'
 import { useProject } from '../../contexts/project/ProjectProvider'
@@ -17,7 +19,7 @@ import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { facetValueLabel } from '../../lib/facetLabels'
 import { useTheme } from '../../contexts/system/ThemeProvider'
 import { usePlatform } from '../../contexts/system/PlatformProvider'
-import { useIsMobile } from '../../hooks/system/useMediaQuery'
+import { useIsMobile, useIsTablet } from '../../hooks/system/useMediaQuery'
 import { useUnitSystem } from '../../hooks/system/useUnitSystem'
 import { Link } from 'react-router-dom'
 
@@ -44,7 +46,11 @@ export default function StudioHeader({
   const { language, setLanguage, t } = useLanguage()
   const { theme, setTheme } = useTheme()
   const { platformName, platformLogo, loading: platformLoading } = usePlatform()
-  const isMobile = useIsMobile()
+  // Under 1024px the bar cannot hold the project picker and nine tools and still
+  // show which project is open, so phones and tablets share the compact header.
+  const isPhone = useIsMobile()
+  const isTablet = useIsTablet()
+  const isMobile = isPhone || isTablet
   const { unit, toggle: toggleUnit } = useUnitSystem()
 
   const cycleTheme = () => {
@@ -61,28 +67,11 @@ export default function StudioHeader({
   const declaredDomain = (manifest.project.hyperobject as Record<string, unknown> | undefined)?.domain
     ?? (manifest.hyperobject as Record<string, unknown> | undefined)?.domain
   const hyperobjectDomain = typeof declaredDomain === 'string' && declaredDomain ? declaredDomain : undefined
-  const [langOpen, setLangOpen] = useState(false)
-  const langRef = useRef<HTMLDivElement>(null)
   const projectMeta = useProjectMeta(projectSlug)
   const isBuiltIn = !(projectMeta as Record<string, unknown> | null)?.source || !(((projectMeta as Record<string, unknown> | null)?.source) as Record<string, unknown> | undefined)?.type
   // A cartridge this caller may not write (built-in, or someone else's fork or
   // import) offers "Fork to edit" instead of the editor.
   const isReadOnly = isBuiltIn || projectMeta?.can_write === false
-
-  useEffect(() => {
-    const handler = (e: PointerEvent) => {
-      if (langRef.current && !langRef.current.contains(e.target as Node)) setLangOpen(false)
-    }
-    const keyHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLangOpen(false)
-    }
-    document.addEventListener('pointerdown', handler)
-    document.addEventListener('keydown', keyHandler)
-    return () => {
-      document.removeEventListener('pointerdown', handler)
-      document.removeEventListener('keydown', keyHandler)
-    }
-  }, [])
 
   /*
    * Header sizing — do NOT reintroduce a fixed `h-*` here.
@@ -100,29 +89,38 @@ export default function StudioHeader({
    * them, so the 44px targets stay 44px and still sit fully inside the header.
    */
   return (
-    <header className="min-h-12 phone-landscape:min-h-11 border-b border-border bg-card flex items-center justify-between px-4 shrink-0">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="min-h-12 phone-landscape:min-h-11 border-b border-border bg-card flex items-center justify-between gap-2 px-2 sm:px-4 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-3 min-w-0 flex-1">
+        {isMobile && (
+          <Link
+            to="/projects"
+            title={t('nav.projects')}
+            className="inline-flex shrink-0 items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            <span className="sr-only">{t('nav.projects')}</span>
+          </Link>
+        )}
         <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             {!platformLoading && platformLogo !== '/logo.png' && (
               <img src={platformLogo} alt="Logo" className="h-4 w-auto rounded-sm shrink-0" onError={(e) => (e.target as HTMLImageElement).style.display = 'none'} />
             )}
-            <h1 className="text-lg font-bold tracking-tight truncate max-w-[8rem] xs:max-w-[10rem] sm:max-w-none" title={manifest.project.name as string}>{manifest.project.name as React.ReactNode}</h1>
+            <h1 className="text-lg font-bold tracking-tight truncate min-w-0" title={manifest.project.name as string}>{manifest.project.name as React.ReactNode}</h1>
             {(manifest.project.hyperobject as Record<string, unknown> | undefined)?.is_hyperobject && (
-              <span className="hidden xs:inline-flex items-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-500 ring-1 ring-inset ring-blue-500/20 shrink-0" title={hyperobjectDomain ? t('header.domain_title', { domain: facetValueLabel('domain', hyperobjectDomain, t) }) : undefined}>
-                Commons
+              <span className="hidden sm:inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-readable ring-1 ring-inset ring-primary/20 shrink-0" title={hyperobjectDomain ? t('header.domain_title', { domain: facetValueLabel('domain', hyperobjectDomain, t) }) : undefined}>
+                {t('header.commons')}
               </span>
             )}
           </div>
           <span className="hidden xl:block text-xs text-muted-foreground leading-tight">
-            {t('platform.powered_by')} {!platformLoading ? platformName : ''}
+            {t('platform.powered_by', { name: platformName })}
           </span>
         </div>
-        {isMobile && <Link to="/projects" className="inline-flex items-center min-h-[44px] px-1 text-xs text-muted-foreground hover:text-foreground">{t('nav.projects')}</Link>}
         {!isMobile && <ProjectSelector />}
-        {!isMobile && <Link to="/projects" className="inline-flex items-center min-h-[44px] text-sm text-muted-foreground hover:text-foreground">{t('nav.projects')}</Link>}
+        {!isMobile && <Link to="/projects" className="inline-flex items-center min-h-[44px] shrink-0 text-sm text-muted-foreground hover:text-foreground">{t('nav.projects')}</Link>}
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 shrink-0">
         <AuthButton />
         <AuthGate tier="basic">
           <Button
@@ -148,7 +146,7 @@ export default function StudioHeader({
                 onClick={() => setSynthesisModalOpen(true)}
                 title={t('btn.synthesize')}
               >
-                <Sparkles className="h-4 w-4 text-purple-500" />
+                <WandSparkles className="h-4 w-4" />
                 <span className="sr-only">{t('btn.synthesize')}</span>
               </Button>
             </AuthGate>
@@ -193,28 +191,7 @@ export default function StudioHeader({
               {unit === 'mm' ? 'mm' : 'in'}
               <span className="sr-only">{t('unit.toggle')}</span>
             </Button>
-            <div className="relative" ref={langRef}>
-              <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" onClick={() => setLangOpen(prev => !prev)} title={t('sr.toggle_lang')}>
-                <Globe className="h-5 w-5" />
-                <span className="sr-only">{t('sr.toggle_lang')}</span>
-              </Button>
-              {langOpen && (
-                <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-md shadow-lg py-1 z-50 min-w-[120px] max-w-[calc(100vw-2rem)]" role="listbox" aria-expanded={langOpen}>
-                  {SUPPORTED_LANGUAGES.map(lang => (
-                    <button
-                      key={lang.id}
-                      type="button"
-                      role="option"
-                      aria-selected={language === lang.id}
-                      className={`w-full text-left px-3 py-2.5 min-h-[44px] text-sm hover:bg-muted transition-colors ${language === lang.id ? 'font-semibold text-primary' : 'text-foreground'}`}
-                      onClick={() => { setLanguage(lang.id); setLangOpen(false) }}
-                    >
-                      {lang.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <LanguageMenu />
             <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" onClick={cycleTheme} title={t(`theme.${theme}`)}>
               <ThemeIcon className="h-5 w-5" />
               <span className="sr-only">{t('sr.toggle_theme')}</span>
@@ -226,20 +203,24 @@ export default function StudioHeader({
         {isMobile && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" title="More actions">
+              <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" title={t('act.more')} data-testid="header-more">
                 <MoreHorizontal className="h-5 w-5" />
-                <span className="sr-only">More actions</span>
+                <span className="sr-only">{t('act.more')}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[180px]">
+              {/* The same Pro gates as the desktop bar: a phone must not offer
+                  what the click cannot deliver. */}
+              <AuthGate tier="pro">
               <DropdownMenuItem className="min-h-[44px]" onClick={isReadOnly ? onForkRequest : toggleEditor}>
                 <Code2 className="h-4 w-4 mr-2" />
                 {isReadOnly ? t('btn.fork_edit') : editorOpen ? t('btn.editor_close') : t('btn.editor_open')}
               </DropdownMenuItem>
               <DropdownMenuItem className="min-h-[44px]" onClick={() => setSynthesisModalOpen(true)}>
-                <Sparkles className="h-4 w-4 mr-2 text-purple-500" />
+                <WandSparkles className="h-4 w-4 mr-2" />
                 {t('btn.synthesize')}
               </DropdownMenuItem>
+              </AuthGate>
               <DropdownMenuItem className="min-h-[44px]" onClick={undoParams} disabled={!canUndo}>
                 <Undo2 className="h-4 w-4 mr-2" />
                 {t('act.undo')}
@@ -260,13 +241,16 @@ export default function StudioHeader({
                 <ThemeIcon className="h-4 w-4 mr-2" />
                 {t(`theme.${theme}`)}
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
               {SUPPORTED_LANGUAGES.map(lang => (
                 <DropdownMenuItem
                   key={lang.id}
                   onClick={() => setLanguage(lang.id)}
                   className={`min-h-[44px] ${language === lang.id ? 'font-semibold' : ''}`}
                 >
-                  <Globe className="h-4 w-4 mr-2" />
+                  {language === lang.id
+                    ? <Check className="h-4 w-4 mr-2" aria-hidden="true" />
+                    : <span className="h-4 w-4 mr-2 shrink-0" aria-hidden="true" />}
                   {lang.label}
                 </DropdownMenuItem>
               ))}

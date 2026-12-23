@@ -40,6 +40,13 @@ describe('PluginLoader', () => {
     consoleSpy.mockRestore()
   })
 
+  it('drops the origin error when the url changes to an allowed one', () => {
+    const { rerender } = render(<PluginLoader url="http://evil.com/plugin.js" />)
+    expect(screen.getByText(/Plugin origin not allowed/)).toBeInTheDocument()
+    rerender(<PluginLoader url="http://localhost:3000/valid.js" />)
+    expect(screen.queryByText(/Plugin origin not allowed/)).not.toBeInTheDocument()
+  })
+
   it('shows loading state initially', () => {
     render(<PluginLoader url="http://localhost:3000/valid.js" />)
     expect(screen.getByText(/Loading plugin/)).toBeInTheDocument()

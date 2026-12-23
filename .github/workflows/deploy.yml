@@ -209,6 +209,10 @@ jobs:
             admin:
               - 'apps/admin/**'
               - 'packages/**'
+              # The admin signs in with the Studio's OIDC module and its own
+              # client pin; a change to either has to reach the admin's bundle.
+              - 'apps/studio/src/lib/januaSso.ts'
+              - 'janua.admin-client.yaml'
 
       - name: Decide what to build
         id: decide
@@ -467,7 +471,7 @@ jobs:
         id: janua_client
         run: |
           pip install --quiet pyyaml
-          python3 scripts/qa/check_janua_client.py --print-client-id >> "$GITHUB_OUTPUT"
+          python3 scripts/qa/check_janua_client.py --client studio --print-client-id >> "$GITHUB_OUTPUT"
 
       - name: Extract metadata
         id: meta
@@ -740,6 +744,18 @@ jobs:
           REGISTRY_PASSWORD: ${{ secrets.MADFAM_BOT_PAT }}
         run: ./scripts/ci/registry_login.sh
 
+      # The admin's own client, pinned in janua.admin-client.yaml. Same rule as
+      # the Studio's above: an unpinned id fails this build. The id that used to
+      # be written here was unknown to Janua, and only a click could show it.
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Resolve the admin's Janua client id from janua.admin-client.yaml
+        id: janua_client
+        run: |
+          pip install --quiet pyyaml
+          python3 scripts/qa/check_janua_client.py --client admin --print-client-id >> "$GITHUB_OUTPUT"
+
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
@@ -766,8 +782,8 @@ jobs:
             VITE_RENDER_BUILD_ID=${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
             VITE_API_BASE=https://api.yantra4d.com
             VITE_JANUA_BASE_URL=${{ secrets.JANUA_BASE_URL }}
-            VITE_JANUA_CLIENT_ID=jnc_-v2RiP_TMO-XSExftpCh41K46xeszlKh
-            VITE_JANUA_REDIRECT_URI=https://admin.yantra4d.com
+            VITE_JANUA_CLIENT_ID=${{ steps.janua_client.outputs.client_id }}
+            VITE_JANUA_REDIRECT_URI=https://admin.yantra4d.com/auth/callback
             VITE_AUTH_ENABLED=true
             NPM_MADFAM_TOKEN=${{ secrets.NPM_MADFAM_TOKEN }}
 

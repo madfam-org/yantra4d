@@ -21,6 +21,11 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate
 }))
 
+vi.mock('../../contexts/system/LanguageProvider', async () => {
+  const en = (await import('../../locales/en.json')).default
+  return { useLanguage: () => ({ t: (key) => en[key] ?? key, language: 'en' }) }
+})
+
 import ProjectSelector from './ProjectSelector'
 
 describe('ProjectSelector', () => {

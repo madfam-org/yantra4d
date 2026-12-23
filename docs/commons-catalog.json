@@ -2,15 +2,15 @@
   "schema_version": "commons_catalog_v1",
   "upstream": "https://github.com/madfam-org/yantra4d",
   "counts": {
-    "cartridges": 622,
-    "with_cdg_interfaces": 537,
-    "with_commons_license": 622,
+    "cartridges": 626,
+    "with_cdg_interfaces": 540,
+    "with_commons_license": 626,
     "dual_engine": 20
   },
   "domains": {
     "household": 208,
     "industrial": 132,
-    "commercial": 76,
+    "commercial": 77,
     "wearable": 72,
     "medical": 44,
     "infrastructure": 33,
@@ -20,6 +20,7 @@
     "agriculture": 7,
     "soft-robotics": 7,
     "energy": 3,
+    "music": 3,
     "consumer": 2,
     "construction": 1,
     "electronics": 1,
@@ -42,6 +43,7 @@
     "1/4in & 1/2in drip",
     "1/4in drip",
     "10 mm path / 12.5 mm square cuvette",
+    "10 mm tuning machine hole",
     "10-50 mm round handle-stock series",
     "1020 tray",
     "10mm cuvette",
@@ -1604,7 +1606,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -2534,7 +2536,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -4238,7 +4240,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -4293,7 +4295,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -5001,7 +5003,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -8054,7 +8056,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -10924,7 +10926,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -10979,7 +10981,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -12027,7 +12029,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -12572,7 +12574,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -14697,7 +14699,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -17040,7 +17042,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -17095,7 +17097,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -21925,7 +21927,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -21980,7 +21982,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -22035,7 +22037,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -22455,7 +22457,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -29177,7 +29179,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -29232,7 +29234,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -29287,7 +29289,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -29342,7 +29344,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -29397,7 +29399,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -30654,7 +30656,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -32521,7 +32523,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -33020,7 +33022,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -33154,6 +33156,430 @@
       "clone": {
         "kind": "sparse",
         "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set finger-guard"
+      }
+    },
+    {
+      "slug": "fingerboard",
+      "name": "Fingerboard",
+      "domain": "music",
+      "engines": [
+        "cadquery"
+      ],
+      "dual_engine": false,
+      "modes": 1,
+      "mode_ids": [
+        "fingerboard"
+      ],
+      "parts": 1,
+      "parameters": 10,
+      "parameter_ids": [
+        "scale_length",
+        "fret_count",
+        "nut_width",
+        "heel_width",
+        "joint_fret",
+        "board_thickness",
+        "radius",
+        "slot_width",
+        "slot_depth",
+        "end_overhang"
+      ],
+      "parameter_contracts": {
+        "scale_length": {
+          "type": "slider",
+          "min": 300.0,
+          "max": 900.0,
+          "step": 0.1
+        },
+        "fret_count": {
+          "type": "slider",
+          "min": 12,
+          "max": 24,
+          "step": 1
+        },
+        "nut_width": {
+          "type": "slider",
+          "min": 28.0,
+          "max": 70.0,
+          "step": 0.1
+        },
+        "heel_width": {
+          "type": "slider",
+          "min": 34.0,
+          "max": 90.0,
+          "step": 0.1
+        },
+        "joint_fret": {
+          "type": "select",
+          "options": [
+            "12",
+            "14",
+            "16"
+          ]
+        },
+        "board_thickness": {
+          "type": "slider",
+          "min": 4.0,
+          "max": 10.0,
+          "step": 0.1
+        },
+        "radius": {
+          "type": "select",
+          "options": [
+            "0",
+            "184",
+            "241",
+            "254",
+            "305",
+            "406"
+          ]
+        },
+        "slot_width": {
+          "type": "slider",
+          "min": 0.4,
+          "max": 0.9,
+          "step": 0.01
+        },
+        "slot_depth": {
+          "type": "slider",
+          "min": 1.0,
+          "max": 3.5,
+          "step": 0.1
+        },
+        "end_overhang": {
+          "type": "slider",
+          "min": 3.0,
+          "max": 40.0,
+          "step": 0.5
+        }
+      },
+      "export_formats": [
+        "stl",
+        "3mf",
+        "step",
+        "glb",
+        "gltf",
+        "obj"
+      ],
+      "commons_license": "CERN-OHL-W-2.0",
+      "societal_benefit": {
+        "en": "Cutting fret slots is the step that decides whether an instrument plays in tune, and the one most often bought as a finished board for a few common scale lengths. A board computed from any scale length lets a repairer match an old instrument, a builder try a size no shop sells, and a student see why the frets crowd together as the string gets shorter.",
+        "es": "Cortar las ranuras de los trastes es el paso que decide si un instrumento afina, y el que más se compra ya hecho, en unas pocas escalas comunes. Un diapasón calculado para cualquier escala permite a un reparador igualar un instrumento viejo, a un constructor probar un tamaño que ninguna tienda vende y a un estudiante ver por qué los trastes se juntan cuando la cuerda se acorta."
+      },
+      "material_awareness": {
+        "shrinkage_compensation": false,
+        "recycled_material_toggle": false,
+        "tolerance_by_material": false
+      },
+      "cdg_interfaces": [
+        {
+          "id": "underside",
+          "label": "Glue face",
+          "geometry_type": "surface",
+          "standard": "internal",
+          "parameters": [
+            "nut_width"
+          ]
+        },
+        {
+          "id": "fret_1",
+          "label": "Fret slot 1",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_2",
+          "label": "Fret slot 2",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_3",
+          "label": "Fret slot 3",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_4",
+          "label": "Fret slot 4",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_5",
+          "label": "Fret slot 5",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_6",
+          "label": "Fret slot 6",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_7",
+          "label": "Fret slot 7",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_8",
+          "label": "Fret slot 8",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_9",
+          "label": "Fret slot 9",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_10",
+          "label": "Fret slot 10",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_11",
+          "label": "Fret slot 11",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_12",
+          "label": "Fret slot 12",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_13",
+          "label": "Fret slot 13",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_14",
+          "label": "Fret slot 14",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_15",
+          "label": "Fret slot 15",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_16",
+          "label": "Fret slot 16",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_17",
+          "label": "Fret slot 17",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_18",
+          "label": "Fret slot 18",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_19",
+          "label": "Fret slot 19",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_20",
+          "label": "Fret slot 20",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_21",
+          "label": "Fret slot 21",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_22",
+          "label": "Fret slot 22",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_23",
+          "label": "Fret slot 23",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        },
+        {
+          "id": "fret_24",
+          "label": "Fret slot 24",
+          "geometry_type": "rail",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "fret_count",
+            "board_thickness",
+            "slot_width"
+          ]
+        }
+      ],
+      "standards": [],
+      "source": {
+        "repo": "https://github.com/madfam-org/solid-hyperobjects",
+        "manifest": "fingerboard/project.json",
+        "has_cadquery": true,
+        "has_openscad": false
+      },
+      "clone": {
+        "kind": "sparse",
+        "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set fingerboard"
       }
     },
     {
@@ -33799,7 +34225,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -35047,6 +35473,492 @@
       "clone": {
         "kind": "sparse",
         "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set french-cleat"
+      }
+    },
+    {
+      "slug": "fretted-neck",
+      "name": "Fretted Neck",
+      "domain": "music",
+      "engines": [
+        "cadquery"
+      ],
+      "dual_engine": false,
+      "modes": 1,
+      "mode_ids": [
+        "neck"
+      ],
+      "parts": 1,
+      "parameters": 30,
+      "parameter_ids": [
+        "scale_length",
+        "string_count",
+        "nut_width",
+        "heel_width",
+        "joint_fret",
+        "neck_depth",
+        "heel_length",
+        "heel_depth",
+        "rod_width",
+        "rod_depth",
+        "nut_thickness",
+        "tuner_layout",
+        "tuner_spacing",
+        "tuner_first",
+        "tuner_inset",
+        "tuner_hole",
+        "headstock_width",
+        "headstock_thickness",
+        "headstock_angle",
+        "corner_radius",
+        "string_spread_nut",
+        "string_spread_saddle",
+        "string_height_nut",
+        "string_height_saddle",
+        "open_note_1",
+        "open_note_2",
+        "open_note_3",
+        "open_note_4",
+        "open_note_5",
+        "open_note_6"
+      ],
+      "parameter_contracts": {
+        "scale_length": {
+          "type": "slider",
+          "min": 300.0,
+          "max": 900.0,
+          "step": 0.1
+        },
+        "string_count": {
+          "type": "slider",
+          "min": 4,
+          "max": 6,
+          "step": 1
+        },
+        "nut_width": {
+          "type": "slider",
+          "min": 28.0,
+          "max": 70.0,
+          "step": 0.1
+        },
+        "heel_width": {
+          "type": "slider",
+          "min": 34.0,
+          "max": 90.0,
+          "step": 0.1
+        },
+        "joint_fret": {
+          "type": "select",
+          "options": [
+            "12",
+            "14",
+            "16"
+          ]
+        },
+        "neck_depth": {
+          "type": "slider",
+          "min": 8.0,
+          "max": 28.0,
+          "step": 0.5
+        },
+        "heel_length": {
+          "type": "slider",
+          "min": 15.0,
+          "max": 90.0,
+          "step": 1.0
+        },
+        "heel_depth": {
+          "type": "slider",
+          "min": 15.0,
+          "max": 110.0,
+          "step": 1.0
+        },
+        "rod_width": {
+          "type": "slider",
+          "min": 3.0,
+          "max": 14.0,
+          "step": 0.1
+        },
+        "rod_depth": {
+          "type": "slider",
+          "min": 0.0,
+          "max": 16.0,
+          "step": 0.1
+        },
+        "nut_thickness": {
+          "type": "slider",
+          "min": 3.0,
+          "max": 10.0,
+          "step": 0.1
+        },
+        "tuner_layout": {
+          "type": "select",
+          "options": [
+            "2",
+            "1"
+          ]
+        },
+        "tuner_spacing": {
+          "type": "slider",
+          "min": 24.0,
+          "max": 60.0,
+          "step": 0.5
+        },
+        "tuner_first": {
+          "type": "slider",
+          "min": 30.0,
+          "max": 90.0,
+          "step": 0.5
+        },
+        "tuner_inset": {
+          "type": "slider",
+          "min": 8.0,
+          "max": 30.0,
+          "step": 0.5
+        },
+        "tuner_hole": {
+          "type": "slider",
+          "min": 6.0,
+          "max": 18.0,
+          "step": 0.1
+        },
+        "headstock_width": {
+          "type": "slider",
+          "min": 44.0,
+          "max": 130.0,
+          "step": 0.5
+        },
+        "headstock_thickness": {
+          "type": "slider",
+          "min": 10.0,
+          "max": 20.0,
+          "step": 0.1
+        },
+        "headstock_angle": {
+          "type": "slider",
+          "min": 0.0,
+          "max": 18.0,
+          "step": 0.5
+        },
+        "corner_radius": {
+          "type": "slider",
+          "min": 1.0,
+          "max": 20.0,
+          "step": 0.5
+        },
+        "string_spread_nut": {
+          "type": "slider",
+          "min": 20.0,
+          "max": 62.0,
+          "step": 0.1
+        },
+        "string_spread_saddle": {
+          "type": "slider",
+          "min": 25.0,
+          "max": 90.0,
+          "step": 0.1
+        },
+        "string_height_nut": {
+          "type": "slider",
+          "min": 2.0,
+          "max": 16.0,
+          "step": 0.05
+        },
+        "string_height_saddle": {
+          "type": "slider",
+          "min": 4.0,
+          "max": 40.0,
+          "step": 0.05
+        },
+        "open_note_1": {
+          "type": "slider",
+          "min": 21,
+          "max": 96,
+          "step": 1
+        },
+        "open_note_2": {
+          "type": "slider",
+          "min": 21,
+          "max": 96,
+          "step": 1
+        },
+        "open_note_3": {
+          "type": "slider",
+          "min": 21,
+          "max": 96,
+          "step": 1
+        },
+        "open_note_4": {
+          "type": "slider",
+          "min": 21,
+          "max": 96,
+          "step": 1
+        },
+        "open_note_5": {
+          "type": "slider",
+          "min": 21,
+          "max": 96,
+          "step": 1
+        },
+        "open_note_6": {
+          "type": "slider",
+          "min": 21,
+          "max": 96,
+          "step": 1
+        }
+      },
+      "export_formats": [
+        "stl",
+        "3mf",
+        "step",
+        "glb",
+        "gltf",
+        "obj"
+      ],
+      "commons_license": "CERN-OHL-W-2.0",
+      "societal_benefit": {
+        "en": "A neck is the part of a stringed instrument most people cannot buy for an instrument that does not exist in a shop: a child's size for a left-handed player, a scale no shop stocks, a repair. This one is a set of parameters with every number in the open, so a school, a repairer or a builder can cut the neck they need, and the same source gives a learner a true-size model that shows where every note is.",
+        "es": "El mástil es la parte de un instrumento de cuerda que casi nadie puede comprar para un instrumento que no existe en la tienda: un tamaño infantil para zurdos, una escala que ninguna tienda tiene, una reparación. Este es un conjunto de parámetros con todos sus números a la vista, para que una escuela, un reparador o un constructor corte el mástil que necesita, y la misma fuente da a quien aprende un modelo de tamaño real que muestra dónde está cada nota."
+      },
+      "material_awareness": {
+        "shrinkage_compensation": false,
+        "recycled_material_toggle": false,
+        "tolerance_by_material": false
+      },
+      "cdg_interfaces": [
+        {
+          "id": "board_seat",
+          "label": "Fingerboard glue face",
+          "geometry_type": "surface",
+          "standard": "internal",
+          "parameters": [
+            "nut_width"
+          ]
+        },
+        {
+          "id": "nut_seat",
+          "label": "Nut ledge",
+          "geometry_type": "surface",
+          "standard": "internal",
+          "parameters": [
+            "nut_thickness"
+          ]
+        },
+        {
+          "id": "body_joint",
+          "label": "Heel end face",
+          "geometry_type": "flange",
+          "standard": "internal",
+          "parameters": [
+            "scale_length",
+            "joint_fret",
+            "heel_depth"
+          ]
+        },
+        {
+          "id": "tuner_1",
+          "label": "Tuner hole 1",
+          "geometry_type": "socket",
+          "standard": "10 mm tuning machine hole",
+          "parameters": [
+            "string_count",
+            "tuner_layout",
+            "tuner_first",
+            "tuner_spacing",
+            "tuner_inset",
+            "headstock_width",
+            "headstock_thickness",
+            "headstock_angle",
+            "nut_thickness",
+            "tuner_hole"
+          ]
+        },
+        {
+          "id": "tuner_2",
+          "label": "Tuner hole 2",
+          "geometry_type": "socket",
+          "standard": "10 mm tuning machine hole",
+          "parameters": [
+            "string_count",
+            "tuner_layout",
+            "tuner_first",
+            "tuner_spacing",
+            "tuner_inset",
+            "headstock_width",
+            "headstock_thickness",
+            "headstock_angle",
+            "nut_thickness",
+            "tuner_hole"
+          ]
+        },
+        {
+          "id": "tuner_3",
+          "label": "Tuner hole 3",
+          "geometry_type": "socket",
+          "standard": "10 mm tuning machine hole",
+          "parameters": [
+            "string_count",
+            "tuner_layout",
+            "tuner_first",
+            "tuner_spacing",
+            "tuner_inset",
+            "headstock_width",
+            "headstock_thickness",
+            "headstock_angle",
+            "nut_thickness",
+            "tuner_hole"
+          ]
+        },
+        {
+          "id": "tuner_4",
+          "label": "Tuner hole 4",
+          "geometry_type": "socket",
+          "standard": "10 mm tuning machine hole",
+          "parameters": [
+            "string_count",
+            "tuner_layout",
+            "tuner_first",
+            "tuner_spacing",
+            "tuner_inset",
+            "headstock_width",
+            "headstock_thickness",
+            "headstock_angle",
+            "nut_thickness",
+            "tuner_hole"
+          ]
+        },
+        {
+          "id": "tuner_5",
+          "label": "Tuner hole 5",
+          "geometry_type": "socket",
+          "standard": "10 mm tuning machine hole",
+          "parameters": [
+            "string_count",
+            "tuner_layout",
+            "tuner_first",
+            "tuner_spacing",
+            "tuner_inset",
+            "headstock_width",
+            "headstock_thickness",
+            "headstock_angle",
+            "nut_thickness",
+            "tuner_hole"
+          ]
+        },
+        {
+          "id": "tuner_6",
+          "label": "Tuner hole 6",
+          "geometry_type": "socket",
+          "standard": "10 mm tuning machine hole",
+          "parameters": [
+            "string_count",
+            "tuner_layout",
+            "tuner_first",
+            "tuner_spacing",
+            "tuner_inset",
+            "headstock_width",
+            "headstock_thickness",
+            "headstock_angle",
+            "nut_thickness",
+            "tuner_hole"
+          ]
+        },
+        {
+          "id": "string_1",
+          "label": "String 1, nut end",
+          "geometry_type": "custom",
+          "standard": "internal",
+          "parameters": [
+            "string_count",
+            "string_spread_nut",
+            "string_spread_saddle",
+            "string_height_nut",
+            "string_height_saddle",
+            "scale_length"
+          ]
+        },
+        {
+          "id": "string_2",
+          "label": "String 2, nut end",
+          "geometry_type": "custom",
+          "standard": "internal",
+          "parameters": [
+            "string_count",
+            "string_spread_nut",
+            "string_spread_saddle",
+            "string_height_nut",
+            "string_height_saddle",
+            "scale_length"
+          ]
+        },
+        {
+          "id": "string_3",
+          "label": "String 3, nut end",
+          "geometry_type": "custom",
+          "standard": "internal",
+          "parameters": [
+            "string_count",
+            "string_spread_nut",
+            "string_spread_saddle",
+            "string_height_nut",
+            "string_height_saddle",
+            "scale_length"
+          ]
+        },
+        {
+          "id": "string_4",
+          "label": "String 4, nut end",
+          "geometry_type": "custom",
+          "standard": "internal",
+          "parameters": [
+            "string_count",
+            "string_spread_nut",
+            "string_spread_saddle",
+            "string_height_nut",
+            "string_height_saddle",
+            "scale_length"
+          ]
+        },
+        {
+          "id": "string_5",
+          "label": "String 5, nut end",
+          "geometry_type": "custom",
+          "standard": "internal",
+          "parameters": [
+            "string_count",
+            "string_spread_nut",
+            "string_spread_saddle",
+            "string_height_nut",
+            "string_height_saddle",
+            "scale_length"
+          ]
+        },
+        {
+          "id": "string_6",
+          "label": "String 6, nut end",
+          "geometry_type": "custom",
+          "standard": "internal",
+          "parameters": [
+            "string_count",
+            "string_spread_nut",
+            "string_spread_saddle",
+            "string_height_nut",
+            "string_height_saddle",
+            "scale_length"
+          ]
+        }
+      ],
+      "standards": [
+        "10 mm tuning machine hole"
+      ],
+      "source": {
+        "repo": "https://github.com/madfam-org/solid-hyperobjects",
+        "manifest": "fretted-neck/project.json",
+        "has_cadquery": true,
+        "has_openscad": false
+      },
+      "clone": {
+        "kind": "sparse",
+        "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set fretted-neck"
       }
     },
     {
@@ -43012,7 +43924,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -43067,7 +43979,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -43122,7 +44034,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -43177,7 +44089,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -44808,7 +45720,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -44863,7 +45775,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -45181,7 +46093,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -47149,7 +48061,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -47926,7 +48838,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -49108,7 +50020,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -49468,7 +50380,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -52509,7 +53421,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -53385,7 +54297,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -53440,7 +54352,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -53988,7 +54900,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -54646,7 +55558,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -58722,7 +59634,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -59899,6 +60811,125 @@
       "clone": {
         "kind": "sparse",
         "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set mini-base"
+      }
+    },
+    {
+      "slug": "miniature-solids",
+      "name": "Miniature solids",
+      "domain": "commercial",
+      "engines": [
+        "openscad"
+      ],
+      "dual_engine": false,
+      "modes": 10,
+      "mode_ids": [
+        "block",
+        "disc",
+        "post",
+        "gem",
+        "rim",
+        "chamfer",
+        "turned",
+        "bead",
+        "hoop",
+        "faceted_bead"
+      ],
+      "parts": 10,
+      "parameters": 5,
+      "parameter_ids": [
+        "span",
+        "depth",
+        "height",
+        "rim",
+        "sides"
+      ],
+      "parameter_contracts": {
+        "span": {
+          "type": "slider",
+          "min": 10,
+          "max": 100,
+          "step": 1,
+          "modes": [
+            "block",
+            "disc",
+            "post",
+            "gem",
+            "rim",
+            "chamfer",
+            "turned",
+            "bead",
+            "hoop",
+            "faceted_bead"
+          ]
+        },
+        "depth": {
+          "type": "slider",
+          "min": 2,
+          "max": 80,
+          "step": 1,
+          "modes": [
+            "block",
+            "gem",
+            "chamfer",
+            "bead",
+            "faceted_bead"
+          ]
+        },
+        "height": {
+          "type": "slider",
+          "min": 1,
+          "max": 80,
+          "step": 1,
+          "modes": [
+            "block",
+            "disc",
+            "post",
+            "gem",
+            "chamfer",
+            "turned",
+            "bead",
+            "faceted_bead"
+          ]
+        },
+        "rim": {
+          "type": "slider",
+          "min": 1,
+          "max": 4,
+          "step": 1,
+          "modes": [
+            "rim",
+            "hoop"
+          ]
+        },
+        "sides": {
+          "type": "slider",
+          "min": 6,
+          "max": 32,
+          "step": 2,
+          "modes": [
+            "rim",
+            "faceted_bead"
+          ]
+        }
+      },
+      "export_formats": [
+        "stl",
+        "3mf"
+      ],
+      "commons_license": "CERN-OHL-W-2.0",
+      "societal_benefit": null,
+      "material_awareness": null,
+      "cdg_interfaces": [],
+      "standards": [],
+      "source": {
+        "repo": "https://github.com/madfam-org/solid-hyperobjects",
+        "manifest": "miniature-solids/project.json",
+        "has_cadquery": false,
+        "has_openscad": true
+      },
+      "clone": {
+        "kind": "sparse",
+        "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set miniature-solids"
       }
     },
     {
@@ -61390,7 +62421,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -61445,7 +62476,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -63584,7 +64615,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -63639,7 +64670,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -65020,7 +66051,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -66150,7 +67181,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -67176,7 +68207,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -67231,7 +68262,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -67883,7 +68914,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -68084,7 +69115,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -69041,7 +70072,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "A quality pin vise plus a collet set runs $20–$60; printing the body, a graduated set of collets and a V-block gives a hobbyist, jeweller or electronics tech a full micro-workholding kit for the cost of filament, sized to the exact shanks they use.",
+        "en": "A quality pin vise plus a collet set runs $20–$60; printing the body, a graduated set of collets and a V-block gives a hobbyist, jeweler or electronics tech a full micro-workholding kit for the cost of filament, sized to the exact shanks they use.",
         "es": "Un buen berbiquí con juego de pinzas cuesta $20–$60; imprimir el cuerpo, un juego graduado de pinzas y un bloque en V da un kit completo de micro-sujeción por el costo del filamento."
       },
       "material_awareness": {
@@ -72801,7 +73832,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -76102,7 +77133,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -76157,7 +77188,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -76212,7 +77243,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -76412,7 +77443,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -77594,7 +78625,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -80100,7 +81131,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -80330,7 +81361,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -80385,7 +81416,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -83994,7 +85025,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -87844,7 +88875,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -88322,7 +89353,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -88849,7 +89880,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -90129,7 +91160,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -91117,6 +92148,114 @@
       "clone": {
         "kind": "sparse",
         "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set strike-plate"
+      }
+    },
+    {
+      "slug": "string-nut",
+      "name": "String Nut",
+      "domain": "music",
+      "engines": [
+        "cadquery"
+      ],
+      "dual_engine": false,
+      "modes": 1,
+      "mode_ids": [
+        "nut"
+      ],
+      "parts": 1,
+      "parameters": 7,
+      "parameter_ids": [
+        "string_count",
+        "nut_width",
+        "nut_thickness",
+        "nut_height",
+        "string_spread_nut",
+        "slot_width",
+        "slot_floor"
+      ],
+      "parameter_contracts": {
+        "string_count": {
+          "type": "slider",
+          "min": 4,
+          "max": 6,
+          "step": 1
+        },
+        "nut_width": {
+          "type": "slider",
+          "min": 28.0,
+          "max": 70.0,
+          "step": 0.1
+        },
+        "nut_thickness": {
+          "type": "slider",
+          "min": 3.0,
+          "max": 10.0,
+          "step": 0.1
+        },
+        "nut_height": {
+          "type": "slider",
+          "min": 4.0,
+          "max": 20.0,
+          "step": 0.1
+        },
+        "string_spread_nut": {
+          "type": "slider",
+          "min": 20.0,
+          "max": 62.0,
+          "step": 0.1
+        },
+        "slot_width": {
+          "type": "slider",
+          "min": 0.3,
+          "max": 4.0,
+          "step": 0.05
+        },
+        "slot_floor": {
+          "type": "slider",
+          "min": 2.5,
+          "max": 16.0,
+          "step": 0.05
+        }
+      },
+      "export_formats": [
+        "stl",
+        "3mf",
+        "step",
+        "glb",
+        "gltf",
+        "obj"
+      ],
+      "commons_license": "CERN-OHL-W-2.0",
+      "societal_benefit": {
+        "en": "A worn or broken nut silences a string, and the replacement in a packet rarely matches the width, the spread and the height of the instrument on the bench. A nut cut from its own parameters keeps an old guitar in use for the price of a small block of bone, horn or dense plastic.",
+        "es": "Una cejuela gastada o rota apaga una cuerda, y el repuesto de paquete casi nunca coincide con el ancho, la separación y la altura del instrumento en la mesa. Una cejuela cortada con sus propios parámetros mantiene en uso una guitarra vieja por el precio de un bloquecito de hueso, cuerno o plástico denso."
+      },
+      "material_awareness": {
+        "shrinkage_compensation": false,
+        "recycled_material_toggle": false,
+        "tolerance_by_material": false
+      },
+      "cdg_interfaces": [
+        {
+          "id": "seat",
+          "label": "Underside",
+          "geometry_type": "surface",
+          "standard": "internal",
+          "parameters": [
+            "nut_thickness"
+          ]
+        }
+      ],
+      "standards": [],
+      "source": {
+        "repo": "https://github.com/madfam-org/solid-hyperobjects",
+        "manifest": "string-nut/project.json",
+        "has_cadquery": true,
+        "has_openscad": false
+      },
+      "clone": {
+        "kind": "sparse",
+        "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set string-nut"
       }
     },
     {
@@ -92725,7 +93864,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -92938,7 +94077,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -94161,7 +95300,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -94364,7 +95503,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -94750,7 +95889,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -95523,7 +96662,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,
@@ -104354,7 +105493,7 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Editable open jewellery construction with inspectable source.",
+        "en": "Editable open jewelry construction with inspectable source.",
         "es": "Construcción de joyería abierta y editable con fuentes inspeccionables."
       },
       "material_awareness": null,

@@ -21,7 +21,8 @@ interface PanelLayoutHook {
 const DEFAULT_LAYOUT: PanelLayout = {
   sidebarSize: 25,
   sidebarCollapsed: false,
-  consoleSize: 30,
+  // The object is the point of the screen; a few log lines need a fifth of it.
+  consoleSize: 20,
   consoleCollapsed: false,
 }
 

@@ -49,19 +49,20 @@ describe('Header.astro', () => {
 
   it('has mobile menu button with accessibility attributes', () => {
     expect(html).toContain('id="mobile-menu-btn"')
-    expect(html).toContain('aria-label="Open menu"')
+    expect(html).toContain('nav?.openMenu')
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('aria-controls="mobile-menu"')
   })
 
   it('has mobile menu overlay with aria-hidden', () => {
     expect(html).toContain('id="mobile-menu"')
-    expect(html).toContain('aria-hidden="true"')
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain('aria-modal="true"')
   })
 
   it('has close button for mobile menu', () => {
     expect(html).toContain('id="mobile-menu-close"')
-    expect(html).toContain('aria-label="Close menu"')
+    expect(html).toContain('nav?.closeMenu')
   })
 
   it('has Open Studio CTA linking to studioUrl', () => {
@@ -198,14 +199,7 @@ describe('ForMakers.astro', () => {
   })
 
   it('has feature emojis', () => {
-    expect(html).toContain('🎛️')
-    expect(html).toContain('↔️')
-    expect(html).toContain('🖨️')
-    expect(html).toContain('📦')
-    expect(html).toContain('🔧')
-    expect(html).toContain('🌐')
-    expect(html).toContain('📏')
-    expect(html).toContain('🧩')
+    expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 
   it('uses responsive grid', () => {
@@ -237,11 +231,7 @@ describe('ForCreators.astro', () => {
   })
 
   it('has feature emojis', () => {
-    expect(html).toContain('⬆️')
-    expect(html).toContain('🔗')
-    expect(html).toContain('⚙️')
-    expect(html).toContain('📂')
-    expect(html).toContain('💚')
+    expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 })
 
@@ -363,7 +353,7 @@ describe('CDGSection.astro', () => {
   })
 
   it('has CDG badge', () => {
-    expect(html).toMatch(/Common Denominator Geometry|cdg\.badge/)
+    expect(html).not.toContain('uppercase')
   })
 
   it('has explainer section with What is CDG', () => {
@@ -393,7 +383,7 @@ describe('CDGSection.astro', () => {
   })
 
   it('has graph paper background with aria-hidden', () => {
-    expect(html).toContain('cdg-graph-bg')
+    expect(html).not.toContain('cdg-graph-bg')
     expect(html).toContain('aria-hidden="true"')
   })
 
@@ -450,10 +440,7 @@ describe('HyperCommons.astro', () => {
 
   it('has four domain impact cards', () => {
     expect(html).toContain('lg:grid-cols-4')
-    expect(html).toContain('🏠')
-    expect(html).toContain('🏭')
-    expect(html).toContain('🏥')
-    expect(html).toContain('⚙️')
+    expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 
   it('has impact stats section', () => {

@@ -43,7 +43,7 @@ function AuthButtonInner() {
             // clean signed-out state regardless of the server call's outcome.
             void signOut().finally(() => { window.location.href = '/' })
           }}
-          className="gap-1"
+          className="gap-1 min-h-[44px]"
           title={t('auth.sign_out')}
         >
           <LogOut className="h-4 w-4" />
@@ -60,7 +60,7 @@ function AuthButtonInner() {
       onClick={() => {
         signInWithJanua().catch((err: unknown) => console.error('Sign-in could not start:', err))
       }}
-      className="gap-1"
+      className="gap-1 min-h-[44px]"
       title={t('auth.sign_in')}
     >
       <LogIn className="h-4 w-4" />

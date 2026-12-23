@@ -74,7 +74,7 @@ export default function StepList({ steps, selectedIndex, onSelect, onAdd, onRemo
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-5 w-5 p-0 text-destructive"
+                  className="h-5 w-5 p-0 text-destructive-readable"
                   onClick={(e: React.MouseEvent) => { e.stopPropagation(); onRemove(i) }}
                   disabled={steps.length <= 1}
                 >

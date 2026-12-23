@@ -57,9 +57,8 @@ test.describe('Accessibility', () => {
     //     passes `asChild`, so no interactive element nests inside another.
     //   - aria-required-children / aria-required-parent were excused as "Radix
     //     UI custom component roles"; StudioSidebar's ModeTabs is a hand-rolled
-    //     role="tablist" over role="tab" children, and StudioHeader's language
-    //     menu is role="listbox" over role="option" children. Both are exactly
-    //     the shape those rules ask for.
+    //     role="tablist" over role="tab" children, and the language menu is
+    //     a disclosure over plain buttons. Neither breaks those rules.
     //   - landmark-one-main / region / page-has-heading-one are all
     //     moderate-impact, so they cannot move a critical+serious gate in
     //     either direction; disabling them only hid them from the log above.
@@ -132,7 +131,7 @@ test.describe('Accessibility', () => {
     // StudioMainView renders a desktop and a mobile console, both role="log".
     const console_ = page.locator('[role="log"]:visible')
     await expect(console_).toHaveAttribute('aria-live', 'polite')
-    await expect(console_).toHaveAttribute('aria-label', 'Render console')
+    await expect(console_).toHaveAttribute('aria-label', /Render console|Consola de renderizado/)
   })
 
   test('tab navigation reaches all interactive elements', async ({ page }) => {
@@ -208,9 +207,9 @@ test.describe('Accessibility', () => {
 
   test('project selector has aria-label', async ({ page }) => {
     await goToStudio(page)
-    const select = page.locator('select[aria-label="Select project"]')
+    const select = page.locator('[data-testid="project-select"]')
     if (await select.isVisible()) {
-      await expect(select).toHaveAttribute('aria-label', 'Select project')
+      await expect(select).toHaveAttribute('aria-label', /Select project|Elegir proyecto/)
     }
   })
 

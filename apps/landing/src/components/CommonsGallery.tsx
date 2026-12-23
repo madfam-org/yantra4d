@@ -84,16 +84,22 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
   const loadPromise = useRef<Promise<GalleryItem[]> | null>(null);
   const modelledSet = useMemo(() => new Set(modelled), [modelled]);
 
-  // Anything typed into the server-rendered search box BEFORE this island
-  // hydrated (it wakes up on scroll, and a fast visitor can reach the box
+  // Anything typed or chosen in the server-rendered toolbar BEFORE this island
+  // hydrated (it wakes up on scroll, and a fast visitor can reach the controls
   // first) would be silently dropped: no change handler existed yet. Read the
-  // DOM value once, on the first client render, and replay it after mount.
-  const preHydrationQuery = useRef<string | null>(null);
-  if (preHydrationQuery.current === null) {
-    preHydrationQuery.current =
-      typeof document !== 'undefined'
-        ? (document.querySelector<HTMLInputElement>('[data-testid="commons-search"]')?.value ?? '')
-        : '';
+  // DOM values once, on the first client render, and replay them after mount.
+  const preHydration = useRef<GalleryFilter | null>(null);
+  if (preHydration.current === null) {
+    const read = (id: string, fallback: string) =>
+      (typeof document !== 'undefined'
+        && document.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-testid="${id}"]`)?.value)
+      || fallback;
+    preHydration.current = {
+      ...EMPTY_FILTER,
+      query: read('commons-search', EMPTY_FILTER.query),
+      category: read('commons-category', EMPTY_FILTER.category),
+      domain: read('commons-domain', EMPTY_FILTER.domain),
+    };
   }
 
   // 1. Settle the tier once, right before anything 3D could load.
@@ -151,8 +157,8 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
   };
 
   useEffect(() => {
-    const typed = preHydrationQuery.current;
-    if (typed) update({ query: typed });
+    const early = preHydration.current;
+    if (early && isFilterActive(early)) update(early);
   }, []); // once, after hydration
 
   // The partition the server made, reproduced when the data is here; before
@@ -195,10 +201,11 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2 items-center">
           <select
+            data-testid="commons-category"
             aria-label={labels.allCategories}
             value={filter.category}
             onChange={(e) => update({ category: e.target.value })}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm min-h-[44px]"
+            className="rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm min-h-[44px]"
           >
             <option value="all">{labels.allCategories}</option>
             {categories.filter((c) => c !== 'all').map((c) => (
@@ -206,10 +213,11 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             ))}
           </select>
           <select
+            data-testid="commons-domain"
             aria-label={labels.allDomains}
             value={filter.domain}
             onChange={(e) => update({ domain: e.target.value })}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm min-h-[44px]"
+            className="rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm min-h-[44px]"
           >
             <option value="all">{labels.allDomains}</option>
             {domains.map((d) => (
@@ -225,23 +233,22 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             placeholder={labels.search}
             value={filter.query}
             onChange={(e) => update({ query: e.target.value })}
-            className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-1 focus:ring-ring"
+            className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
       </div>
 
       {/* The stage — or its still-tier stand-in. */}
       {tier === null && <div data-testid="commons-loading" className="h-[60vh] rounded-xl border border-border bg-zinc-950" aria-busy="true" />}
-      {tier === 'still' && (
+      {tier === 'still' && !(view.ready && view.count === 0) && (
         <StillStrip
           items={view.carousel}
           studioUrl={studioUrl}
           caption={labels.stillStrip}
           openLabel={labels.openStudio}
-          hyperobjectLabel={labels.hyperobject}
         />
       )}
-      {(tier === 'lite' || tier === 'full') && (
+      {(tier === 'lite' || tier === 'full') && !(view.ready && view.count === 0) && (
         <Suspense fallback={<div data-testid="commons-loading" className="h-[60vh] rounded-xl border border-border bg-zinc-950 flex items-center justify-center text-sm text-zinc-400" aria-busy="true">{labels.loading}</div>}>
           <ProjectCarousel3D
             lang={lang}
@@ -256,7 +263,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
       )}
 
       {view.ready && view.count === 0 && (
-        <p className="text-center text-muted-foreground" data-testid="commons-empty">{labels.noResults}</p>
+        <p className="py-12 text-center text-muted-foreground" role="status" data-testid="commons-empty">{labels.noResults}</p>
       )}
 
       {/* Results the island owns: filtered sets, or pages after the first. */}
@@ -270,7 +277,6 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
             categoryLabels={labels.categories}
             domainLabels={labels.domains}
             openLabel={labels.openInStudio}
-            hyperobjectLabel={labels.hyperobject}
             showTabs={active}
           />
           {view.grid.length > (active ? dynamicGrid.length : PAGE_SIZE * pages) && (
@@ -280,7 +286,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
                 onClick={() => setPages((p) => p + 1)}
                 className="rounded-md border border-border px-4 py-2 text-sm min-h-[44px] hover:bg-secondary/40"
               >
-                {labels.showMore} · {fillTemplate(labels.showing, { shown: active ? dynamicGrid.length : PAGE_SIZE * pages, total: view.grid.length })}
+                {labels.showMore} · {fillTemplate(labels.showing, { shown: view.carousel.length + (active ? dynamicGrid.length : PAGE_SIZE * pages), total: view.count })}
               </button>
             </div>
           )}

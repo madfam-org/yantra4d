@@ -15,12 +15,12 @@ export default function DemoBanner(): React.ReactNode {
   if (tier !== 'guest') return null
 
   return (
-    <div className="relative bg-primary/10 border-b border-primary/20 px-4 py-2.5 text-sm text-center">
+    <div className="relative bg-primary/10 border-b border-primary/20 px-12 py-2.5 text-sm text-center">
       <span className="text-foreground">
         {t('demo.welcome')}{' '}
         <a
           href="https://yantra4d.com/#pricing"
-          className="font-medium text-primary underline underline-offset-2"
+          className="font-medium text-primary-readable underline underline-offset-2"
         >
           {t('demo.create_account')}
         </a>{' '}
@@ -28,8 +28,8 @@ export default function DemoBanner(): React.ReactNode {
       </span>
       <button
         onClick={() => setDismissed(true)}
-        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-sm hover:bg-primary/10"
-        aria-label="Dismiss banner"
+        className="absolute right-0 top-1/2 -translate-y-1/2 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={t('a11y.dismiss_banner')}
       >
         <X className="h-4 w-4" />
       </button>

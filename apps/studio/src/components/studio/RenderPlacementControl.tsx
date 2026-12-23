@@ -97,7 +97,7 @@ export default function RenderPlacementControl() {
     >
       <div className="flex items-center gap-2">
         {isBrowser
-          ? <Cpu className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+          ? <Cpu className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
           : <Server className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
         <span className="flex-1 truncate font-medium" data-testid="render-placement-badge">
           {badgeText}

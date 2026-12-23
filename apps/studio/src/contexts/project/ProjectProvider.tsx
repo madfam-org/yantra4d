@@ -10,6 +10,12 @@ import SplashScreen from '../../components/feedback/SplashScreen'
 // Stable error code the API returns when no physics solver backend is configured.
 const PHYSICS_SOLVER_UNAVAILABLE = 'physics_solver_unavailable'
 
+// Whether the viewer offers physics simulation. No solver ships with the API,
+// so the control could only ever be refused. Set this to true in the change
+// that registers one with `configure_physics_solver`
+// (apps/api/tasks/simulation_tasks.py).
+const PHYSICS_OFFERED = false
+
 type ProjectParamsReturn = ReturnType<typeof useProjectParams>
 type ProjectActionsReturn = ReturnType<typeof useProjectActions>
 type AssemblyGuideReturn = ReturnType<typeof useAssemblyGuide>
@@ -79,7 +85,8 @@ export interface ProjectContextValue {
   setStressSimulationActive: React.Dispatch<React.SetStateAction<boolean>>
   handleRunFEA: () => Promise<void>
 
-  // Physics (PPF Contact Solver). Unavailable until the server has a solver.
+  // Physics (PPF Contact Solver). Not offered until the server has a solver.
+  physicsOffered: boolean
   physicsJobId: string | null
   physicsProgress: number
   physicsFrames: boolean[] | null
@@ -434,6 +441,7 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
     handleRunFEA,
 
     // Physics
+    physicsOffered: PHYSICS_OFFERED,
     physicsJobId,
     physicsProgress,
     physicsFrames,

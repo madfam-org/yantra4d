@@ -12,7 +12,7 @@
  * health, per-slug failure history) and executes the result.
  */
 
-import { CommonsRenderLimitError, commonsLimitErrorFrom } from '../../lib/commonsQuota'
+import { CommonsRenderLimitError, commonsLimitErrorFrom, renderFailureText } from '../../lib/commonsQuota'
 import { isBackendAvailable, getApiBase, resetDetection } from '../core/backendDetection'
 import { detectPhase, isLogWorthy } from '../../lib/openscad-phases'
 import { apiFetch } from '../core/apiClient'
@@ -786,7 +786,7 @@ async function renderBackend(
   if (!response.ok) {
     const text = await response.text().catch(() => '')
     throw commonsLimitErrorFrom(response.status, text)
-      ?? new Error(`Render request failed (HTTP ${response.status}): ${text}`)
+      ?? new Error(`Render request failed (HTTP ${response.status}): ${renderFailureText(text)}`)
   }
 
   const reader = response.body!.getReader()

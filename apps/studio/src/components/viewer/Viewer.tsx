@@ -6,6 +6,7 @@ import { ENVIRONMENT_HDRI_PATH, environmentFile } from '@/lib/environmentPresets
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils'
 import { useWorkerLoader } from '../../hooks/render/useWorkerLoader'
+import { Box, Grid3x3, Pause, Play, Square } from 'lucide-react'
 import { Box3, Box3Helper, Vector3, Color, Plane as ThreePlane } from 'three'
 import { useIsMobile } from '../../hooks/system/useMediaQuery'
 import { useLanguage } from "../../contexts/system/LanguageProvider"
@@ -333,7 +334,7 @@ const BoundingBoxHelper = ({ boundingBox, box, formatDimension, children }: Boun
                         center
                         className="pointer-events-none select-none"
                     >
-                        <div className="bg-background/80 text-cyan-500 text-xs px-1 py-0.5 rounded shadow-sm border border-cyan-500/30 backdrop-blur-sm whitespace-nowrap">
+                        <div className="bg-background/90 text-primary-readable text-xs font-mono px-1 py-0.5 rounded shadow-sm border border-primary/30 backdrop-blur-sm whitespace-nowrap">
                             {formatDimension ? formatDimension(box.max.x - box.min.x) : `${(box.max.x - box.min.x).toFixed(1)}mm`}
                         </div>
                     </Html>
@@ -343,7 +344,7 @@ const BoundingBoxHelper = ({ boundingBox, box, formatDimension, children }: Boun
                         center
                         className="pointer-events-none select-none"
                     >
-                        <div className="bg-background/80 text-cyan-500 text-xs px-1 py-0.5 rounded shadow-sm border border-cyan-500/30 backdrop-blur-sm whitespace-nowrap">
+                        <div className="bg-background/90 text-primary-readable text-xs font-mono px-1 py-0.5 rounded shadow-sm border border-primary/30 backdrop-blur-sm whitespace-nowrap">
                             {formatDimension ? formatDimension(box.max.y - box.min.y) : `${(box.max.y - box.min.y).toFixed(1)}mm`}
                         </div>
                     </Html>
@@ -353,7 +354,7 @@ const BoundingBoxHelper = ({ boundingBox, box, formatDimension, children }: Boun
                         center
                         className="pointer-events-none select-none"
                     >
-                        <div className="bg-background/80 text-cyan-500 text-xs px-1 py-0.5 rounded shadow-sm border border-cyan-500/30 backdrop-blur-sm whitespace-nowrap">
+                        <div className="bg-background/90 text-primary-readable text-xs font-mono px-1 py-0.5 rounded shadow-sm border border-primary/30 backdrop-blur-sm whitespace-nowrap">
                             {formatDimension ? formatDimension(box.max.z - box.min.z) : `${(box.max.z - box.min.z).toFixed(1)}mm`}
                         </div>
                     </Html>
@@ -597,7 +598,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
     const [animError, setAnimError] = useState(false)
     // Sticky record of "the animated grid gave up and turned itself off".
     // `animError` cannot carry this: onError sets animError AND animating=false,
-    // and the reset effect below immediately clears animError because animating
+    // and the reset below immediately clears animError because animating
     // just became false — so the error state is erased within a tick and nothing
     // outside the component can ever observe it. That invisibility is what made
     // the e2e read an app-initiated revert as a click that never landed. This
@@ -622,11 +623,13 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
         sceneRef.current.animateTo(camPos, [cx, cy, cz], 0.4)
     }, [mode, getModeBbox, progress])
 
-    // Reset animReady and animError when animation is toggled off or mode changes
-    useEffect(() => {
+    // Forget animReady and animError when the animation is toggled off, during the
+    // render that sees the change, so the next run starts from "preparing".
+    const [wasAnimating, setWasAnimating] = useState(animating)
+    if (wasAnimating !== animating) {
+        setWasAnimating(animating)
         if (!animating) { setAnimReady(false); setAnimError(false) }
-    }, [animating, mode])
-
+    }
 
     const getHighlightMode = useCallback((partType: string): HighlightMode => {
         // Assembly mode takes priority
@@ -696,29 +699,31 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
             )}
 
             <button
+                type="button"
+                data-testid="axes-toggle"
                 onClick={() => setShowAxes(s => !s)}
-                className="absolute top-2 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/70 border border-border text-xs font-bold hover:bg-background/90 backdrop-blur-sm"
+                className="absolute top-2 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={showAxes ? t("viewer.hide_axes") : t("viewer.show_axes")}
-                aria-pressed={showAxes}
+                aria-label={showAxes ? t("viewer.hide_axes") : t("viewer.show_axes")}
             >
-                {showAxes ? "⊞" : "⊟"}
+                <Grid3x3 className={`h-4 w-4 ${showAxes ? '' : 'opacity-50'}`} aria-hidden="true" />
             </button>
 
             <button
                 onClick={() => setOrthoCamera?.(v => !v)}
-                className="absolute top-2 left-14 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/70 border border-border text-xs font-bold hover:bg-background/90 backdrop-blur-sm"
+                className="absolute top-2 left-14 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
-                aria-pressed={orthoCamera}
+                aria-label={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
                 data-testid="ortho-toggle"
             >
-                {orthoCamera ? "⬜" : "▣"}
+                {orthoCamera ? <Square className="h-4 w-4" aria-hidden="true" /> : <Box className="h-4 w-4" aria-hidden="true" />}
             </button>
 
             {mode === 'grid' && (
                 <button
                     data-testid="animation-toggle"
                     onClick={() => { setAnimAborted(false); setAnimating(a => !a) }}
-                    className="absolute top-16 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/70 border border-border text-lg hover:bg-background/90 backdrop-blur-sm"
+                    className="absolute top-16 left-2 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     title={animating ? t("viewer.pause_anim") : t("viewer.play_anim")}
                     aria-pressed={animating}
                     aria-label={animating ? t("viewer.pause_anim") : t("viewer.play_anim")}
@@ -729,7 +734,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                     // as a click that never landed. Surface the three states.
                     data-anim-state={animAborted ? 'error' : animating ? (animReady ? 'playing' : 'preparing') : 'paused'}
                 >
-                    {animating ? "⏸" : "▶"}
+                    {animating ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                 </button>
             )}
 
@@ -739,8 +744,8 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                 <select
                     value={activeView}
                     onChange={(e) => handleViewChange(e.target.value)}
-                    className="sm:hidden min-h-[44px] px-2 py-1 text-xs font-medium rounded bg-background/70 border border-border backdrop-blur-sm appearance-none cursor-pointer"
-                    aria-label="Camera view"
+                    className="sm:hidden min-h-[44px] px-2 py-1 text-base font-medium rounded bg-background/90 border border-border cursor-pointer"
+                    aria-label={t('viewer.camera')}
                 >
                     {cameraViews.map(view => (
                         <option key={view.id} value={view.id}>
@@ -750,10 +755,12 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                 </select>
 
                 {/* Desktop: button grid */}
-                <div className="hidden sm:flex flex-wrap gap-1 rounded bg-background/70 border border-border p-0.5 backdrop-blur-sm max-w-[calc(100vw-5rem)]">
+                <div className="hidden sm:flex flex-wrap gap-1 rounded bg-background/90 border border-border p-0.5 max-w-[calc(100vw-5rem)]">
                     {cameraViews.map(view => (
                         <button
                             key={view.id}
+                            type="button"
+                            aria-pressed={activeView === view.id}
                             onClick={() => handleViewChange(view.id)}
                             className={`px-2 py-1 min-h-[44px] min-w-[44px] text-xs rounded font-medium transition-colors ${activeView === view.id
                                 ? 'bg-primary text-primary-foreground'

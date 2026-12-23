@@ -70,6 +70,7 @@ function Capture() {
       data-physics-id={String(ctx.physicsJobId)}
       data-physics-progress={String(ctx.physicsProgress)}
       data-physics-unavailable={String(ctx.physicsUnavailable)}
+      data-physics-offered={String(ctx.physicsOffered)}
       data-opt-id={String(ctx.optimizationJobId)}
       data-opt-progress={String(ctx.optimizationProgress)}
     />
@@ -177,6 +178,11 @@ describe('ProjectProvider', () => {
       return Promise.resolve({ ok: next.ok !== false, json: () => Promise.resolve(next.body) })
     })
   }
+
+  it('physics is not offered while the API ships no solver', () => {
+    renderProvider()
+    expect(jobState('data-physics-offered')).toBe('false')
+  })
 
   it('a physics start that returns no job id leaves no job running', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => { })

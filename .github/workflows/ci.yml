@@ -553,10 +553,23 @@ jobs:
       # without calling platformdirs. XDG_CACHE_HOME would not help:
       # $RUNNER_TEMP is itself below /home/runner.
       # scripts/tests/test_pip_audit_cache_dir.py enforces this.
+      #
+      # One dated exception, approved by the repository owner on 2026-12-22:
+      # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, moderate), a crash in pillow's
+      # ImageMath integer division. Every release up to 13.0.0 is affected and
+      # none is fixed yet; upstream merged the fix (python-pillow/Pillow#10641)
+      # for 13.1.0, due 2027-01-02. Nothing in apps/api uses ImageMath. The
+      # exception names that one CVE and stops applying after 2027-01-15 (UTC):
+      # from then on the audit fails on it again. Remove it once 13.1.0 is out.
       - name: Audit backend dependencies
         run: |
           install -d -m 700 "$RUNNER_TEMP/pip-audit-cache"
-          pip-audit --desc --cache-dir "$RUNNER_TEMP/pip-audit-cache"
+          ignored=()
+          if [ "$(date -u +%Y%m%d)" -le 20270115 ]; then
+            ignored=(--ignore-vuln CVE-2026-137940)
+            echo "::warning title=pip-audit exception::CVE-2026-137940 (pillow) is ignored through 2027-01-15; remove the exception once pillow 13.1.0 is released."
+          fi
+          pip-audit --desc --cache-dir "$RUNNER_TEMP/pip-audit-cache" "${ignored[@]}"
       - run: ruff check .
       # apps/worker was never linted by anything: this job's `ruff check .` runs
       # under `working-directory: apps/api`, and no other job installs ruff, so

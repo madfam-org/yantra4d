@@ -471,7 +471,12 @@ jobs:
       - name: Audit build tooling (advisory)
         run: npm audit --audit-level=high --legacy-peer-deps || true
       - run: npm run lint
+      # With sign-in on, as deploy.yml builds it. Off (the local default), the
+      # bundler drops every line of sign-in code and the check below would be
+      # looking at a bundle nobody ships.
       - run: npm run build
+        env:
+          VITE_AUTH_ENABLED: "true"
       # Assert the production auth endpoint was baked into the bundle. This
       # replaces a status probe pinned to a hashed asset filename, which 404'd
       # after the next build and silently stopped checking anything.

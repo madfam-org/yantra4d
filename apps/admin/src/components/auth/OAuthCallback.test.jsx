@@ -10,7 +10,6 @@ import OAuthCallback from './OAuthCallback'
 describe('OAuthCallback', () => {
     let originalSearch
     let originalPathname
-    let replaceStateSpy
 
     const mockAuth = {
         handleOAuthCallback: vi.fn(),
@@ -19,7 +18,6 @@ describe('OAuthCallback', () => {
     beforeEach(() => {
         originalSearch = window.location.search
         originalPathname = window.location.pathname
-        replaceStateSpy = vi.spyOn(window.history, 'replaceState').mockImplementation(() => { })
         mockAuth.handleOAuthCallback.mockReset()
     })
 
@@ -28,7 +26,6 @@ describe('OAuthCallback', () => {
             writable: true,
             value: { ...window.location, search: originalSearch, pathname: originalPathname },
         })
-        replaceStateSpy.mockRestore()
     })
 
     function setSearchParams(params) {
@@ -51,6 +48,15 @@ describe('OAuthCallback', () => {
         mockAuth.handleOAuthCallback.mockResolvedValue(undefined)
         render(<OAuthCallback auth={mockAuth} />)
         expect(mockAuth.handleOAuthCallback).toHaveBeenCalledWith('abc123', 'xyz789')
+    })
+
+    it('exchanges the one-time code once, however often the page re-renders', () => {
+        setSearchParams({ code: 'abc123', state: 'xyz789' })
+        mockAuth.handleOAuthCallback.mockReturnValue(new Promise(() => { }))
+        const { rerender } = render(<OAuthCallback auth={{ ...mockAuth }} />)
+        rerender(<OAuthCallback auth={{ ...mockAuth }} />)
+        rerender(<OAuthCallback auth={{ ...mockAuth }} />)
+        expect(mockAuth.handleOAuthCallback).toHaveBeenCalledTimes(1)
     })
 
     it('shows error when code is missing', () => {

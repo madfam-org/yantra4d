@@ -1,0 +1,41 @@
+# Janua OIDC client — the Yantra4D admin panel (admin.yantra4d.com)
+#
+# The admin's sign-in identity: a PUBLIC client (authorization code + PKCE, no
+# secret), like the Studio's in janua.client.yaml. That file explains the shape,
+# why the id is pinned in the repository, and how Janua uses the redirect URIs.
+#
+# Registered through enclii's ecosystem OIDC registry, platform `yantra4d-admin`:
+#
+#   enclii secrets provision oidc --platform yantra4d-admin --reason "..."
+#
+# THE client_id IS PINNED. Janua minted it on the first provision run
+# (2026-12-23), and the enclii registry entry pins the same id, so a re-run
+# reconciles instead of creating a twin. It replaces an id written by hand into
+# deploy.yml that Janua did not know (`400 invalid_client`), so nobody could
+# sign in. deploy.yml reads this one through
+# `scripts/qa/check_janua_client.py --client admin`.
+#
+# REDIRECT URI: the admin handles the return on /auth/callback (App.jsx), so
+# unlike the Studio its URI has that path. Janua matches it byte for byte.
+apiVersion: janua.dev/v1
+kind: OAuthClient
+metadata:
+  name: yantra4d-admin
+spec:
+  client_id: jnc_bVjnilgc_sVtIeDD3ZV7QFVqhemMdgQp
+  # The audience the API validates on every token (docs/AUTH.md → Audience).
+  audience: yantra4d-api
+  description: Yantra4D admin panel (admin.yantra4d.com) — public PKCE login client
+  website_url: https://admin.yantra4d.com
+  redirect_uris:
+    - https://admin.yantra4d.com/auth/callback
+    # Local development with VITE_AUTH_ENABLED=true (`npm run dev` on :5174).
+    - http://localhost:5174/auth/callback
+  allowed_scopes:
+    - openid
+    - profile
+    - email
+  grant_types:
+    - authorization_code
+    - refresh_token
+  is_confidential: false

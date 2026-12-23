@@ -2,11 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { RefreshCw, AlertCircle, Loader2, Users, Info, Shield } from 'lucide-react'
-
-function authHeaders() {
-    const token = sessionStorage.getItem('janua_access_token')
-    return token ? { Authorization: `Bearer ${token}` } : {}
-}
+import { authHeaders } from '../../lib/adminAuth'
 
 // The tier table writes "no limit" as -1.
 const limit = (n) => (n === -1 ? 'unlimited' : n)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
 /**
@@ -6,16 +6,22 @@ import { Loader2 } from 'lucide-react'
  *
  * When Janua redirects back to /auth/callback?code=...&state=...,
  * this component extracts the parameters and exchanges the authorization
- * code for tokens via the JanuaProvider context.
+ * code for tokens (useJanuaAuth).
  *
- * On success the auth state updates automatically and AuthGuard
- * renders the admin shell. On failure an error message is shown
- * with a retry link.
+ * On success handleOAuthCallback navigates back into the app. On failure an
+ * error message is shown with a retry link.
  */
 export default function OAuthCallback({ auth }) {
     const [error, setError] = useState(null)
+    // The code works once. `auth` is a new object on every render and the
+    // provider re-renders while it loads, so without this the effect would
+    // exchange the same code again and report a failure for a good sign-in.
+    const started = useRef(false)
 
     useEffect(() => {
+        if (started.current) return
+        started.current = true
+
         const params = new URLSearchParams(window.location.search)
         const code = params.get('code')
         const state = params.get('state')
@@ -32,16 +38,10 @@ export default function OAuthCallback({ auth }) {
             return
         }
 
-        auth
-            .handleOAuthCallback(code, state)
-            .then(() => {
-                // Clean the URL — remove query params after successful exchange
-                window.history.replaceState({}, '', window.location.pathname.replace('/auth/callback', '/'))
-            })
-            .catch((err) => {
-                console.error('OAuth callback error:', err)
-                setError(err?.message || 'Authentication failed. Please try again.')
-            })
+        auth.handleOAuthCallback(code, state).catch((err) => {
+            console.error('OAuth callback error:', err)
+            setError(err?.message || 'Authentication failed. Please try again.')
+        })
     }, [auth])
 
     if (error) {

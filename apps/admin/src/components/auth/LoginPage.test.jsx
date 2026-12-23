@@ -1,66 +1,42 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
-let capturedSignInProps = {}
-vi.mock('@janua/ui', () => ({
-    SignIn: (props) => {
-        capturedSignInProps = props
-        return <div data-testid="janua-signin">Janua SignIn</div>
-    },
+vi.mock('@/components/ui/button', () => ({
+    Button: ({ children, onClick }) => <button onClick={onClick}>{children}</button>,
 }))
 
 import LoginPage from './LoginPage'
 
 describe('LoginPage', () => {
-    const defaultAuth = {
-        isLoading: false,
-        isAuthenticated: false,
-        signIn: vi.fn(),
-        signOut: vi.fn(),
-        signInWithOAuth: vi.fn(),
-        handleOAuthCallback: vi.fn(),
-        error: null,
-        clearError: vi.fn(),
-    }
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => { }) })
+    afterEach(() => { vi.restoreAllMocks() })
 
-    beforeEach(() => {
-        capturedSignInProps = {}
+    it('names the app and offers Janua as the only way in', () => {
+        render(<LoginPage auth={{ signInWithJanua: vi.fn() }} />)
+        expect(screen.getByRole('heading', { name: 'Admin Panel' })).toBeInTheDocument()
+        // Janua has no social providers configured, and a password typed here
+        // cannot become a token for this API, so neither may reappear.
+        expect(screen.getAllByRole('button')).toHaveLength(1)
+        expect(screen.getByRole('button', { name: 'Sign in with Janua' })).toBeInTheDocument()
+        expect(screen.queryByText(/google|github/i, { selector: 'button' })).not.toBeInTheDocument()
+        expect(document.querySelector('input')).toBeNull()
     })
 
-    it('renders the login page', () => {
-        render(<LoginPage auth={defaultAuth} />)
-        expect(screen.getByText('Admin Panel')).toBeInTheDocument()
+    it('starts the hosted sign-in', async () => {
+        const signInWithJanua = vi.fn().mockResolvedValue(undefined)
+        render(<LoginPage auth={{ signInWithJanua }} />)
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in with Janua' }))
+        await waitFor(() => expect(signInWithJanua).toHaveBeenCalledTimes(1))
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    it('shows Yantra4D branding', () => {
-        render(<LoginPage auth={defaultAuth} />)
-        expect(screen.getByText('Y4D')).toBeInTheDocument()
-        expect(screen.getByText('Yantra4D Project Management')).toBeInTheDocument()
-    })
-
-    it('renders Janua SignIn component', () => {
-        render(<LoginPage auth={defaultAuth} />)
-        expect(screen.getByTestId('janua-signin')).toBeInTheDocument()
-    })
-
-    it('shows Janua attribution link', () => {
-        render(<LoginPage auth={defaultAuth} />)
-        const link = screen.getByText('Janua')
-        expect(link).toHaveAttribute('href', 'https://github.com/madfam-org/janua')
-        expect(link).toHaveAttribute('target', '_blank')
-    })
-
-    it('passes SSO and social provider config to SignIn', () => {
-        render(<LoginPage auth={defaultAuth} />)
-        expect(capturedSignInProps.enableJanuaSSO).toBe(true)
-        expect(capturedSignInProps.socialProviders).toEqual({
-            google: true,
-            github: true,
-            microsoft: false,
-            apple: false,
-        })
-        expect(capturedSignInProps.showRememberMe).toBe(true)
-        expect(capturedSignInProps.termsUrl).toBe('https://madfam.io/terms')
-        expect(capturedSignInProps.privacyUrl).toBe('https://madfam.io/privacy')
+    it('says so when sign-in cannot start, and clears it on the next try', async () => {
+        const signInWithJanua = vi.fn().mockRejectedValueOnce(new Error('storage blocked')).mockResolvedValueOnce(undefined)
+        render(<LoginPage auth={{ signInWithJanua }} />)
+        const button = screen.getByRole('button', { name: 'Sign in with Janua' })
+        fireEvent.click(button)
+        expect(await screen.findByRole('alert')).toHaveTextContent(/could not start/i)
+        fireEvent.click(button)
+        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     })
 })

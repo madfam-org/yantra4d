@@ -1,19 +1,34 @@
-import { SignIn } from '@janua/ui'
+import { useState } from 'react'
+import { KeyRound } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 /**
- * LoginPage — renders the Janua SignIn component with context-based auth.
+ * LoginPage — one button that opens Janua's hosted login.
  *
- * In production the SignIn component uses the JanuaProvider context (via
- * the `januaClient` prop) so all auth calls go through the SDK's PKCE
- * redirect flow instead of making direct CORS-blocked fetch requests.
+ * The page used to embed @janua/ui's sign-in form. Its Google, GitHub and Janua
+ * buttons opened a path Janua does not serve, and its password form cannot
+ * produce a token for this app's API. Janua's own page offers every method that
+ * is set up there, so this one does not list them.
  *
  * @param {{ auth: ReturnType<import('../../hooks/useJanuaAuth').useJanuaAuth> }} props
  */
 export default function LoginPage({ auth }) {
+    const [failed, setFailed] = useState(false)
+
+    const signIn = async () => {
+        setFailed(false)
+        try {
+            await auth.signInWithJanua()
+        } catch (err) {
+            console.error('Sign-in could not start:', err)
+            setFailed(true)
+        }
+    }
+
     return (
         <main className="flex min-h-screen items-center justify-center bg-background px-4">
-            <div className="w-full max-w-sm space-y-0">
-                <div className="text-center mb-6">
+            <div className="w-full max-w-sm">
+                <div className="mb-6 text-center">
                     <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground font-black text-sm tracking-tight">
                         Y4D
                     </div>
@@ -21,21 +36,22 @@ export default function LoginPage({ auth }) {
                     <p className="text-sm text-muted-foreground">Yantra4D Project Management</p>
                 </div>
 
-                <SignIn
-                    afterSignIn={() => {
-                        // Auth state is managed by JanuaProvider context.
-                        // AuthGuard re-renders automatically when isAuthenticated changes.
-                    }}
-                    onError={(err) => console.error('Login error:', err)}
-                    apiUrl={import.meta.env.VITE_JANUA_BASE_URL || 'https://auth.madfam.io'}
-                    enableJanuaSSO={true}
-                    socialProviders={{ google: true, github: true, microsoft: false, apple: false }}
-                    showRememberMe={true}
-                    termsUrl="https://madfam.io/terms"
-                    privacyUrl="https://madfam.io/privacy"
-                />
+                <div className="space-y-4 rounded-lg border border-border bg-card p-6">
+                    <p className="text-balance text-center text-sm text-muted-foreground">
+                        You sign in on Janua&rsquo;s page, then come back here.
+                    </p>
+                    <Button size="lg" className="w-full" onClick={signIn}>
+                        <KeyRound aria-hidden="true" />
+                        Sign in with Janua
+                    </Button>
+                    {failed && (
+                        <p role="alert" className="text-balance text-center text-sm text-destructive-readable">
+                            Sign-in could not start. Allow this site to store data in your browser, then try again.
+                        </p>
+                    )}
+                </div>
 
-                <p className="text-xs text-muted-foreground text-center mt-4">
+                <p className="mt-4 text-center text-xs text-muted-foreground">
                     Authentication powered by{' '}
                     <a href="https://github.com/madfam-org/janua" target="_blank" rel="noreferrer" className="underline hover:text-foreground transition-colors">
                         Janua

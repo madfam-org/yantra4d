@@ -33,7 +33,7 @@ function mockFetchResolving(body, ok = true, status = 200) {
 
 describe('UserOverview', () => {
     beforeEach(() => {
-        sessionStorage.clear()
+        localStorage.clear()
         globalThis.fetch = mockFetchResolving(TIERS_OBJECT)
     })
     afterEach(() => {
@@ -54,7 +54,7 @@ describe('UserOverview', () => {
     })
 
     it('sends the bearer token when one is stored', async () => {
-        sessionStorage.setItem('janua_access_token', 'tok-123')
+        localStorage.setItem('janua_access_token', 'tok-123')
         render(<UserOverview />)
         await screen.findByText('guest')
         expect(globalThis.fetch).toHaveBeenCalledWith('/api/tiers', expect.objectContaining({

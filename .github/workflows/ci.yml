@@ -52,6 +52,11 @@ env:
 # So `recursive` cloned roughly 330 MB of duplicate library per job and no
 # consumer read a byte of it. Restore `recursive` for a job only when that job
 # provably needs a NESTED submodule, and name the submodule when you do.
+#
+# Checkout token: `secrets.MADFAM_BOT_PAT || github.token`. A run started by
+# Dependabot gets no repository secrets, and an empty `token` stops the checkout
+# before the job tests anything. All the submodules fetched here are public, so
+# the run's own token can read them. scripts/tests/test_ci_checkout_token.py.
 
 jobs:
   # Round two of the CI economics work #84 started. #84 stopped a *superseded*
@@ -510,7 +515,7 @@ jobs:
           # .github/workflows/ci.yml (G29).
           submodules: true
           fetch-depth: 1
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -825,7 +830,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -875,7 +880,7 @@ jobs:
           # exports the differential suite also compares on.
           submodules: true
           fetch-depth: 1
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -911,7 +916,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -972,7 +977,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -1076,7 +1081,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
           fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -1182,7 +1187,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -1231,7 +1236,7 @@ jobs:
           # One level, NOT `recursive` — see "Submodule depth" at the top of
           # .github/workflows/ci.yml (G29).
           submodules: true
-          token: ${{ secrets.MADFAM_BOT_PAT }}
+          token: ${{ secrets.MADFAM_BOT_PAT || github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"

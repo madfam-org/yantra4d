@@ -222,7 +222,7 @@ describe('Controls', () => {
       }
     })
     const alert = screen.getByText('Getting close')
-    expect(alert.className).toContain('text-yellow')
+    expect(alert.className).toContain('text-warning')
   })
 
   it('constraint violation with i18n object message uses language key', () => {

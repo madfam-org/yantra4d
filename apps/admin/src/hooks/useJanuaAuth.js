@@ -1,15 +1,23 @@
 /**
- * useJanuaAuth — wraps @janua/react-sdk with a local dev bypass.
+ * useJanuaAuth — the admin's session, with a local dev bypass.
  *
  * When VITE_AUTH_ENABLED !== 'true' (the default for local dev),
  * returns a synthetic admin user without contacting Janua.
  *
- * In production (VITE_AUTH_ENABLED=true), delegates to the real
- * useAuth hook from @janua/react-sdk which consumes JanuaProvider context.
- * Authentication uses the OIDC/PKCE redirect flow — no direct fetch to
- * auth.madfam.io from the browser (avoids CORS issues).
+ * In production sign-in is Janua's hosted login: the OIDC authorization-code +
+ * PKCE flow the Studio uses (apps/studio/src/lib/januaSso.ts explains why the
+ * SDK's own signIn / signInWithOAuth cannot do it). The SDK's provider still
+ * refreshes an expired token on load and clears the session on sign-out.
  */
 import { useAuth } from '@janua/react-sdk'
+import {
+    beginJanuaSignIn,
+    completeJanuaSignIn,
+    consumeReturnPath,
+    getStoredIdentityEmail,
+    hasStoredJanuaSession,
+} from '@/lib/januaSso'
+import { SSO_CONFIG } from '../lib/adminAuth'
 
 export const AUTH_ENABLED = import.meta.env.VITE_AUTH_ENABLED === 'true'
 
@@ -21,7 +29,7 @@ const DEV_USER = {
 }
 
 /**
- * @returns {{ user, isAuthenticated, isLoading, signIn, signOut, signInWithOAuth, handleOAuthCallback, error, clearError }}
+ * @returns {{ user, isAuthenticated, isLoading, error, signInWithJanua, signOut, handleOAuthCallback }}
  */
 export function useJanuaAuth() {
     // Always call useAuth — when AUTH_ENABLED is false, JanuaProvider is not
@@ -34,25 +42,33 @@ export function useJanuaAuth() {
             isAuthenticated: true,
             isLoading: false,
             error: null,
-            signIn: async () => { },
+            signInWithJanua: async () => { },
             signOut: async () => { },
-            signInWithOAuth: async () => { },
             handleOAuthCallback: async () => { },
-            clearError: () => { },
         }
     }
 
     const auth = useAuth()
+    // A live token for our API is the session. The SDK's own isAuthenticated
+    // stays false after this flow: it needs Janua's /auth/me, which refuses a
+    // token whose audience is yantra4d-api.
+    const isAuthenticated = hasStoredJanuaSession()
 
     return {
-        user: auth.user ?? null,
-        isAuthenticated: auth.isAuthenticated,
+        user: isAuthenticated ? { email: getStoredIdentityEmail() } : null,
+        isAuthenticated,
         isLoading: auth.isLoading,
         error: auth.error,
-        signIn: auth.signIn,
-        signOut: auth.signOut,
-        signInWithOAuth: auth.signInWithOAuth,
-        handleOAuthCallback: auth.handleOAuthCallback,
-        clearError: auth.clearError,
+        signInWithJanua: () => beginJanuaSignIn(SSO_CONFIG),
+        // Both of these change stored tokens, which React does not observe, so
+        // each ends in a full navigation that reads them again.
+        signOut: async () => {
+            await auth.signOut()
+            window.location.replace('/')
+        },
+        handleOAuthCallback: async (code, state) => {
+            await completeJanuaSignIn(SSO_CONFIG, code, state)
+            window.location.replace(consumeReturnPath() ?? '/')
+        },
     }
 }

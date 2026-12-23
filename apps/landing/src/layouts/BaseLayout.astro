@@ -1,7 +1,9 @@
 ---
+import { fillTemplate } from '../lib/i18n';
+import { COMMONS_STATS } from '../data/projects';
 import type { Translations } from '../lib/i18n';
-import EcosystemBanner from '../components/EcosystemBanner.astro';
-import { buildTierBootstrap } from '../lib/tier-bootstrap';
+import { buildSceneTierBootstrap } from '../vendor/scene-tier';
+import { TIER_STORAGE_KEY } from '../lib/tier';
 import { SITE_ORIGIN } from '../lib/env';
 
 interface Props {
@@ -15,13 +17,17 @@ const {
   lang = 'es',
   t,
   title = t?.meta.title ?? 'Yantra4D — Diseño 3D Paramétrico para Todos',
-  description = t?.meta.description ?? 'Convierte modelos OpenSCAD en configuradores visuales. Sin necesidad de entrenamiento en CAD.',
+  description = t?.meta.description ? fillTemplate(t.meta.description, { cartridges: COMMONS_STATS.cartridges }) : '',
 } = Astro.props;
 
 // The tier bootstrap runs inline, before first paint, so the CSS and every
 // island agree on Still / Lite / Full from the first frame. The <html> element
 // ships with data-tier="still": no JavaScript means no 3D, by construction.
-const tierBootstrap = buildTierBootstrap();
+// It is the ecosystem's shared check (@madfam/scene-tier, vendored in
+// src/vendor/scene-tier), built here at build time under the landing's own key
+// ('y4d.landing_tier.v1', see src/lib/tier.ts), so the islands' bundles never
+// carry its source text.
+const tierBootstrap = buildSceneTierBootstrap({ storageKey: TIER_STORAGE_KEY });
 
 // Locale alternates. Spanish is unprefixed, English lives under /en; the
 // counterpart of the current page is the same path with the prefix toggled.
@@ -65,10 +71,12 @@ const cfBeaconToken = import.meta.env.PUBLIC_CF_BEACON_TOKEN || '';
       />
     )}
   </head>
-  <body class="min-h-screen bg-background text-foreground antialiased pb-8">
+  <body class="min-h-screen bg-background text-foreground antialiased">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-primary-foreground"
+    >{t?.nav?.skip ?? 'Saltar al contenido'}</a>
     <slot />
-    <!-- Static links and a small dismissal handler keep React off initial load. -->
-    <EcosystemBanner />
     <script>
       // The tier beacon: one anonymous sendBeacon per session, only when the
       // build enables it (PUBLIC_RUM_BEACON=1) — see src/lib/rum.ts.

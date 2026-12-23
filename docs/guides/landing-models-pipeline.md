@@ -26,7 +26,7 @@ scripts/dev/optimize-commons-models.mjs  (npm run models:optimize, from apps/lan
         ▼
 apps/landing/public/models/
     <slug>.lod1.glb                  every cartridge     ≤ 12,288 B, ≤ 2,500 triangles
-    <slug>.lod0.glb                  hero cartridges     ≤ 61,440 B, ≤ 25,000 triangles
+    <slug>.lod0.glb                  decimated at lod1   ≤ 61,440 B, ≤ 25,000 triangles
     <slug>.<animation>.<index>.glb   keyframes           ≤ 61,440 B, ≤ 25,000 triangles
     manifest.json                    v2, see below
 ```
@@ -37,6 +37,13 @@ apps/landing/public/models/
    declares a top-level `animations` array. Multi-part modes are merged into
    one GLB (trimesh). Runs in `.github/workflows/prerender-commons.yml`; it is
    never pointed at `api.yantra4d.com` (the script refuses the host).
+   The workflow asks for the `preview` tessellation profile (`--tessellation
+   preview`, owner rulings M2/M3 of 2026-11-22): CadQuery and graph cartridges
+   are tessellated for the screen at 0.02 mm absolute / 0.35 rad instead of at
+   the print profile and then decimated. OpenSCAD and implicit cartridges are
+   the same under both profiles. The optimizer still decimates whatever is over
+   budget. Design and rulings:
+   [tessellation profiles and a mesh gate](../architecture/tessellation-profiles-and-mesh-gate.md).
 2. **Optimize** (`scripts/dev/optimize-commons-models.mjs`) turns each raw GLB
    into the LOD files and writes the manifest. This half needs only Node and
    the landing's devDependencies, so it also runs locally and in tests.
@@ -58,10 +65,15 @@ Consequences the page has to know about:
 
 - **Every output carries `POSITION` only** — one mesh, one primitive, no
   material, no normals. three.js's `GLTFLoader` sets `flatShading: true` on
-  the material *it* creates when normals are absent; a page material of its own
-  must do the same (`new MeshStandardMaterial({ flatShading: true })`) or call
-  `geometry.computeVertexNormals()`. CAD parts look right flat-shaded; the
-  legacy 2026-03 carousel GLBs were already POSITION-only.
+  the material *it* creates when normals are absent, which draws every
+  triangle of a decimated mesh as its own patch. Both readers therefore work
+  out **crease-angle normals** on load: facets within 35° of each other shade
+  as one surface, sharper ones stay edges (`computeCreaseNormals`,
+  `PREVIEW_CREASE_ANGLE_DEG`, in `apps/landing/src/lib/creaseNormals.ts` and its
+  twin `apps/studio/src/lib/creaseNormals.ts`; a landing test holds the two
+  copies identical). Do not call `geometry.computeVertexNormals()` instead: on
+  the welded mesh it also rounds off the real edges of the part. The legacy
+  2026-03 carousel GLBs were already POSITION-only.
 - **Both extensions are `extensionsRequired`.** The loader needs the meshopt
   decoder: `loader.setMeshoptDecoder(MeshoptDecoder)` (`three/examples/jsm/libs/meshopt_decoder.module.js`).
 - Geometry is baked in world space; the quantization offset lives on the
@@ -99,9 +111,22 @@ Enforcement, in order:
 (a second, byte-identical file under another name would help nobody); the
 manifest then simply carries no `lod0` for that slug.
 
-`--lod0` accepts `all`, `hero`, `none` or a comma-separated list. The default
-is `all` for ≤ 40 inputs and `hero` above that. `hero` is
-`apps/landing/models.hero.json` (a JSON array of slugs, or `{ "slugs": [...] }`)
+`--lod0` accepts `all`, `hero`, `none` or a comma-separated list, and defaults
+to `all`, in the optimizer and in the workflow (scheduled or dispatched): every
+cartridge that lod1 decimates also gets a lod0, and the Studio opens on it. Keep
+it that way when running the optimizer by hand: with `--clean`, a narrower
+selection deletes every lod0 outside it, and even without `--clean` the rebuilt
+manifest stops listing them.
+
+Measured on the 2026-11-22 run (510 cartridges, `lod0=all`): 289 lod0 files;
+239 of them are the raw render undecimated, 49 hit the 61,440 B cap first and
+were decimated to 15,000–19,500 triangles (the 25,000-triangle budget never
+binds at about 3 B per triangle), one is the lattice exception. lod0 totals
+8.57 MB in `public/models`, fetched only by a Studio visitor, one cartridge at a
+time; the landing gallery keeps reading lod1, and only `manifest.json` grows
+(about 1.3 KB compressed).
+
+`hero` is `apps/landing/models.hero.json` (a JSON array of slugs, or `{ "slugs": [...] }`)
 when that file exists, else every manifest under `projects/*` with an
 `animations` array (20 cartridges at the time of writing).
 
@@ -150,6 +175,22 @@ when that file exists, else every manifest under `projects/*` with an
 
 Files are addressed relative to the manifest (`/models/<file>` on the site).
 
+### Who reads it
+
+- The landing gallery and 3D carousel, same-origin
+  (`apps/landing/src/lib/models-manifest.ts`).
+- The Studio, cross-origin from `app.yantra4d.com`: the
+  [prerendered default preview](../../apps/studio/README.md#prerendered-previews)
+  shown on project open, `lod0` first and `lod1` as fallback. The landing nginx
+  sends `Access-Control-Allow-Origin` (plus `Vary: Origin`) for the Studio and
+  local dev origins on `/models/manifest.json` and `/models/*.glb` only; the
+  security headers and `immutable` caching are unchanged there.
+
+Because the Studio shows these meshes as "the default configuration", a stale
+manifest is visible to every Studio visitor, not only on the landing: refresh
+it (dispatch the workflow below with `open_pr`) after cartridges are added or
+their defaults change.
+
 ## Running it locally
 
 Prerequisites: `npm ci` in `apps/landing` (the optimizer resolves
@@ -160,7 +201,7 @@ the commons submodule (`git submodule update --init --depth 1 projects`).
 cd apps/landing
 
 # Over a raw/ directory produced by the render half:
-npm run models:optimize -- --strict --clean --lod0 hero
+npm run models:optimize -- --strict --clean --lod0 all
 
 # Drift lane: exit 3 when the committed files differ from what the inputs produce.
 npm run models:optimize -- --check
@@ -205,6 +246,15 @@ python3 scripts/dev/render_commons_models.py --slugs gridfinity,motor-mount --jo
 `AUTH_ENABLED` is false (docs/AUTH.md § Harness tier). The driver refuses any
 `*.yantra4d.com` host: production is never a render farm.
 
+The driver asks for the `print` profile unless told otherwise. To render previews
+the way the workflow does, start the API with `ALLOW_PREVIEW_TESSELLATION=true`
+as well (honoured, like `HARNESS_TIER`, only while `AUTH_ENABLED` is false; any
+other API answers a `preview` request with 403 `tessellation_not_allowed`) and
+pass `--tessellation preview`. A non-print profile is part of the engine
+fingerprint (print keeps the fingerprint it always had), so a cached `raw/` never
+mixes the two, and every rendered file's triangle count
+goes into `raw/.render-report.json` (`triangles`, `gallery_budget`).
+
 The driver is incremental: `raw/.render-index.json` records, per slug, a hash
 of the cartridge directory (docs and images excluded) plus the engine
 fingerprint (`/api/health`'s OpenSCAD detail, the CadQuery version, and
@@ -228,7 +278,8 @@ on `workflow_dispatch` with:
 | :-- | :-- | :-- |
 | `open_pr` | `false` | Commit `apps/landing/public/models` to `chore/commons-models-<run>` and open a PR (`peter-evans/create-pull-request`). |
 | `slugs` | *(empty = whole catalog)* | Render only these, `--force`d. A limited run never passes `--clean` to the optimizer, so the other cartridges' LODs stay. |
-| `lod0` | `hero` | Passed straight to the optimizer's `--lod0`. |
+| `lod0` | `all` | Passed straight to the optimizer's `--lod0`. The scheduled run uses `all` too, so the artifact it uploads matches what is committed. |
+| `tessellation` | `preview` | The CadQuery tessellation profile the renders ask for (`preview` or `print`). Scheduled and pull-request runs use `preview`. The job summary counts the base renders that already fit the 2,500-triangle gallery budget. |
 
 What it does, on GitHub-hosted `ubuntu-24.04` (R116: public repositories stay on
 GitHub-hosted runners), 120 min budget:
@@ -238,7 +289,7 @@ GitHub-hosted runners), 120 min budget:
    and Node 22.
 2. Installs the pinned OpenSCAD snapshot (`.github/actions/render-env`), Redis
    and the backend exactly as `ci.yml`'s `e2e` job does, then starts Redis, `python app.py` (`AUTH_ENABLED=false`,
-   `HARNESS_TIER=premium`, `RATE_LIMIT_ENABLED=false`) and the render worker,
+   `HARNESS_TIER=premium`, `RATE_LIMIT_ENABLED=false`, `ALLOW_PREVIEW_TESSELLATION=true`) and the render worker,
    waiting on `/api/health` for both.
 3. Computes the cache key: the digest of every cartridge directory folded with
    the engine fingerprint (`openscad --version` + `hashFiles` of

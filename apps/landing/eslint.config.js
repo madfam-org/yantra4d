@@ -24,6 +24,8 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ['dist/', 'node_modules/', '.astro/'],
+    // src/vendor/ is the shared @madfam/scene-tier, copied unedited and linted
+    // where it is written (solarpunk-foundry); SOURCE.json pins every file.
+    ignores: ['dist/', 'node_modules/', '.astro/', 'src/vendor/'],
   },
 )

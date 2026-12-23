@@ -97,7 +97,7 @@ export default function MeasureTool({ active, onMeasure, measurements = [], form
               <lineBasicMaterial color="#f59e0b" linewidth={2} />
             </line>
             <Html position={mid} center className="pointer-events-none select-none">
-              <div className="bg-background/90 text-amber-500 text-xs px-1.5 py-0.5 rounded shadow-sm border border-amber-500/30 backdrop-blur-sm whitespace-nowrap font-mono">
+              <div className="bg-background/90 text-warning text-xs px-1.5 py-0.5 rounded shadow-sm border border-warning/30 backdrop-blur-sm whitespace-nowrap font-mono">
                 {formatDimension ? formatDimension(m.distance, 2) : `${m.distance.toFixed(2)}mm`}
               </div>
             </Html>

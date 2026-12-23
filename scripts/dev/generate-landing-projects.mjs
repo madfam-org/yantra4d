@@ -102,6 +102,9 @@ export const BUILTIN_PRIVATE_SLUGS = ['tablaco', 'tablaco-v2'];
  * file a phone cradle under 'storage'. Device cartridges carrying an electronics tag
  * are routed to the 'electronics' category before any domain rule fires anyway.
  *
+ * 'music' has a landing member of its own: folded into any other, an instrument's neck
+ * would carry a badge that says nothing about it.
+ *
  * NOT mapped, deliberately: 'wearable' (72 cartridges), 'agriculture', 'construction',
  * 'energy', 'consumer', 'electronics' and 'play' still yield `undefined`. Folding them
  * would rewrite ~80 entries of the generated projects.ts, which is a presentation
@@ -116,6 +119,7 @@ const DOMAIN_MAP = {
   infrastructure: 'industrial',
   'soft-robotics': 'industrial',
   'consumer-electronics': 'commercial',
+  music: 'music',
 };
 
 // Geometry types that read as physical storage/containment features.
@@ -173,6 +177,8 @@ export function computeTierFacts(ctx) {
     proRenders: null,
     essentialsProjects: null,
     proProjects: null,
+    guestCommonsRenders: null,
+    essentialsCommonsRenders: null,
   };
   if (!fs.existsSync(ctx.tiersFile)) return empty;
   let tiers;
@@ -191,6 +197,10 @@ export function computeTierFacts(ctx) {
     proRenders: num('pro', 'backend_renders_per_hour'),
     essentialsProjects: num('essentials', 'max_projects'),
     proProjects: num('pro', 'max_projects'),
+    // Free re-renders a day of a Commons cartridge with the CadQuery/graph
+    // engine (apps/api/services/engine/commons_render_quota.py).
+    guestCommonsRenders: num('guest', 'commons_brep_renders_per_day'),
+    essentialsCommonsRenders: num('essentials', 'commons_brep_renders_per_day'),
   };
 }
 
@@ -500,12 +510,13 @@ function firstGeometryType(ho) {
  *   1. explicit intent tags (electronics / tabletop / art) — most specific signal
  *   2. medical domain            → 'education' (clinical/teaching hardware)
  *   3. education tags            → 'education'
- *   4. storage geometry + household → 'storage'
- *   5. mechanical geometry + industrial/commercial → 'mechanical'
- *   6. art geometry or art tags  → 'art'
- *   7. storage geometry (any domain) → 'storage'
- *   8. household domain          → 'storage'  (household objects are mostly organizers)
- *   9. fallback                  → 'mechanical'
+ *   4. music domain              → 'mechanical' (its pockets hold frets and strings, not things to store)
+ *   5. storage geometry + household → 'storage'
+ *   6. mechanical geometry + industrial/commercial → 'mechanical'
+ *   7. art geometry or art tags  → 'art'
+ *   8. storage geometry (any domain) → 'storage'
+ *   9. household domain          → 'storage'  (household objects are mostly organizers)
+ *  10. fallback                  → 'mechanical'
  */
 function deriveCategory(domain, geometryType, tags) {
   const tagSet = new Set((tags || []).map((t) => String(t).toLowerCase()));
@@ -517,6 +528,7 @@ function deriveCategory(domain, geometryType, tags) {
 
   if (domain === 'medical') return 'education';
   if (hasAny(EDUCATION_TAGS)) return 'education';
+  if (domain === 'music') return 'mechanical';
 
   if (STORAGE_GEOMETRY.has(geometryType) && domain === 'household') return 'storage';
   if (MECHANICAL_GEOMETRY.has(geometryType) && (domain === 'industrial' || domain === 'commercial')) {
@@ -651,6 +663,11 @@ function renderProject(p) {
   return `  { ${fields.join(', ')} },`;
 }
 
+/** Legacy `hyperobject.domain` values and the canonical name each one files under (schema description). */
+const LEGACY_DOMAINS = { consumer: 'consumer-electronics', electronics: 'consumer-electronics', play: 'commercial' };
+/** Values that are not a deployment domain of their own. */
+const NOT_A_DOMAIN = new Set(['hybrid', 'uncategorized']);
+
 /**
  * Commons figures the landing quotes, derived from the same manifests as the
  * project list. Hardcoded copy went stale by more than fifteenfold ("21
@@ -669,6 +686,14 @@ function computeStats(ctx, manifests, projects) {
   let withInterfaces = 0;
   let stepCapable = 0;
   let cernLicensed = 0;
+  // Deployment domains with at least one public cartridge, counted the way the
+  // schema's `hyperobject.domain` description defines them: the legacy one-offs
+  // fold into their canonical names, and neither 'hybrid' ("spans several
+  // domains with no principal one") nor the catalog's 'uncategorized' bucket is
+  // a domain of its own.
+  const domains = new Set();
+  // Cartridges that declare at least one parameter sweep (`animations`).
+  let sweptCartridges = 0;
 
   for (const { data: manifest } of manifests) {
     const project = manifest.project ?? {};
@@ -690,6 +715,10 @@ function computeStats(ctx, manifests, projects) {
 
     const license = ho.commons_license ?? project.attribution?.license ?? '';
     if (license.startsWith('CERN-OHL')) cernLicensed += 1;
+
+    const domain = typeof ho.domain === 'string' ? (LEGACY_DOMAINS[ho.domain] ?? ho.domain) : '';
+    if (domain && !NOT_A_DOMAIN.has(domain)) domains.add(domain);
+    if (Array.isArray(manifest.animations) && manifest.animations.length > 0) sweptCartridges += 1;
   }
 
   // The commons catalog is canonical for the headline count: it applies the
@@ -716,6 +745,8 @@ function computeStats(ctx, manifests, projects) {
     engines: engines.size,
     stepCapable,
     cernLicensed,
+    domains: domains.size,
+    sweptCartridges,
   };
 }
 
@@ -755,7 +786,7 @@ function renderFile(projects, stats, tierFacts) {
     '// Run `npm run gen:projects` (from apps/landing) to regenerate from projects/*/project.json.',
     '',
     "export type ProjectCategory = 'storage' | 'mechanical' | 'art' | 'tabletop' | 'education' | 'electronics';",
-    "export type HyperobjectDomain = 'household' | 'industrial' | 'medical' | 'commercial' | 'hybrid' | 'culture';",
+    "export type HyperobjectDomain = 'household' | 'industrial' | 'medical' | 'commercial' | 'hybrid' | 'culture' | 'music';",
     '',
     'export type Project = {',
     '  slug: string;',

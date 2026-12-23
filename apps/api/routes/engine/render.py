@@ -5,6 +5,7 @@ Handles /api/estimate, /api/render, /api/render-stream endpoints.
 Route-level concerns only: request parsing, auth, rate limiting, and response
 formatting. All render logic is delegated to the render orchestrator service.
 """
+import functools
 import json
 import logging
 
@@ -17,8 +18,8 @@ from middleware.auth import (
     effective_tier,
     export_format_denied_response,
     optional_auth,
+    require_platform_admin,
     require_render_scope,
-    require_role,
 )
 from services.core.project_access import check_project_access
 from services.core.tier_service import (
@@ -28,6 +29,15 @@ from services.core.tier_service import (
     is_unlimited,
     resolve_tier,
 )
+from services.engine.commons_render_quota import (
+    INFRA_EXCEPTIONS,
+    METERED_FLAG,
+    OUTCOME_FAILED,
+    OUTCOME_INFRA,
+    admit_metered_render,
+    outcome_of,
+    streaming_response,
+)
 from services.engine.generator_output import envelope_fields
 from services.engine.render_orchestrator import (
     RenderPayloadError,
@@ -35,11 +45,13 @@ from services.engine.render_orchestrator import (
     cancel_render_jobs,
     cancel_request,
     extract_render_payload,
+    missing_project_error,
     render_parts_stream,
     render_parts_sync,
     resolve_engine_config,
     unknown_project_error,
 )
+from utils.client_ip import client_ip
 from utils.route_helpers import error_response, handle_exceptions, payload_error_response, require_json_body
 
 logger = logging.getLogger(__name__)
@@ -111,17 +123,55 @@ def _render_limit_exempt() -> bool:
     return is_unlimited(_project_render_limit())
 
 
+def _known_project_before_limit(f):
+    """Answer an unknown ``project`` with its 404 BEFORE the rate limiter runs.
+
+    The limiter decorators count a request against the caller's hourly bucket
+    as soon as they are reached, and the not-found used to be discovered only
+    inside the view, after that. A typo'd or stale slug therefore spent a
+    render token on a request that never rendered anything (geo-stab V1, F13:
+    a guest's ``X-RateLimit-Remaining`` fell on unknown-project 404s).
+
+    Only a request that names a project is checked here; one without a
+    ``project`` resolves the default cartridge, exactly as before. A manifest
+    that exists but is broken is not a caller error and is left to the view,
+    which answers it the way it always has. The body is read with
+    ``silent=True`` so a non-JSON body still reaches ``require_json_body`` and
+    gets its own 400.
+    """
+    @functools.wraps(f)
+    def decorated(*args, **kwargs):
+        body = request.get_json(silent=True)
+        slug = body.get("project") if isinstance(body, dict) else None
+        try:
+            missing = missing_project_error(slug)
+        except Exception:
+            # A broken manifest: the view meets the same error on its own
+            # lookup and answers it through its usual handler.
+            missing = None
+        if missing is not None:
+            return payload_error_response(missing)
+        return f(*args, **kwargs)
+    return decorated
+
+
 def _rate_limit_key() -> str:
-    """Return a per-user or per-IP rate limit bucket key."""
+    """Return a per-user or per-IP rate limit bucket key.
+
+    Anonymous callers are keyed by ``client_ip()`` — the same address the
+    Commons quota uses — not the socket address, which behind the Cloudflare
+    tunnel is one address for every visitor.
+    """
     claims = getattr(request, "auth_claims", None)
     if claims:
         return f"user:{claims.get('sub', '')}"
-    return f"ip:{request.remote_addr}"
+    return f"ip:{client_ip()}"
 
 
 @render_bp.route('/api/estimate', methods=['POST'])
 @optional_auth
 @require_render_scope
+@_known_project_before_limit
 @limiter.limit(rate_limits.ESTIMATE)
 @require_json_body
 def estimate_render_time():
@@ -176,6 +226,7 @@ def estimate_render_time():
 @render_bp.route('/api/render', methods=['POST'])
 @optional_auth
 @require_render_scope
+@_known_project_before_limit
 @limiter.limit(_get_tiered_limit, key_func=_rate_limit_key, exempt_when=_render_limit_exempt)
 @require_json_body
 @handle_exceptions
@@ -198,17 +249,45 @@ def render_stl():
     if not export_format_allowed(tier, export_format):
         return export_format_denied_response(export_format)
 
-    # Resolve engine configuration
-    engine, scad_path, actual_format, engine_error = resolve_engine_config(data, payload, tier)
+    # Resolve engine configuration. A free tier may re-render a Commons
+    # cartridge with the B-Rep engines under its daily quota.
+    engine, scad_path, actual_format, engine_error = resolve_engine_config(
+        data, payload, tier, allow_commons_quota=True,
+    )
     if engine_error:
         return error_response(engine_error[0], engine_error[1])
 
+    grant = None
+    if payload.get(METERED_FLAG):
+        grant, refusal = admit_metered_render(tier, engine, payload)
+        if refusal is not None:
+            return refusal
+
+    # A metered render reports what happened in a structured status, keeps
+    # its lease alive on every wait tick, and stops waiting at a deadline set
+    # below the gunicorn timeout. Other renders pass none of these.
+    metered = {} if grant is None else {
+        "status": grant.status, "on_tick": grant.refresh, "deadline": grant.deadline,
+    }
     try:
         generated_parts, log_or_error, cache_stats = render_parts_sync(
-            data, payload, engine, scad_path, actual_format, tier,
+            data, payload, engine, scad_path, actual_format, tier, **metered,
         )
-    except OSError as e:
-        return error_response(str(e))
+    except INFRA_EXCEPTIONS as e:
+        # Our infrastructure failed (OSError, Redis): refunded.
+        if grant is not None:
+            grant.finish(OUTCOME_INFRA)
+        if isinstance(e, OSError):
+            return error_response(str(e))
+        raise
+    except BaseException:
+        # Anything else — a bug, or gunicorn's SystemExit on its worker
+        # timeout — is a failed render: settled, not refunded, re-raised.
+        if grant is not None:
+            grant.finish(OUTCOME_FAILED)
+        raise
+    if grant is not None:
+        grant.finish(outcome_of(grant.status))
 
     if generated_parts is None:
         if log_or_error == "Render worker unavailable or not healthy":
@@ -232,6 +311,8 @@ def render_stl():
     })
     for k, v in _make_rate_limit_headers(tier).items():
         resp.headers[k] = v
+    if grant is not None:
+        grant.apply_headers(resp)
     resp.headers["X-Cache"] = "HIT" if (cache_total > 0 and cache_hits == cache_total) else "MISS"
     return resp
 
@@ -239,6 +320,7 @@ def render_stl():
 @render_bp.route('/api/render-stream', methods=['POST'])
 @optional_auth
 @require_render_scope
+@_known_project_before_limit
 @limiter.limit(_get_tiered_limit, key_func=_rate_limit_key, exempt_when=_render_limit_exempt)
 @require_json_body
 def render_stl_stream():
@@ -260,10 +342,25 @@ def render_stl_stream():
     if not export_format_allowed(tier, export_format):
         return export_format_denied_response(export_format)
 
-    # Resolve engine configuration
-    engine, scad_path, actual_format, engine_error = resolve_engine_config(data, payload, tier)
+    # Resolve engine configuration (see render_stl for the Commons quota).
+    engine, scad_path, actual_format, engine_error = resolve_engine_config(
+        data, payload, tier, allow_commons_quota=True,
+    )
     if engine_error:
         return error_response(engine_error[0], engine_error[1])
+
+    if payload.get(METERED_FLAG):
+        grant, refusal = admit_metered_render(tier, engine, payload)
+        if refusal is not None:
+            return refusal
+        # The lease is held until the stream ends or the client drops it.
+        return streaming_response(
+            grant,
+            render_parts_stream(data, payload, engine, scad_path, actual_format,
+                                status=grant.status, on_tick=grant.refresh,
+                                deadline=grant.deadline),
+            mimetype='text/event-stream',
+        )
 
     return Response(
         render_parts_stream(data, payload, engine, scad_path, actual_format),
@@ -277,9 +374,9 @@ def render_stl_stream():
 MAX_CANCEL_JOB_IDS = 64
 
 
-@require_role("admin")
+@require_platform_admin
 def _cancel_every_render():
-    """`{"all": true}` — the operator escape hatch, behind the admin role.
+    """`{"all": true}` — the operator escape hatch, behind the platform-admin claim.
 
     Renders carry no owner, and the backend runs a single replica, so cancelling
     "all" is cancelling every user's work. It was previously reachable by any

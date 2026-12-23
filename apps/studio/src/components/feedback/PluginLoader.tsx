@@ -1,5 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 
+/** Why this URL may not be loaded, or null when it may: same-origin only. */
+function pluginUrlError(url) {
+  try {
+    const { origin } = new URL(url, window.location.origin)
+    return origin === window.location.origin ? null : `Plugin origin not allowed: ${origin}`
+  } catch {
+    return `Invalid plugin URL: ${url}`
+  }
+}
+
 /**
  * Dynamic plugin loader for custom parameter widgets.
  * Loads ES modules from URLs specified in manifest parameter `widget` config.
@@ -9,7 +19,8 @@ import { useState, useEffect, useRef } from 'react'
  */
 export default function PluginLoader({ url, value, onChange, param }) {
   const [Component, setComponent] = useState(null)
-  const [error, setError] = useState(null)
+  const [loadError, setLoadError] = useState(null)
+  const urlError = url ? pluginUrlError(url) : null
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -18,20 +29,7 @@ export default function PluginLoader({ url, value, onChange, param }) {
   }, [])
 
   useEffect(() => {
-    if (!url) return
-
-    // Basic URL validation — same-origin or allowlisted
-    try {
-      const parsed = new URL(url, window.location.origin)
-      const allowedOrigins = [window.location.origin]
-      if (!allowedOrigins.includes(parsed.origin)) {
-        setError(`Plugin origin not allowed: ${parsed.origin}`)
-        return
-      }
-    } catch {
-      setError(`Invalid plugin URL: ${url}`)
-      return
-    }
+    if (!url || urlError) return
 
     import(/* @vite-ignore */ url)
       .then(mod => {
@@ -41,15 +39,16 @@ export default function PluginLoader({ url, value, onChange, param }) {
       })
       .catch(err => {
         if (mountedRef.current) {
-          setError(`Failed to load plugin: ${err.message}`)
+          setLoadError(`Failed to load plugin: ${err.message}`)
         }
       })
-  }, [url])
+  }, [url, urlError])
 
   if (!url) return null
 
+  const error = urlError ?? loadError
   if (error) {
-    return <div className="text-xs text-destructive">{error}</div>
+    return <div className="text-xs text-destructive-readable">{error}</div>
   }
 
   if (!Component) {

@@ -90,6 +90,7 @@ DOMAIN_ACCENT = {
     "infrastructure": "#3b6fd4",
     "hybrid": "#e0559b",
     "soft-robotics": "#7ab52f",
+    "music": "#b39b1f",
     "wearable": "#c2568f",
     "uncategorized": "#5b7085",
 }

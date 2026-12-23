@@ -91,7 +91,7 @@ export default function GitHubImportWizard({ onClose, onImported }: GitHubImport
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (
-            <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
+            <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive-readable">
               {error}
             </div>
           )}
@@ -113,7 +113,7 @@ export default function GitHubImportWizard({ onClose, onImported }: GitHubImport
                   href="https://github.com/madfam-org/yantra4d-template"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary underline"
+                  className="text-primary-readable underline"
                 >
                   Use template
                 </a>
@@ -142,11 +142,11 @@ export default function GitHubImportWizard({ onClose, onImported }: GitHubImport
                 </ul>
               </div>
               {validation.has_manifest ? (
-                <p className="text-sm text-green-600 dark:text-green-400">
+                <p className="text-sm text-success">
                   Found project.json in repository
                 </p>
               ) : (
-                <p className="text-sm text-yellow-600 dark:text-yellow-400">
+                <p className="text-sm text-warning">
                   No project.json found — a manifest will need to be created via the onboarding wizard after import.
                 </p>
               )}

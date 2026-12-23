@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from "@/components/ui/button"
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion"
-import { Download, FileCode, FileText, Copy, Check, Link2, Archive, Clock, Weight, DollarSign } from 'lucide-react'
+import { Download, FileCode, FileText, Copy, Check, Link2, Archive, Clock, Weight, DollarSign, Lock } from 'lucide-react'
 import { useLanguage } from "../../contexts/system/LanguageProvider"
 import { useManifest } from "../../contexts/project/ManifestProvider"
 import { useProject } from "../../contexts/project/ProjectProvider"
@@ -171,7 +171,7 @@ export default function ExportPanel({ manifest: propManifest, parts, mode, onDow
                           }
                         }}
                       >
-                        {f.label} {isLocked && "\uD83D\uDD12"}
+                        <span className="inline-flex items-center gap-1">{f.label}{isLocked && <><Lock className="h-3 w-3" aria-hidden="true" /><span className="sr-only">{t("tier.pro_required")}</span></>}</span>
                       </button>
                     )
                   })}

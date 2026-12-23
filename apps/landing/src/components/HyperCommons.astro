@@ -10,42 +10,49 @@ const { t } = Astro.props;
 const h = t?.hyperCommons;
 // Impact figures are generated from the manifests. The cards previously
 // carried "99% cheaper" and "3-17x cheaper" with no source anywhere in the
-// repo; these four are each derived from the commons itself.
-const { cartridges, standards, interfaceInstances, cernLicensed, softCartridges, crossLinks } = COMMONS_STATS;
-// The soft half of the commons (Fashion Cabinet) and the verified bridge
-// between the two come from committed snapshots; a null figure means the
-// snapshot was absent at build time and the card is not rendered — never a zero.
-const softCards = [
-  { value: softCartridges, label: h?.impact5label ?? 'Prendas en el procomún blando' },
-  { value: crossLinks, label: h?.impact6label ?? 'Vínculos de hardware verificados' },
-].filter((c) => typeof c.value === 'number');
+// repo; each of these is derived from the commons itself.
+//
+// The Fashion Cabinet figures (garments, verified hardware links) are not shown
+// here (owner ruling C5, 2026-11-22): they come from a committed snapshot with no
+// link, and Yantra4D cannot open soft-commons pieces yet. They stay in
+// COMMONS_STATS for the day they are live, linked figures.
+const { cartridges, standards, interfaceInstances, cernLicensed, domains, sweptCartridges } = COMMONS_STATS;
 ---
 
 <!-- ═══════ Section: The Parametric Commons ═══════ -->
-<section data-motion-section id="hyper-commons" class="cv-auto relative py-28 px-6 overflow-hidden">
-
-  <!-- Animated background grid -->
-  <div class="hc-grid-bg absolute inset-0 -z-10" aria-hidden="true"></div>
-  <div class="absolute inset-0 -z-10 bg-gradient-to-b from-background via-background/80 to-background"></div>
+<section data-motion-section id="hyper-commons" class="cv-auto relative py-16 sm:py-24 px-6 overflow-hidden">
 
   <div class="mx-auto max-w-6xl">
 
     <!-- ── Hero intro ── -->
     <div class="text-center mb-20 hc-fade-in">
-      <!-- 12px eyebrow: small text. --primary is 3.73:1 on bg-primary/5. -->
-      <span class="inline-block rounded-full border border-primary/30 bg-primary/5 px-4 py-1.5 text-xs font-medium tracking-wider text-primary-readable uppercase mb-6">
-        Open Commons
-      </span>
       <h2 class="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl mb-6">
-        {h?.heading ?? 'Los Comunes Paramétricos'}
+        {h?.heading ?? 'El Procomún de Hiperobjetos'}
       </h2>
       <p class="mx-auto max-w-3xl text-lg text-muted-foreground leading-relaxed">
         {h?.subtitle ?? 'Un solo archivo .scad no define un objeto — define todos los objetos posibles dentro de su espacio de parámetros. Los llamamos Hiperobjetos 4D Acotados, y están construyendo un nuevo tipo de infraestructura abierta.'}
       </p>
     </div>
 
+    <!-- ── What the 4D means: a family projected to the one instance you print ── -->
+    <div class="mb-16 sm:mb-20 hc-fade-in" id="what-4d-means">
+      <div class="mx-auto max-w-3xl text-center">
+        <h3 class="text-2xl font-bold tracking-tight sm:text-3xl mb-4">{h?.fourDHeading ?? 'Qué significa el 4D'}</h3>
+        <p class="text-lg text-muted-foreground leading-relaxed">{h?.fourDBody ?? ''}</p>
+      </div>
+      <ol class="mx-auto mt-10 grid max-w-3xl gap-3 sm:grid-cols-3" aria-label={h?.fourDHeading ?? 'Qué significa el 4D'}>
+        {(h?.fourDSteps ?? []).map((step: string, i: number) => (
+          <li class="flex items-center gap-3 rounded-lg border border-border bg-card/60 px-4 py-3">
+            <span class="font-mono text-sm tabular-nums text-primary-readable" aria-hidden="true">{i + 1}</span>
+            <span class="text-sm font-medium text-foreground">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <p class="mx-auto mt-6 max-w-2xl text-center text-sm text-muted-foreground leading-relaxed">{h?.fourDSweeps ?? ''}</p>
+    </div>
+
     <!-- ── What is a Hyperobject? ── -->
-    <div class="mb-24 hc-fade-in">
+    <div class="mb-16 sm:mb-20 hc-fade-in">
       <div class="grid gap-8 lg:grid-cols-2 items-center">
         <!-- Animated visual: parametric morph -->
         <div class="relative flex items-center justify-center">
@@ -80,7 +87,7 @@ const softCards = [
                 </marker>
               </defs>
               <!-- Labels -->
-              <text x="200" y="370" text-anchor="middle" fill="hsl(var(--muted-foreground))" font-size="12" font-family="monospace" class="hc-label-animate">width</text>
+              <text x="200" y="352" text-anchor="middle" fill="hsl(var(--muted-foreground))" font-size="12" font-family="monospace" class="hc-label-animate">width</text>
               <text x="380" y="200" text-anchor="middle" fill="hsl(var(--muted-foreground))" font-size="12" font-family="monospace" transform="rotate(90, 380, 200)" class="hc-label-animate">height</text>
             </svg>
             <!-- Captions -->
@@ -110,8 +117,8 @@ const softCards = [
       that landed on the Fashion Cabinet side). This block slides in on
       transform alone, so its text is at full contrast in every frame.
     -->
-    <div class="mb-24 flex justify-center">
-      <aside class="hc-why hc-rise max-w-3xl rounded-2xl border border-border bg-card/50 p-8 backdrop-blur-sm">
+    <div class="mb-16 sm:mb-20 flex justify-center">
+      <div class="hc-why hc-rise max-w-3xl rounded-2xl border border-border bg-card p-8">
         <h3 class="text-2xl font-bold tracking-tight sm:text-3xl mb-4">
           {h?.whyHeading ?? 'Por qué hiperobjetos'}
         </h3>
@@ -137,20 +144,18 @@ const softCards = [
             {h?.whyLinkTarget ?? 'el manifiesto'}
           </a>
         </p>
-      </aside>
+      </div>
     </div>
 
     <!-- ── The Shift: .STL vs .SCAD ── -->
-    <div class="mb-24 hc-fade-in">
+    <div class="mb-16 sm:mb-20 hc-fade-in">
       <h3 class="text-center text-2xl font-bold tracking-tight sm:text-3xl mb-10">
         {h?.shiftHeading ?? 'El Cambio de Paradigma'}
       </h3>
       <div class="grid gap-6 md:grid-cols-2 max-w-4xl mx-auto">
         <!-- Static .STL -->
-        <div class="hc-shift-card hc-shift-old rounded-2xl border border-border bg-card/50 p-8 backdrop-blur-sm relative overflow-hidden">
-          <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-muted-foreground/20 to-muted-foreground/5"></div>
+        <div class="hc-shift-card hc-shift-old rounded-2xl border border-border bg-card p-8 relative overflow-hidden">
           <div class="flex items-center gap-3 mb-4">
-            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground text-lg">📄</div>
             <h4 class="font-bold text-lg">{h?.shiftFrom ?? '.STL Estático'}</h4>
           </div>
           <p class="text-muted-foreground">{h?.shiftFromDesc ?? 'Una geometría fija. Un solo tamaño. Descarga y espera que funcione.'}</p>
@@ -161,9 +166,7 @@ const softCards = [
         </div>
         <!-- Parametric .SCAD -->
         <div class="hc-shift-card hc-shift-new rounded-2xl border border-primary/30 bg-primary/5 p-8 relative overflow-hidden">
-          <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary to-primary/40"></div>
           <div class="flex items-center gap-3 mb-4">
-            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary text-lg">⚡</div>
             <!-- text-lg is 18px, below the 18.66px bold large-text floor, so
                  4.5:1 applies; --primary measures 3.73:1 on bg-primary/5. -->
             <h4 class="font-bold text-lg text-primary-readable">{h?.shiftTo ?? '.SCAD Paramétrico'}</h4>
@@ -179,20 +182,20 @@ const softCards = [
       </div>
       <!-- Shift stats -->
       <div class="flex flex-wrap justify-center gap-4 mt-8">
-        <span class="rounded-full border border-border bg-card/80 px-4 py-2 text-xs sm:text-sm font-medium backdrop-blur-sm">
+        <span class="rounded-full border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium">
           {h?.shiftStat1 ?? '1 archivo → ∞ objetos'}
         </span>
-        <span class="rounded-full border border-border bg-card/80 px-4 py-2 text-xs sm:text-sm font-medium backdrop-blur-sm">
+        <span class="rounded-full border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium">
           {h?.shiftStat2 ?? 'Interfaces comunitarias'}
         </span>
-        <span class="rounded-full border border-border bg-card/80 px-4 py-2 text-xs sm:text-sm font-medium backdrop-blur-sm">
+        <span class="rounded-full border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium">
           {h?.shiftStat3 ?? 'Código material-consciente'}
         </span>
       </div>
     </div>
 
     <!-- ── Four Domains of Impact ── -->
-    <div class="mb-24 hc-fade-in">
+    <div class="mb-16 sm:mb-20 hc-fade-in">
       <div class="text-center mb-12">
         <h3 class="text-2xl font-bold tracking-tight sm:text-3xl mb-4">
           {h?.domainsHeading ?? 'Cuatro Dominios de Impacto'}
@@ -204,47 +207,43 @@ const softCards = [
 
       <div class="grid gap-3 sm:gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <!-- Household -->
-        <article class="hc-domain-card group rounded-2xl border border-border bg-card/50 p-4 sm:p-6 backdrop-blur-sm transition-all duration-300 hover:border-emerald-500/40 hover:shadow-[0_0_30px_-5px_rgba(16,185,129,0.15)]">
+        <article class="hc-domain-card rounded-lg border border-border bg-card p-4 sm:p-6">
           <div class="flex items-center gap-3 mb-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-xl transition-transform duration-300 group-hover:scale-110">🏠</div>
             <h4 class="font-bold">{h?.household?.title ?? 'Hogar'}</h4>
           </div>
           <p class="text-sm text-muted-foreground mb-4">{h?.household?.desc ?? 'Organización, infraestructura y autosuficiencia para el ámbito doméstico.'}</p>
-          <p class="text-xs text-muted-foreground/80 leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.household?.items ?? 'Gridfinity (almacenamiento modular 42mm) · Conectores Paramétricos (refugios PVC/bambú) · Filtros de Agua Faircap (rosca PCO 1881)'}</p>
-          <div class="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400">{h?.household?.stat ?? 'Estándar 42mm'}</div>
+          <p class="text-xs text-muted-foreground leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.household?.items ?? 'Gridfinity (almacenamiento modular 42mm) · Conectores Paramétricos (refugios PVC/bambú) · Filtros de Agua Faircap (rosca PCO 1881)'}</p>
+          <div class="text-sm font-medium text-foreground">{h?.household?.stat ?? 'Estándar 42mm'}</div>
         </article>
 
         <!-- Industrial -->
-        <article class="hc-domain-card group rounded-2xl border border-border bg-card/50 p-4 sm:p-6 backdrop-blur-sm transition-all duration-300 hover:border-amber-500/40 hover:shadow-[0_0_30px_-5px_rgba(245,158,11,0.15)]">
+        <article class="hc-domain-card rounded-lg border border-border bg-card p-4 sm:p-6">
           <div class="flex items-center gap-3 mb-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-xl transition-transform duration-300 group-hover:scale-110">🏭</div>
             <h4 class="font-bold">{h?.industrial?.title ?? 'Industrial'}</h4>
           </div>
           <p class="text-sm text-muted-foreground mb-4">{h?.industrial?.desc ?? 'Manufactura puente y herramental bajo pedido para la planta de producción.'}</p>
-          <p class="text-xs text-muted-foreground/80 leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.industrial?.items ?? 'Clips Riel DIN (perfil TS35/TS15) · Accesorios 80/20 T-Slot · Jigs y Fixtures Paramétricos'}</p>
-          <div class="inline-flex items-center rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-400">{h?.industrial?.stat ?? 'Perfil TS35'}</div>
+          <p class="text-xs text-muted-foreground leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.industrial?.items ?? 'Clips Riel DIN (perfil TS35/TS15) · Accesorios 80/20 T-Slot · Jigs y Fixtures Paramétricos'}</p>
+          <div class="text-sm font-medium text-foreground">{h?.industrial?.stat ?? 'Perfil TS35'}</div>
         </article>
 
         <!-- Medical -->
-        <article class="hc-domain-card group rounded-2xl border border-border bg-card/50 p-4 sm:p-6 backdrop-blur-sm transition-all duration-300 hover:border-rose-500/40 hover:shadow-[0_0_30px_-5px_rgba(244,63,94,0.15)]">
+        <article class="hc-domain-card rounded-lg border border-border bg-card p-4 sm:p-6">
           <div class="flex items-center gap-3 mb-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/10 text-xl transition-transform duration-300 group-hover:scale-110">🏥</div>
             <h4 class="font-bold">{h?.medical?.title ?? 'Médico'}</h4>
           </div>
           <p class="text-sm text-muted-foreground mb-4">{h?.medical?.desc ?? 'Salud accesible a través de dispositivos diagnósticos y protésicos de código abierto.'}</p>
-          <p class="text-xs text-muted-foreground/80 leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.medical?.items ?? 'Prótesis de Socket (paramétricas por escaneo) · Estetoscopio Glia ($5 vs $500) · Otoscopio Abierto'}</p>
-          <div class="inline-flex items-center rounded-full bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-400">{h?.medical?.stat ?? '99% reducción de costo'}</div>
+          <p class="text-xs text-muted-foreground leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.medical?.items ?? 'Prótesis de Socket (paramétricas por escaneo) · Estetoscopio Glia ($5 vs $500) · Otoscopio Abierto'}</p>
+          <div class="text-sm font-medium text-foreground">{h?.medical?.stat ?? '99% reducción de costo'}</div>
         </article>
 
         <!-- Commercial -->
-        <article class="hc-domain-card group rounded-2xl border border-border bg-card/50 p-4 sm:p-6 backdrop-blur-sm transition-all duration-300 hover:border-violet-500/40 hover:shadow-[0_0_30px_-5px_rgba(139,92,246,0.15)]">
+        <article class="hc-domain-card rounded-lg border border-border bg-card p-4 sm:p-6">
           <div class="flex items-center gap-3 mb-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-xl transition-transform duration-300 group-hover:scale-110">⚙️</div>
             <h4 class="font-bold">{h?.commercial?.title ?? 'Comercial'}</h4>
           </div>
           <p class="text-sm text-muted-foreground mb-4">{h?.commercial?.desc ?? 'Derecho a Reparar y economía circular mediante repuestos paramétricos.'}</p>
-          <p class="text-xs text-muted-foreground/80 leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.commercial?.items ?? 'Generador Universal de Engranes (módulo/presión/dientes) · Perillas Paramétricas (eje-D) · Montajes VESA'}</p>
-          <div class="inline-flex items-center rounded-full bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-400">{h?.commercial?.stat ?? 'Cero residuos electrónicos'}</div>
+          <p class="text-xs text-muted-foreground leading-relaxed mb-4 border-t border-border/50 pt-3">{h?.commercial?.items ?? 'Generador Universal de Engranes (módulo/presión/dientes) · Perillas Paramétricas (eje-D) · Montajes VESA'}</p>
+          <div class="text-sm font-medium text-foreground">{h?.commercial?.stat ?? 'Cero residuos electrónicos'}</div>
         </article>
       </div>
     </div>
@@ -252,31 +251,33 @@ const softCards = [
     <!-- ── Impact Stats ── -->
     <div class="hc-fade-in">
       <h3 class="text-center text-xl font-bold tracking-tight sm:text-2xl mb-8">
-        {h?.impactHeading ?? 'Impacto Real'}
+        {h?.impactHeading ?? 'El Procomún en cifras'}
       </h3>
-      <div class={`grid grid-cols-2 gap-4 sm:grid-cols-3 max-w-5xl mx-auto ${softCards.length ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}`}>
-        <div class="hc-stat-card rounded-xl border border-border bg-card/50 p-5 text-center backdrop-blur-sm transition-all duration-300 hover:border-primary/30 hover:bg-primary/5">
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6 max-w-5xl mx-auto">
+        <div class="hc-stat-card rounded-xl border border-border bg-card p-5 text-center">
           <div class="text-xl sm:text-2xl font-bold text-primary mb-1">{cartridges}</div>
           <div class="text-xs text-muted-foreground">{h?.impact1label ?? 'Cartuchos abiertos'}</div>
         </div>
-        <div class="hc-stat-card rounded-xl border border-border bg-card/50 p-5 text-center backdrop-blur-sm transition-all duration-300 hover:border-primary/30 hover:bg-primary/5">
+        <div class="hc-stat-card rounded-xl border border-border bg-card p-5 text-center">
           <div class="text-xl sm:text-2xl font-bold text-primary mb-1">{standards}</div>
           <div class="text-xs text-muted-foreground">{h?.impact2label ?? 'Estándares que hablan'}</div>
         </div>
-        <div class="hc-stat-card rounded-xl border border-border bg-card/50 p-5 text-center backdrop-blur-sm transition-all duration-300 hover:border-primary/30 hover:bg-primary/5">
+        <div class="hc-stat-card rounded-xl border border-border bg-card p-5 text-center">
           <div class="text-xl sm:text-2xl font-bold text-primary mb-1">{interfaceInstances}</div>
           <div class="text-xs text-muted-foreground">{h?.impact3label ?? 'Interfaces declaradas'}</div>
         </div>
-        <div class="hc-stat-card rounded-xl border border-border bg-card/50 p-5 text-center backdrop-blur-sm transition-all duration-300 hover:border-primary/30 hover:bg-primary/5">
+        <div class="hc-stat-card rounded-xl border border-border bg-card p-5 text-center">
           <div class="text-xl sm:text-2xl font-bold text-primary mb-1">{h?.impact4value ?? 'CERN OHL'}</div>
           <div class="text-xs text-muted-foreground">{cernLicensed} {h?.impact4label ?? 'diseños'}</div>
         </div>
-        {softCards.map((card) => (
-          <div class="hc-stat-card rounded-xl border border-border bg-card/50 p-5 text-center backdrop-blur-sm transition-all duration-300 hover:border-primary/30 hover:bg-primary/5" data-testid="impact-soft">
-            <div class="text-xl sm:text-2xl font-bold text-primary mb-1">{card.value}</div>
-            <div class="text-xs text-muted-foreground">{card.label}</div>
-          </div>
-        ))}
+        <div class="hc-stat-card rounded-xl border border-border bg-card p-5 text-center" data-testid="impact-domains">
+          <div class="text-xl sm:text-2xl font-bold text-primary mb-1">{domains}</div>
+          <div class="text-xs text-muted-foreground">{h?.impactDomainsLabel ?? 'Dominios con cartuchos'}</div>
+        </div>
+        <div class="hc-stat-card rounded-xl border border-border bg-card p-5 text-center" data-testid="impact-sweeps">
+          <div class="text-xl sm:text-2xl font-bold text-primary mb-1">{sweptCartridges}</div>
+          <div class="text-xs text-muted-foreground">{h?.impactSweepsLabel ?? 'Cartuchos con barridos de parámetros'}</div>
+        </div>
       </div>
     </div>
 
@@ -285,20 +286,6 @@ const softCards = [
 
 <!-- ═══════ Styles ═══════ -->
 <style>
-  /* ── Background grid ── */
-  .hc-grid-bg {
-    background-image:
-      linear-gradient(hsl(var(--primary) / 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--primary) / 0.03) 1px, transparent 1px);
-    background-size: 60px 60px;
-    animation: hc-grid-drift 30s linear infinite;
-  }
-
-  @keyframes hc-grid-drift {
-    0% { background-position: 0 0; }
-    100% { background-position: 60px 60px; }
-  }
-
   /* ── Morphing parametric shape ── */
   .hc-shape-morph {
     animation: hc-morph 8s ease-in-out infinite;
@@ -382,25 +369,8 @@ const softCards = [
   .hc-fade-in { opacity: 1; transform: none; }
   .hc-rise { transform: none; }
 
-  /* ── Domain card hover ── */
-  .hc-domain-card {
-    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-  }
-  .hc-domain-card:hover {
-    transform: translateY(-4px);
-  }
-
-  /* ── Stat card counter animation ── */
-  .hc-stat-card {
-    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-  }
-  .hc-stat-card:hover {
-    transform: scale(1.04);
-  }
-
   /* ── Reduced motion ── */
   @media (prefers-reduced-motion: reduce) {
-    .hc-grid-bg,
     .hc-shape-morph,
     .hc-ghost-1, .hc-ghost-2, .hc-ghost-3,
     .hc-dim-x, .hc-dim-y,
@@ -416,10 +386,6 @@ const softCards = [
     .hc-rise {
       transform: none;
       transition: none;
-    }
-    .hc-domain-card:hover,
-    .hc-stat-card:hover {
-      transform: none;
     }
   }
 </style>

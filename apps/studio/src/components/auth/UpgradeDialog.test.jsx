@@ -105,5 +105,37 @@ describe('UpgradeDialog', () => {
         const links = [...document.querySelectorAll('a')].map(a => a.getAttribute('href'))
         expect(links).toContain('https://yantra4d.com/#pricing')
     })
-})
 
+    it('lists no print dispatch or manufacturing quotes among the Pro perks (owner ruling C4)', () => {
+        render(<UpgradeDialog {...defaultProps} />)
+        expect(screen.queryByText(/dispatch|manufacturing quotes|tier\.perk_print/i)).not.toBeInTheDocument()
+        expect(screen.getByText(/CadQuery engine|tier\.perk_cadquery/)).toBeInTheDocument()
+    })
+
+    it('names the free alternatives when the caller passes them', () => {
+        render(<UpgradeDialog {...defaultProps} feature="CadQuery engine" alternatives={['Prerendered default shown', 'OpenSCAD modes render free']} />)
+        const box = screen.getByTestId('upgrade-free-alternatives')
+        expect(box).toHaveTextContent('tier.free_alternatives_title')
+        expect(box).toHaveTextContent('Prerendered default shown')
+        expect(box).toHaveTextContent('OpenSCAD modes render free')
+    })
+
+    it('shows no alternatives box without alternatives', () => {
+        render(<UpgradeDialog {...defaultProps} />)
+        expect(screen.queryByTestId('upgrade-free-alternatives')).not.toBeInTheDocument()
+    })
+
+    it('states what happened instead of "you discovered a Pro feature" when given a notice', () => {
+        render(<UpgradeDialog {...defaultProps} feature="CadQuery engine"
+            notice="You have used today's 3 free CadQuery re-renders. More are available at 18:00." />)
+        expect(screen.getByTestId('upgrade-notice')).toHaveTextContent("today's 3 free CadQuery re-renders")
+        expect(screen.queryByText("You've discovered a Pro feature!")).not.toBeInTheDocument()
+        expect(screen.getByText('CadQuery engine')).toBeInTheDocument()
+    })
+
+    it('keeps the default description without a notice', () => {
+        render(<UpgradeDialog {...defaultProps} />)
+        expect(screen.queryByTestId('upgrade-notice')).not.toBeInTheDocument()
+        expect(screen.getByText(/You've discovered a Pro feature!/)).toBeInTheDocument()
+    })
+})

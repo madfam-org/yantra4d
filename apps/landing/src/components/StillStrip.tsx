@@ -11,13 +11,11 @@ export default function StillStrip({
   studioUrl,
   caption,
   openLabel,
-  hyperobjectLabel,
 }: {
   items: GalleryItem[];
   studioUrl: string;
   caption: string;
   openLabel: string;
-  hyperobjectLabel: string;
 }) {
   return (
     <div
@@ -34,7 +32,7 @@ export default function StillStrip({
               rel="noopener noreferrer"
               className="group block rounded-lg border border-border/60 bg-background/60 overflow-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <div className="aspect-video bg-secondary/30 overflow-hidden">
+              <div className="aspect-video bg-plate overflow-hidden">
                 <img
                   src={p.thumbnail}
                   alt={p.name}
@@ -42,17 +40,12 @@ export default function StillStrip({
                   decoding="async"
                   width="416"
                   height="234"
-                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                  className="w-full h-full object-contain"
                 />
               </div>
               <div className="p-3">
                 <div className="flex items-center gap-2 mb-1">
                   <h3 className="text-sm font-semibold truncate">{p.name}</h3>
-                  {p.isHyperobject && (
-                    <span className="shrink-0 rounded border border-blue-500/30 bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-blue-600 dark:text-blue-400">
-                      {hyperobjectLabel}
-                    </span>
-                  )}
                 </div>
                 <span className="text-xs text-primary-readable group-hover:underline">{openLabel} →</span>
               </div>

@@ -33,7 +33,7 @@ function mockFetchResolving(body, ok = true, status = 200) {
 
 describe('UserOverview', () => {
     beforeEach(() => {
-        sessionStorage.clear()
+        localStorage.clear()
         globalThis.fetch = mockFetchResolving(TIERS_OBJECT)
     })
     afterEach(() => {
@@ -43,7 +43,7 @@ describe('UserOverview', () => {
     it('shows a loading state before the request settles', () => {
         globalThis.fetch = vi.fn(() => new Promise(() => {}))
         render(<UserOverview />)
-        expect(screen.getByText('Loading tier definitions...')).toBeInTheDocument()
+        expect(screen.getByText('Loading tier definitions…')).toBeInTheDocument()
     })
 
     it('renders a card per tier once loaded', async () => {
@@ -54,7 +54,7 @@ describe('UserOverview', () => {
     })
 
     it('sends the bearer token when one is stored', async () => {
-        sessionStorage.setItem('janua_access_token', 'tok-123')
+        localStorage.setItem('janua_access_token', 'tok-123')
         render(<UserOverview />)
         await screen.findByText('guest')
         expect(globalThis.fetch).toHaveBeenCalledWith('/api/tiers', expect.objectContaining({
@@ -122,14 +122,13 @@ describe('UserOverview', () => {
     it('renders nothing when the payload is null', async () => {
         globalThis.fetch = mockFetchResolving(null)
         const { container } = render(<UserOverview />)
-        await waitFor(() => expect(screen.queryByText('Loading tier definitions...')).not.toBeInTheDocument())
+        await waitFor(() => expect(screen.queryByText('Loading tier definitions…')).not.toBeInTheDocument())
         expect(container).toBeEmptyDOMElement()
     })
 
-    it('falls back to a neutral colour for an unknown tier key', async () => {
+    it('shows an unknown tier key as it comes', async () => {
         globalThis.fetch = mockFetchResolving({ enterprise: { max_projects: 9 } })
         render(<UserOverview />)
-        const badge = await screen.findByText('enterprise')
-        expect(badge.className).toContain('text-zinc-500')
+        expect(await screen.findByText('enterprise')).toBeInTheDocument()
     })
 })

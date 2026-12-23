@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import StudioHeader from './StudioHeader'
+import enLocale from '../../locales/en.json'
+import esLocale from '../../locales/es.json'
 
 // Mock dependencies
 vi.mock('../../contexts/system/LanguageProvider', () => ({
@@ -73,6 +75,16 @@ const baseLanguageContext = {
   setLanguage: vi.fn(),
   t: (key) => key,
 }
+
+/** A language context that translates with a real locale file. */
+const realLanguageContext = (language, locale) => ({
+  language,
+  setLanguage: vi.fn(),
+  t: (key, params) => Object.entries(params ?? {}).reduce(
+    (str, [k, v]) => str.replaceAll(`{${k}}`, String(v)),
+    locale[key] ?? key,
+  ),
+})
 
 const basePlatformContext = {
   platformName: '',
@@ -229,7 +241,7 @@ describe('StudioHeader', () => {
       },
     })
     render(<StudioHeader {...defaultProps} />)
-    expect(screen.getByText('Commons')).toBeInTheDocument()
+    expect(screen.getByText('header.commons')).toBeInTheDocument()
   })
 
   // Live on app.yantra4d.com (2026-10-18): gridfinity's badge read
@@ -243,8 +255,23 @@ describe('StudioHeader', () => {
         hyperobject: { domain: 'household' },
       },
     })
+    useLanguage.mockReturnValue(realLanguageContext('en', enLocale))
     render(<StudioHeader {...defaultProps} />)
-    expect(screen.getByText('Commons')).toHaveAttribute('title', 'Domain: household')
+    expect(screen.getByText('Commons')).toHaveAttribute('title', 'Domain: Household')
+  })
+
+  // geo-stab V1 F8: the badge said "Domain: household" in every language.
+  it('says the commons badge domain in the visitor language', () => {
+    useProject.mockReturnValue({
+      ...baseProjectContext,
+      manifest: {
+        project: { name: 'Gridfinity', hyperobject: { is_hyperobject: true } },
+        hyperobject: { domain: 'household' },
+      },
+    })
+    useLanguage.mockReturnValue(realLanguageContext('es', esLocale))
+    render(<StudioHeader {...defaultProps} />)
+    expect(screen.getByText('Procomún')).toHaveAttribute('title', 'Dominio: Hogar')
   })
 
   it('omits the commons badge title when no domain is declared', () => {
@@ -253,7 +280,7 @@ describe('StudioHeader', () => {
       manifest: { project: { name: 'Test Project', hyperobject: { is_hyperobject: true } } },
     })
     render(<StudioHeader {...defaultProps} />)
-    const badge = screen.getByText('Commons')
+    const badge = screen.getByText('header.commons')
     expect(badge).not.toHaveAttribute('title')
     expect(document.body.innerHTML).not.toContain('undefined')
   })
@@ -265,7 +292,9 @@ describe('StudioHeader', () => {
         project: { name: 'Test Project', hyperobject: { is_hyperobject: true, domain: 'hardware' } },
       },
     })
+    useLanguage.mockReturnValue(realLanguageContext('en', enLocale))
     render(<StudioHeader {...defaultProps} />)
+    // Not in the domain vocabulary: no key, so the code is shown as written.
     expect(screen.getByText('Commons')).toHaveAttribute('title', 'Domain: hardware')
   })
 
@@ -361,8 +390,8 @@ describe('StudioHeader', () => {
     const links = screen.getAllByText('nav.projects')
     expect(links.length).toBeGreaterThanOrEqual(1)
     // The mobile link should be an anchor tag
-    const mobileLink = links.find(el => el.tagName === 'A')
-    expect(mobileLink).toBeDefined()
+    const mobileLink = links[0].closest('a')
+    expect(mobileLink).not.toBeNull()
     expect(mobileLink.getAttribute('href')).toBe('/projects')
     globalThis.__resetMediaQueries()
   })
@@ -371,7 +400,7 @@ describe('StudioHeader', () => {
     globalThis.__setMediaQuery('(max-width: 767px)', true)
     render(<StudioHeader {...defaultProps} />)
     // Mobile: overflow menu trigger should be present
-    expect(screen.getByTitle('More actions')).toBeInTheDocument()
+    expect(screen.getByTitle('act.more')).toBeInTheDocument()
     // Desktop buttons like undo/redo should not be directly visible (they're in the dropdown)
     expect(screen.queryByTitle('act.undo')).not.toBeInTheDocument()
     globalThis.__resetMediaQueries()

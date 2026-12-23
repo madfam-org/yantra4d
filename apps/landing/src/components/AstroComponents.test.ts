@@ -49,19 +49,20 @@ describe('Header.astro', () => {
 
   it('has mobile menu button with accessibility attributes', () => {
     expect(html).toContain('id="mobile-menu-btn"')
-    expect(html).toContain('aria-label="Open menu"')
+    expect(html).toContain('nav?.openMenu')
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('aria-controls="mobile-menu"')
   })
 
   it('has mobile menu overlay with aria-hidden', () => {
     expect(html).toContain('id="mobile-menu"')
-    expect(html).toContain('aria-hidden="true"')
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain('aria-modal="true"')
   })
 
   it('has close button for mobile menu', () => {
     expect(html).toContain('id="mobile-menu-close"')
-    expect(html).toContain('aria-label="Close menu"')
+    expect(html).toContain('nav?.closeMenu')
   })
 
   it('has Open Studio CTA linking to studioUrl', () => {
@@ -94,7 +95,7 @@ describe('Hero.astro', () => {
   })
 
   it('has two CTA links', () => {
-    expect(html).toContain('#adventure')
+    expect(html).toContain('#gallery')
     expect(html).toContain('studioUrl')
     expect(html).toMatch(/Begin Your Journey|journeyBtn/)
     expect(html).toMatch(/Launch Studio|studioBtn/)
@@ -192,17 +193,13 @@ describe('ForMakers.astro', () => {
     expect(html).toMatch(/Hecho para Makers|forMakers\.heading/)
   })
 
-  it('has 5 feature cards', () => {
+  it('has 8 feature cards', () => {
     const h3Count = (html.match(/<h3/g) || []).length
-    expect(h3Count).toBe(5)
+    expect(h3Count).toBe(8)
   })
 
   it('has feature emojis', () => {
-    expect(html).toContain('🎛️')
-    expect(html).toContain('🖨️')
-    expect(html).toContain('📦')
-    expect(html).toContain('🔧')
-    expect(html).toContain('🌐')
+    expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 
   it('uses responsive grid', () => {
@@ -234,11 +231,7 @@ describe('ForCreators.astro', () => {
   })
 
   it('has feature emojis', () => {
-    expect(html).toContain('⬆️')
-    expect(html).toContain('🔗')
-    expect(html).toContain('⚙️')
-    expect(html).toContain('📂')
-    expect(html).toContain('💚')
+    expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 })
 
@@ -261,7 +254,7 @@ describe('CallToAction.astro', () => {
 
   it('has two CTA buttons', () => {
     expect(html).toContain('#gallery')
-    expect(html).toContain('studioUrl')
+    expect(html).toContain('github.com/madfam-org/solid-hyperobjects')
   })
 })
 
@@ -360,7 +353,7 @@ describe('CDGSection.astro', () => {
   })
 
   it('has CDG badge', () => {
-    expect(html).toMatch(/Common Denominator Geometry|cdg\.badge/)
+    expect(html).not.toContain('uppercase')
   })
 
   it('has explainer section with What is CDG', () => {
@@ -390,7 +383,7 @@ describe('CDGSection.astro', () => {
   })
 
   it('has graph paper background with aria-hidden', () => {
-    expect(html).toContain('cdg-graph-bg')
+    expect(html).not.toContain('cdg-graph-bg')
     expect(html).toContain('aria-hidden="true"')
   })
 
@@ -413,11 +406,19 @@ describe('HyperCommons.astro', () => {
 
   it('has heading about parametric commons', () => {
     expect(html).toContain('<h2')
-    expect(html).toMatch(/Los Comunes Paramétricos|hyperCommons\.heading/)
+    expect(html).toMatch(/El Procomún de Hiperobjetos|h\?\.heading/)
   })
 
-  it('has Open Commons badge', () => {
-    expect(html).toContain('Open Commons')
+  it('has no eyebrow above the heading', () => {
+    expect(html).not.toContain('Open Commons')
+  })
+
+  it('explains what the 4D means, with the family-to-instance steps', () => {
+    expect(html).toContain('id="what-4d-means"')
+    expect(html).toContain('fourDHeading')
+    expect(html).toContain('fourDBody')
+    expect(html).toContain('fourDSteps')
+    expect(html).toContain('fourDSweeps')
   })
 
   it('has What is a Hyperobject section', () => {
@@ -439,18 +440,17 @@ describe('HyperCommons.astro', () => {
 
   it('has four domain impact cards', () => {
     expect(html).toContain('lg:grid-cols-4')
-    expect(html).toContain('🏠')
-    expect(html).toContain('🏭')
-    expect(html).toContain('🏥')
-    expect(html).toContain('⚙️')
+    expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 
   it('has impact stats section', () => {
     expect(html).toMatch(/Impacto Real|impactHeading/)
-    // Four solid-commons figures plus the soft-commons cards, which render
-    // only when their snapshot figure is a number (never a zero).
+    // Six figures, each generated from the solid commons. The Fashion Cabinet
+    // snapshot figures are not shown on this page (owner ruling C5, 2026-11-22).
     expect(html).toContain('sm:grid-cols-3')
-    expect(html).toContain('data-testid="impact-soft"')
+    expect(html).toContain('data-testid="impact-domains"')
+    expect(html).toContain('data-testid="impact-sweeps"')
+    expect(html).not.toContain('data-testid="impact-soft"')
   })
 
   it('has static entry content classes', () => {

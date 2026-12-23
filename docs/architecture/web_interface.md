@@ -318,7 +318,7 @@ src/
 │   └── ThemeProvider.jsx          # Light/Dark/System theme
 ├── hooks/
 │   ├── useRender.ts               # Render orchestration: generate, cancel (including on pagehide/unmount and when a new render supersedes one), cache, confirm
-│   ├── useParameterPreviewCache.js # Idle pre-render of min/max param variants into IDB cache
+│   ├── useParameterPreviewCache.js # min/max param variants from the IDB cache; background renders only on an unlimited budget
 │   ├── useConstraints.js          # Manifest constraint evaluation (rule + severity + applies_to)
 │   ├── useImageExport.js          # PNG snapshot export for camera views
 │   ├── useLocalStoragePersistence.js # Debounced localStorage sync
@@ -451,7 +451,7 @@ Access: http://localhost:3000 (frontend) / http://localhost:5000 (backend)
 | `OPENSCAD_PATH` | `/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD` | Path to OpenSCAD binary |
 | `LIBS_DIR` | `libs/` (at repo root) | Directory containing global OpenSCAD libraries (BOSL2, NopSCADlib, etc.) |
 | `OPENSCADPATH` | value of `LIBS_DIR` | OpenSCAD library search path, injected into render subprocesses |
-| `VERIFY_SCRIPT` | `../../tests/verify_design.py` | Path to verification script |
+| `VERIFY_SCRIPT` | `apps/api/tests/scripts/verify_design.py` | Path to verification script |
 | `FLASK_DEBUG` | `false` | Enable Flask debug mode |
 | `PORT` | `5000` | Backend server port |
 | `HOST` | `0.0.0.0` | Backend bind address |

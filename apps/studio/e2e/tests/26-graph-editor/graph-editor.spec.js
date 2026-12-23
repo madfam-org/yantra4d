@@ -63,8 +63,7 @@ async function connect(page, source, target, socket) {
   await page.locator('.react-flow__controls-fitview').click()
   const from = page.locator(`.react-flow__handle[data-nodeid="${source}"][data-handleid="out"]`)
   const to = page.locator(`.react-flow__handle[data-nodeid="${target}"][data-handleid="${socket}"]`)
-  const start = await centreOf(from)
-  await page.mouse.move(start.x, start.y)
+  await from.hover() // waits for "fit view" to stop moving the handle, so the press lands on it
   await page.mouse.down()
   await expect(async () => {
     const aim = await centreOf(to)

@@ -101,7 +101,7 @@ jobs:
   # PR base (the `base` input below is documented as ignored for that event), so
   # no checkout is needed; on `push` it runs git against the commit named by
   # `base`, so the repository has to be on disk. `github.event.before` is that
-  # commit — paths-filter v3.0.4 accepts a commit SHA as `base` and diffs
+  # commit — paths-filter accepts a commit SHA as `base` and diffs
   # directly against it.
   #
   # Fail-closed is unchanged and is the whole safety story: a push whose
@@ -159,9 +159,8 @@ jobs:
         if: >-
           github.event_name == 'pull_request' ||
           (github.event_name == 'push' && steps.base.outputs.usable == 'true')
-        # Pinned to the commit the v3 tag resolves to (v3.0.4). deploy.yml still
-        # tracks the mutable `v3` tag; pinning is the direction to move in, not a
-        # disagreement with that job.
+        # Pinned to a release's commit, never to a mutable tag. deploy.yml pins
+        # the same one.
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           # Ignored on pull_request (the action uses the PR base via the API);

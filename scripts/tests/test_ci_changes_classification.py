@@ -254,5 +254,6 @@ def test_no_job_that_can_be_skipped_reads_the_digest_bump():
 
 
 def test_the_action_stays_pinned_to_a_commit():
-    assert re.search(r"uses: dorny/paths-filter@[0-9a-f]{40} # v3\.0\.4",
-                     step("Filter changed paths"))
+    """Any release will do; a tag or branch in place of the commit will not."""
+    assert re.search(r"uses: dorny/paths-filter@[0-9a-f]{40} # v\d+\.\d+\.\d+$",
+                     step("Filter changed paths"), re.M)

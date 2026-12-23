@@ -9,7 +9,11 @@ interface Props {
 
 const { lang = 'es', t } = Astro.props;
 const studioUrl = STUDIO_URL;
-const switchLang = lang === 'es' ? { label: 'English', href: '/en/' } : { label: 'Español', href: '/' };
+// The same page in the other language, not that language's home.
+const path = Astro.url.pathname.replace(/^\/en(?=\/|$)/, '') || '/';
+const switchLang = lang === 'es'
+  ? { label: 'English', lang: 'en', href: `/en${path}` }
+  : { label: 'Español', lang: 'es', href: path };
 // Concept routes are mirrored per locale; without the prefix an English
 // visitor following the nav landed on the Spanish page.
 const base = lang === 'en' ? '/en' : '';
@@ -18,22 +22,23 @@ const base = lang === 'en' ? '/en' : '';
 <header class="fixed top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-sm pt-safe">
   <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
     <a href={lang === 'en' ? '/en/' : '/'} class="text-xl font-bold tracking-tight">Yantra4D</a>
-    <nav class="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-      <a href={`${base}/concepts/hyperobjects/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.concepts?.hyperobjects?.title ?? 'Hyperobjects'}</a>
+    <nav aria-label={t?.nav?.main ?? 'Principal'} class="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+      <a href={`${base}/concepts/hyperobjects/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.concepts?.hyperobjects?.title ?? 'Hiperobjetos'}</a>
       <a href={`${base}/concepts/common-denominator/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav?.cdg ?? 'CDG'}</a>
-      <a href={`${base}/concepts/commons/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav?.commons ?? 'Commons'}</a>
+      <a href={`${base}/concepts/commons/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav?.commons ?? 'Procomún'}</a>
       <a href={lang === 'en' ? '/en/#gallery' : '/#gallery'} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav.gallery ?? 'Galería'}</a>
-      <a href={switchLang.href} class="min-h-[44px] flex items-center hover:text-foreground transition-colors font-medium">{switchLang.label}</a>
+      <a href={switchLang.href} lang={switchLang.lang} hreflang={switchLang.lang} class="min-h-[44px] flex items-center hover:text-foreground transition-colors font-medium">{switchLang.label}</a>
     </nav>
     <div class="flex items-center gap-2">
       <button
         id="mobile-menu-btn"
         class="md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-foreground"
-        aria-label="Open menu"
+        aria-label={t?.nav?.openMenu ?? 'Abrir menú'}
+        type="button"
         aria-expanded="false"
         aria-controls="mobile-menu"
       >
-        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+        <svg aria-hidden="true" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
         </svg>
       </button>
@@ -49,26 +54,29 @@ const base = lang === 'en' ? '/en' : '';
 
 <div
   id="mobile-menu"
-  class="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-background/95 backdrop-blur-sm p-6 pt-safe pb-safe hidden"
-  aria-hidden="true"
+  class="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-background p-6 pt-safe pb-safe hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-label={t?.nav?.menu ?? 'Menú'}
 >
   <div class="flex justify-end">
     <button
       id="mobile-menu-close"
       class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-foreground"
-      aria-label="Close menu"
+      aria-label={t?.nav?.closeMenu ?? 'Cerrar menú'}
+      type="button"
     >
-      <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+      <svg aria-hidden="true" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
       </svg>
     </button>
   </div>
-  <nav class="flex flex-col items-center gap-6 mt-12 phone-landscape:mt-8 text-lg text-muted-foreground">
-      <a href={`${base}/concepts/hyperobjects/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.concepts?.hyperobjects?.title ?? 'Hyperobjects'}</a>
+  <nav aria-label={t?.nav?.main ?? 'Principal'} class="flex flex-col items-center gap-6 mt-12 phone-landscape:mt-8 text-lg text-muted-foreground">
+      <a href={`${base}/concepts/hyperobjects/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.concepts?.hyperobjects?.title ?? 'Hiperobjetos'}</a>
       <a href={`${base}/concepts/common-denominator/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav?.cdg ?? 'CDG'}</a>
-      <a href={`${base}/concepts/commons/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav?.commons ?? 'Commons'}</a>
+      <a href={`${base}/concepts/commons/`} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav?.commons ?? 'Procomún'}</a>
       <a href={lang === 'en' ? '/en/#gallery' : '/#gallery'} class="min-h-[44px] flex items-center hover:text-foreground transition-colors">{t?.nav.gallery ?? 'Galería'}</a>
-      <a href={switchLang.href} class="min-h-[44px] flex items-center hover:text-foreground transition-colors font-medium">{switchLang.label}</a>
+      <a href={switchLang.href} lang={switchLang.lang} hreflang={switchLang.lang} class="min-h-[44px] flex items-center hover:text-foreground transition-colors font-medium">{switchLang.label}</a>
     <a
       href={studioUrl}
       class="rounded-md bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 min-h-[44px] flex items-center"
@@ -83,22 +91,36 @@ const base = lang === 'en' ? '/en' : '';
   const menu = document.getElementById('mobile-menu');
   const closeBtn = document.getElementById('mobile-menu-close');
 
+  const isOpen = () => !!menu && !menu.classList.contains('hidden');
+
   function openMenu() {
     menu?.classList.remove('hidden');
-    menu?.setAttribute('aria-hidden', 'false');
     menuBtn?.setAttribute('aria-expanded', 'true');
+    document.documentElement.style.overflow = 'hidden';
+    closeBtn?.focus();
   }
 
-  function closeMenu() {
+  function closeMenu(returnFocus = true) {
+    if (!isOpen()) return;
     menu?.classList.add('hidden');
-    menu?.setAttribute('aria-hidden', 'true');
     menuBtn?.setAttribute('aria-expanded', 'false');
+    document.documentElement.style.overflow = '';
+    if (returnFocus) menuBtn?.focus();
   }
 
   menuBtn?.addEventListener('click', openMenu);
-  closeBtn?.addEventListener('click', closeMenu);
-  menu?.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+  closeBtn?.addEventListener('click', () => closeMenu());
+  menu?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => closeMenu(false)));
+  // The menu only exists below `md`; leaving it open would lock the desktop page.
+  window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => { if (e.matches) closeMenu(false); });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !menu?.classList.contains('hidden')) closeMenu();
+    if (!isOpen()) return;
+    if (e.key === 'Escape') closeMenu();
+    if (e.key !== 'Tab') return;
+    const stops = menu!.querySelectorAll<HTMLElement>('a[href], button');
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 </script>

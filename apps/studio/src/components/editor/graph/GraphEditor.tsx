@@ -311,7 +311,7 @@ function GraphEditorInner(props: GraphEditorProps) {
             {t('graph.save')}
           </Button>
         )}
-        <span className={`ml-auto text-[10px] ${props.saveStatus === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
+        <span className={`ml-auto text-[10px] ${props.saveStatus === 'error' ? 'text-destructive-readable' : 'text-muted-foreground'}`}
           role="status" data-testid="graph-save-status">
           {props.saveBlockedReason ?? statusText}
         </span>
@@ -330,7 +330,7 @@ function GraphEditorInner(props: GraphEditorProps) {
         </div>
       )}
       {notice && (
-        <div className="flex items-center gap-2 border-b border-border bg-destructive/10 px-3 py-1 text-[11px] text-destructive" role="alert">
+        <div className="flex items-center gap-2 border-b border-border bg-destructive/10 px-3 py-1 text-[11px] text-destructive-readable" role="alert">
           {notice}
           <button type="button" className="ml-auto underline" onClick={() => setNotice(null)}>{t('graph.dismiss')}</button>
         </div>

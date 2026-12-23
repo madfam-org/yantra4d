@@ -46,7 +46,7 @@ export class StudioViewerPage extends BasePage {
     this.progressText = page.locator('.text-muted-foreground', { hasText: '%' })
     // Also duplicated across the desktop and mobile layout trees: 4 in the
     // DOM, 1 visible. Same reason as the console above.
-    this.axesToggle = page.locator('button:visible', { hasText: /⊞|⊟/ })
+    this.axesToggle = page.locator('[data-testid="axes-toggle"]:visible')
     // 4 in the DOM, same double-mount as the console and the axes toggle above.
     this.animationToggle = page.locator('[data-testid="animation-toggle"]:visible').first()
   }

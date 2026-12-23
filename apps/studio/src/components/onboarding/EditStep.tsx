@@ -34,7 +34,7 @@ export default function EditStep({ manifest, setManifest, onBack, onNext, t }: E
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <div className="text-lg font-semibold">{t("onboard.edit_title")}</div>
+        <h1 className="text-lg font-semibold">{t("onboard.edit_title")}</h1>
         <button
           type="button"
           className="text-xs text-muted-foreground hover:text-foreground underline min-h-[44px]"
@@ -63,7 +63,7 @@ export default function EditStep({ manifest, setManifest, onBack, onNext, t }: E
             aria-invalid={!!jsonError}
           />
           {jsonError && (
-            <p className="text-xs text-destructive mt-1">{jsonError}</p>
+            <p className="text-xs text-destructive-readable mt-1">{jsonError}</p>
           )}
         </div>
       ) : (

@@ -8,6 +8,9 @@ export default {
         './src/**/*.{js,jsx}',
         // Also scan studio's shared shadcn components
         '../studio/src/components/ui/**/*.{js,jsx}',
+        // The Janua sign-in ships as TypeScript source and is styled by its
+        // host: unscanned, its layout utilities were never generated.
+        './node_modules/@janua/ui/src/**/*.{ts,tsx}',
     ],
     theme: {
         screens: {
@@ -35,11 +38,13 @@ export default {
                 foreground: 'hsl(var(--foreground))',
                 card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
                 popover: { DEFAULT: 'hsl(var(--popover))', foreground: 'hsl(var(--popover-foreground))' },
-                primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+                primary: { DEFAULT: 'hsl(var(--primary) / <alpha-value>)', readable: 'hsl(var(--primary-readable))', foreground: 'hsl(var(--primary-foreground))' },
                 secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
                 muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
                 accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
-                destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
+                destructive: { DEFAULT: 'hsl(var(--destructive) / <alpha-value>)', foreground: 'hsl(var(--destructive-foreground))', readable: 'hsl(var(--destructive-readable) / <alpha-value>)' },
+                warning: 'hsl(var(--warning-readable) / <alpha-value>)',
+                success: 'hsl(var(--success-readable) / <alpha-value>)',
                 border: 'hsl(var(--border))',
                 input: 'hsl(var(--input))',
                 ring: 'hsl(var(--ring))',

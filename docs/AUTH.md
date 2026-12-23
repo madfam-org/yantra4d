@@ -715,12 +715,11 @@ Studio's in one way: the admin handles the return on a path, so its redirect
 URIs are `https://admin.yantra4d.com/auth/callback` and
 `http://localhost:5174/auth/callback`.
 
-**The client is not registered yet.** To register it: add a `yantra4d-admin`
-platform to enclii's `config/ecosystem-oidc-provision.yaml`, run
-`enclii secrets provision oidc --platform yantra4d-admin --reason "..."` under
-the operator's Enclii admin session, and pin the id it returns as
-`spec.client_id` in both files. While the pin is missing the admin's image
-build fails, and `deploy.yml` commits no digests when any app's build fails.
+The client was registered on 2026-12-23 with
+`enclii secrets provision oidc --platform yantra4d-admin` under the operator's
+Enclii admin session. Its id is pinned in the manifest and in enclii's
+`config/ecosystem-oidc-provision.yaml`. Without the pin the admin's image build
+fails, and `deploy.yml` commits no digests when any app's build fails.
 
 Until December 2026 the login page embedded `@janua/ui`'s form. Its Google,
 GitHub and Janua buttons opened `/api/v1/auth/oauth/<provider>`, which is a 404;

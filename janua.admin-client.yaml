@@ -8,12 +8,12 @@
 #
 #   enclii secrets provision oidc --platform yantra4d-admin --reason "..."
 #
-# NOT REGISTERED YET. deploy.yml used to carry an id written in by hand, which
-# Janua answered on 2026-12-22 with `400 invalid_client: Unknown client_id`, so nobody
-# could sign in. Pin the id the command returns as `spec.client_id` here and in
-# the registry entry. deploy.yml reads it through
-# `scripts/qa/check_janua_client.py --client admin`, which fails the admin's
-# build while there is no pin.
+# THE client_id IS PINNED. Janua minted it on the first provision run
+# (2026-12-23), and the enclii registry entry pins the same id, so a re-run
+# reconciles instead of creating a twin. It replaces an id written by hand into
+# deploy.yml that Janua did not know (`400 invalid_client`), so nobody could
+# sign in. deploy.yml reads this one through
+# `scripts/qa/check_janua_client.py --client admin`.
 #
 # REDIRECT URI: the admin handles the return on /auth/callback (App.jsx), so
 # unlike the Studio its URI has that path. Janua matches it byte for byte.
@@ -22,6 +22,7 @@ kind: OAuthClient
 metadata:
   name: yantra4d-admin
 spec:
+  client_id: jnc_bVjnilgc_sVtIeDD3ZV7QFVqhemMdgQp
   # The audience the API validates on every token (docs/AUTH.md → Audience).
   audience: yantra4d-api
   description: Yantra4D admin panel (admin.yantra4d.com) — public PKCE login client

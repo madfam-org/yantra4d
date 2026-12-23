@@ -14,8 +14,15 @@ colors:
   zinc-quiet-text-dark: "hsl(240 5% 64.9%)"
   zinc-rule: "hsl(240 5.9% 87%)"
   zinc-field: "hsl(240 5.9% 90%)"
-  alarm-red: "hsl(0 84.2% 60.2%)"
+  alarm-red: "hsl(0 72.2% 50.6%)"
   alarm-red-dark: "hsl(0 62.8% 30.6%)"
+  alarm-red-readable-light: "hsl(0 72% 41%)"
+  alarm-red-readable-dark: "hsl(0 84% 74%)"
+  caution-readable-light: "hsl(32 95% 28%)"
+  caution-readable-dark: "hsl(43 90% 60%)"
+  pass-readable-light: "hsl(142 72% 25%)"
+  pass-readable-dark: "hsl(142 60% 55%)"
+  render-plate: "hsl(80 12% 95%)"
   near-white: "hsl(0 0% 98%)"
 typography:
   title:
@@ -159,7 +166,12 @@ blue in dark mode; status colours are not yet tokens.
 ### Tertiary
 
 - **Alarm Red** (`--destructive`): destructive buttons and error fills, usually at 10–15 %
-  opacity behind red text.
+  opacity behind `destructive-readable` text.
+- **Status text** (`--destructive-readable`, `--warning-readable`, `--success-readable`): the
+  words and icons of an error, a caution and a pass. In Tailwind: `text-destructive-readable`,
+  `text-warning`, `text-success`. Never a fill for near-white text.
+- **Render Plate** (`--plate`): the light ground the cartridge renders are shot on, the same in
+  both themes. A thumbnail frame uses it so a whole 4:3 render sits on one plate, uncropped.
 - **Chart 1–5**: five chart hues per theme, used by the analysis overlays.
 
 ### Named Rules
@@ -167,15 +179,13 @@ blue in dark mode; status colours are not yet tokens.
 **The Readable Accent Rule.** Accent-coloured text below 24 px uses `primary-readable`, never
 `primary`. The landing enforces it; the Studio must too.
 
-**The Token-Only Rule.** New UI colours come from the token file. The Studio today hard-codes
-yellow, green, amber, purple and blue utility colours for warnings, success and tier badges
-(about 40 uses) and raw hex in the viewer overlays; that is recorded drift, not precedent.
-Warning, success and info need tokens before the generated configurator ships (see
-`docs/architecture/graph-generated-surfaces.md`).
+**The Token-Only Rule.** New UI colours come from the token file. Warnings, success and errors
+use the status tokens above; the viewer's in-scene overlays still carry raw hex, which is
+recorded drift, not precedent. An "info" status needs a token before the generated
+configurator ships (see `docs/architecture/graph-generated-surfaces.md`).
 
-**The Error Text Rule.** Error and constraint text must clear 4.5:1. `--destructive` used as
-text measures 3.76:1 on the light background and 1.99:1 on the dark one, so it is a fill, not
-a text colour, until a readable error token exists (the same pattern as `primary-readable`).
+**The Error Text Rule.** Error and constraint text must clear 4.5:1. `--destructive` is a fill:
+as text it fails on the dark background, so words use `--destructive-readable`.
 `apps/studio/src/test/tokenContrast.test.ts` holds the measured pairs.
 
 ## Typography

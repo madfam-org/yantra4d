@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react'
-import { LayoutDashboard, ExternalLink, Menu, X, User, BarChart3, Cpu, Users } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { LayoutDashboard, ExternalLink, Menu, X, User, LogOut, BarChart3, Cpu, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import ProjectList from './projects/ProjectList'
@@ -7,8 +7,6 @@ import TablacoLinkPanel from './projects/TablacoLinkPanel'
 import AnalyticsDashboard from './analytics/AnalyticsDashboard'
 import RenderQueuePanel from './renders/RenderQueuePanel'
 import UserOverview from './users/UserOverview'
-
-const UserProfile = lazy(() => import('@janua/react-sdk').then(m => ({ default: m.UserProfile })))
 
 const VIEWS = [
     { id: 'projects', label: 'Projects', icon: LayoutDashboard },
@@ -93,16 +91,16 @@ export default function AdminShell({ auth }) {
 
                 {/* Footer */}
                 <div className="flex items-center gap-2 border-t border-border p-3">
-                    {isProd ? (
-                        <Suspense fallback={<div className="h-8 w-8 rounded-full bg-muted animate-pulse mr-2" />}>
-                            <UserProfile showManageAccount={false} />
-                        </Suspense>
-                    ) : (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-                            <User className="h-4 w-4" />
-                        </div>
-                    )}
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                        <User className="h-4 w-4" aria-hidden="true" />
+                    </div>
                     <span className="flex-1 truncate text-xs text-muted-foreground">{auth.user?.email}</span>
+                    {isProd && (
+                        <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={auth.signOut}>
+                            <LogOut className="h-4 w-4" aria-hidden="true" />
+                            <span className="sr-only">Sign out</span>
+                        </Button>
+                    )}
                 </div>
             </aside>
 

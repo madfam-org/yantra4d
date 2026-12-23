@@ -471,7 +471,12 @@ jobs:
       - name: Audit build tooling (advisory)
         run: npm audit --audit-level=high --legacy-peer-deps || true
       - run: npm run lint
+      # With sign-in on, as deploy.yml builds it. Off (the local default), the
+      # bundler drops every line of sign-in code and the check below would be
+      # looking at a bundle nobody ships.
       - run: npm run build
+        env:
+          VITE_AUTH_ENABLED: "true"
       # Assert the production auth endpoint was baked into the bundle. This
       # replaces a status probe pinned to a hashed asset filename, which 404'd
       # after the next build and silently stopped checking anything.
@@ -979,12 +984,13 @@ jobs:
       - name: Validate Project Manifests
         run: python3 scripts/qa/validate_manifests.py
 
-      # The Studio's Janua client is declared in janua.client.yaml and applied
-      # by the ecosystem provisioner; several ways it can be wrong (a redirect
-      # that is not the origin deploy.yml sends, a confidential flag on a
+      # The Studio's and the admin's Janua clients are declared in
+      # janua.client.yaml and janua.admin-client.yaml and applied by the
+      # ecosystem provisioner; several ways they can be wrong (a redirect
+      # that is not the one deploy.yml sends, a confidential flag on a
       # browser client, a three-segment scope, a malformed pin) are otherwise
       # rejected only by Janua's server-side validator, after review and merge.
-      - name: Janua client manifest matches deploy.yml
+      - name: Janua client manifests match deploy.yml
         run: |
           pip install --quiet pyyaml
           python3 scripts/qa/check_janua_client.py

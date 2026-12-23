@@ -9,12 +9,6 @@ vi.mock('./projects/TablacoLinkPanel', () => ({
     default: () => <div data-testid="tablaco-link-panel">TablacoLinkPanel</div>,
 }))
 
-// Mock Janua SDK — both named export and default for lazy() dynamic import
-vi.mock('@janua/react-sdk', () => ({
-    default: { UserProfile: () => <div data-testid="user-profile">User</div> },
-    UserProfile: () => <div data-testid="user-profile">User</div>,
-}))
-
 // Mock Shadcn UI
 vi.mock('@/components/ui/button', () => ({
     Button: ({ children, ref, ...props }) => <button ref={ref} {...props}>{children}</button>,
@@ -30,6 +24,7 @@ vi.mock('lucide-react', () => ({
     Menu: (props) => <span {...props} />,
     X: (props) => <span {...props} />,
     User: (props) => <span {...props} />,
+    LogOut: (props) => <span {...props} />,
     BarChart3: (props) => <span {...props} />,
     Cpu: (props) => <span {...props} />,
     Users: (props) => <span {...props} />,
@@ -88,11 +83,18 @@ describe('AdminShell', () => {
         expect(screen.getByText('Admin')).toBeInTheDocument()
     })
 
-    it('renders UserProfile component or its suspense fallback', () => {
+    it('offers no sign-out in the local dev bypass', () => {
         render(<AdminShell auth={defaultAuth} />)
-        // UserProfile is lazy-loaded; verify the Suspense boundary renders
-        const sidebar = screen.getByRole('complementary')
-        expect(sidebar).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+    })
+
+    it('signs out from the sidebar in production', () => {
+        vi.stubEnv('VITE_AUTH_ENABLED', 'true')
+        const signOut = vi.fn()
+        render(<AdminShell auth={{ ...defaultAuth, signOut }} />)
+        fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+        expect(signOut).toHaveBeenCalledTimes(1)
+        vi.unstubAllEnvs()
     })
 
     it('highlights active nav item with aria-current', () => {

@@ -2,11 +2,7 @@ import { useState, useEffect } from 'react'
 import { Copy, Check, ExternalLink, AlertCircle, RefreshCw, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-
-function authHeaders() {
-    const token = sessionStorage.getItem('janua_access_token')
-    return token ? { Authorization: `Bearer ${token}` } : {}
-}
+import { authHeaders } from '../../lib/adminAuth'
 
 export default function TablacoLinkPanel() {
     const [data, setData] = useState(null)

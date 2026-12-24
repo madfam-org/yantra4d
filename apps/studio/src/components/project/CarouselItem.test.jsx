@@ -12,7 +12,7 @@ vi.mock('@react-three/drei', () => ({
     Image: (props) => {
         // drei's <Image> throws when its texture cannot be loaded
         if (props.url.includes('missing')) throw new Error(`Could not load ${props.url}: undefined`)
-        return <div data-testid="drei-image" data-url={props.url} />
+        return <div data-testid="drei-image" data-url={props.url} data-turn={props.rotation?.[1] ?? 0} />
     },
     useGLTF: () => ({ scene: null }),
 }))
@@ -106,17 +106,24 @@ describe('CarouselItem', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const error = vi.spyOn(console, 'error').mockImplementation(() => {})
         const broken = { ...MOCK_PROJECT, slug: 'ab-drive', thumbnail: '/projects/missing.webp' }
-        const { queryByTestId } = render(
+        const { getAllByTestId } = render(
             <>
                 <CarouselItem project={broken} position={[4, 0, 0]} gap={4} />
                 <CarouselItem project={{ ...MOCK_PROJECT, slug: 'ok' }} position={[8, 0, 0]} gap={4} />
             </>
         )
         // The broken item renders nothing; its neighbour still renders its thumbnail.
-        expect(queryByTestId('drei-image')).toHaveAttribute('data-url', '/thumbs/test.png')
+        expect(new Set(getAllByTestId('drei-image').map(image => image.dataset.url))).toEqual(new Set(['/thumbs/test.png']))
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('ab-drive'), expect.stringContaining('missing.webp'))
         warn.mockRestore()
         error.mockRestore()
+    })
+
+    it('has a back, so the turning card never leaves an empty place', () => {
+        const { getAllByTestId } = render(<CarouselItem project={MOCK_PROJECT} position={[0, 0, 0]} gap={4} />)
+        const sides = getAllByTestId('drei-image')
+        expect(sides.map(side => side.dataset.url)).toEqual(['/thumbs/test.png', '/thumbs/test.png'])
+        expect(sides.map(side => Number(side.dataset.turn))).toEqual([0, Math.PI])
     })
 
     it('live-renders only with a real mode id (catalog records carry none)', () => {

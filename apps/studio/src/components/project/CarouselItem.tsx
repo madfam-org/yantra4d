@@ -67,6 +67,13 @@ class CarouselAssetBoundary extends Component<CarouselAssetBoundaryProps, { fail
     }
 }
 
+/** The picture on both sides: the active card turns all the way round, and one plane has no back. */
+function ThumbnailCard({ url }: { url: string }) {
+    return [0, Math.PI].map(turn => (
+        <Image key={turn} url={url} rotation={[0, turn, 0]} transparent opacity={1} scale={[3, 2]} radius={0.1} />
+    ))
+}
+
 export default function CarouselItem({ project, position, gap }: CarouselItemProps) {
     const groupRef = useRef<THREE.Group>(null)
     const [isActive, setIsActive] = useState(false)
@@ -129,13 +136,7 @@ export default function CarouselItem({ project, position, gap }: CarouselItemPro
             {/* If Not Active, show highly optimized Thumbnail Plane */}
             {((!isActive || !liveMode) && project.thumbnail) && (
                 <CarouselAssetBoundary key={`thumb:${project.thumbnail}`} slug={project.slug}>
-                    <Image
-                        url={project.thumbnail}
-                        transparent
-                        opacity={1}
-                        scale={[3, 2]}
-                        radius={0.1}
-                    />
+                    <ThumbnailCard url={project.thumbnail} />
                 </CarouselAssetBoundary>
             )}
 

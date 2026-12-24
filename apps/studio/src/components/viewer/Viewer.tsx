@@ -32,7 +32,7 @@ import ViewerPerformance, { CompileGate, InvalidateOnCommit, KeepRendering } fro
 import { stressColours, type StressMap } from '../../lib/stressMap'
 import { MAX_DPR, useRenderScale } from '../../lib/viewerQuality'
 import type { GhostVariants } from './GhostGeometryOverlay'
-import { partGrain, type LookGrain, type MaterialLook } from '../../lib/materialLooks'
+import { partGrain, PLAIN_SURFACE, type LookGrain, type MaterialLook } from '../../lib/materialLooks'
 import { PRERENDERED_PREVIEW_PART } from '../../lib/prerenderedPreview'
 import { PREVIEW_CREASE_ANGLE_DEG, RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
 
@@ -196,6 +196,10 @@ const Model = ({ url, isGlb, partType, color, wireframe, look, grain, onGeometry
                         mesh.material.color.set(color)
                     }
 
+                    // Our GLBs carry no material, and glTF reads that as bare metal: the part came out
+                    // nearly black, while the same part sent as an STL was light.
+                    mesh.material.setValues(PLAIN_SURFACE)
+
                     const isHighlight = highlightMode === 'highlight'
                     const isPreviewGltf = highlightMode === 'preview'
                     mesh.material.emissive.set(isHighlight ? color : isPreviewGltf ? '#f59e0b' : '#000000')
@@ -277,9 +281,8 @@ const Model = ({ url, isGlb, partType, color, wireframe, look, grain, onGeometry
         <mesh geometry={geom}>
             <meshStandardMaterial
                 key={`${wireframe}-${highlightMode}`}
+                {...PLAIN_SURFACE}
                 color={color}
-                roughness={0.5}
-                metalness={0.1}
                 transparent={wireframe || isGhost}
                 opacity={opacity}
                 emissive={emissive}

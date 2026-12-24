@@ -282,3 +282,89 @@ describe('with auth disabled (local use)', () => {
     expect(renderParts).toHaveBeenCalledTimes(1)
   })
 })
+
+// Settings can move on while a render runs, without starting another one: back
+// to a model the page still holds, or to a mode whose render waits for Generate.
+describe('a render that finishes after the settings moved on', () => {
+  const twoModes = { ...cadquery, modes: [{ id: 'bin', parts: ['bin'] }, { id: 'lid', parts: ['lid'] }] }
+  const shown = result => result.current.parts.map(p => p.url)
+  let held
+
+  beforeEach(() => {
+    held = []
+    renderParts.mockImplementation((mode, params, manifest, { abortSignal }) => new Promise((resolve, reject) => {
+      held.push({ params, abortSignal, finish: url => settle(() => resolve([{ type: mode, url }])) })
+      abortSignal.addEventListener('abort', () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })))
+    }))
+  })
+
+  async function openAs(manifest, tier, limits) {
+    const hook = open(manifest)
+    await settle(() => { me.resolve(ok({ tier, limits })); tiers.resolve(ok(TIERS)) })
+    await advance(1000)
+    return hook
+  }
+  const setSize = (result, size) => settle(() => result.current.setParams(p => ({ ...p, size })))
+
+  it('leaves the model of the selected settings on the stage', async () => {
+    const { result } = await openAs(openscad, 'guest', GUEST)
+    await held[0].finish('/20.glb')
+    await advance(1000)
+    await setSize(result, 21)
+    await advance(1000)
+    expect(held).toHaveLength(2)
+
+    await setSize(result, 20)
+    await advance(1000)
+    await held[1].finish('/21.glb')
+    await advance(1000)
+    expect(result.current.params.size).toBe(20)
+    expect(shown(result)).toEqual(['/20.glb'])
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('keeps the finished model for when its settings are selected again', async () => {
+    const { result } = await openAs(openscad, 'guest', GUEST)
+    await held[0].finish('/20.glb')
+    await advance(1000)
+    await setSize(result, 21)
+    await advance(1000)
+    await setSize(result, 20)
+    await held[1].finish('/21.glb')
+    await advance(1000)
+
+    await setSize(result, 21)
+    await advance(1000)
+    expect(shown(result)).toEqual(['/21.glb'])
+    expect(held).toHaveLength(2)
+  })
+
+  it('does not put the part of one mode on the stage of another', async () => {
+    const { result } = await openAs(twoModes, 'guest', GUEST)
+    await act(async () => { result.current.handleGenerate() })
+    expect(held).toHaveLength(1)
+
+    await settle(() => result.current.setMode('lid'))
+    await advance(1000)
+    await held[0].finish('/bin.glb')
+    await advance(1000)
+    expect(result.current.mode).toBe('lid')
+    expect(shown(result)).toEqual([])
+
+    // The guest spent a daily render on it: going back shows it, at no charge.
+    await settle(() => result.current.setMode('bin'))
+    await advance(1000)
+    expect(shown(result)).toEqual(['/bin.glb'])
+    expect(held).toHaveLength(1)
+  })
+
+  it('still shows a requested render when the new settings have no model of their own', async () => {
+    const { result } = await openAs(cadquery, 'guest', GUEST)
+    await act(async () => { result.current.handleGenerate() })
+    await setSize(result, 21)
+    await advance(1000)
+    expect(held).toHaveLength(1)
+    await held[0].finish('/20.glb')
+    expect(shown(result)).toEqual(['/20.glb'])
+  })
+})

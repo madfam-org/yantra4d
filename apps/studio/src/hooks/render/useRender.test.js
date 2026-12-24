@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useRender } from './useRender'
 
@@ -561,6 +561,125 @@ describe('useRender', () => {
     // It is still called — the service is the one that knows whether anything
     // is in flight — but it must report that there was nothing to cancel.
     expect(cancelSupersededRender).toHaveReturnedWith(false)
+  })
+
+  // A replaced render settles after its successor has started. Its cleanup used
+  // to run on the successor's state: half a second later the page looked idle
+  // and Cancel was gone, with the new render still running.
+  describe('while the render that replaced another is still running', () => {
+    /** Holds every render until told otherwise; rejects on abort, as the service does. */
+    async function holdRenders() {
+      const { renderParts } = await import('../../services/engine/renderService')
+      const calls = []
+      const hold = (mode, params, manifest, opts) => new Promise((resolve, reject) => {
+        calls.push({ opts, resolve })
+        opts.abortSignal.addEventListener('abort', () => {
+          reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+        })
+      })
+      renderParts.mockImplementationOnce(hold).mockImplementationOnce(hold)
+      return calls
+    }
+
+    async function replaceOneRender() {
+      const calls = await holdRenders()
+      const { result } = renderUseRender()
+      await act(async () => { result.current.handleGenerate(true) })
+      await act(async () => { result.current.handleGenerate(true) })
+      expect(calls).toHaveLength(2)
+      return { calls, result }
+    }
+
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('stays busy, and keeps the progress the new render reports', async () => {
+      const { calls, result } = await replaceOneRender()
+      expect(calls[0].opts.abortSignal.aborted).toBe(true)
+      act(() => { calls[1].opts.onProgress({ percent: 40 }) })
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+
+      expect(result.current.loading).toBe(true)
+      expect(result.current.progress).toBe(40)
+      expect(result.current.progressPhase).toBe('phase.compiling')
+    })
+
+    it('Cancel stops the new render', async () => {
+      const { calls, result } = await replaceOneRender()
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(calls[1].opts.abortSignal.aborted).toBe(false)
+
+      await act(async () => { await result.current.handleCancelGenerate() })
+      expect(calls[1].opts.abortSignal.aborted).toBe(true)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(result.current.loading).toBe(false)
+      expect(result.current.logs.match(/log\.cancelled/g)).toHaveLength(1)
+    })
+
+    it('does not log the replaced render as cancelled under the new one', async () => {
+      const { result } = await replaceOneRender()
+      expect(result.current.logs).not.toContain('log.cancelled')
+    })
+
+    it('ignores what the replaced render still reports', async () => {
+      const { cancelRenderOnUnload } = await import('../../services/engine/renderService')
+      const { calls, result } = await replaceOneRender()
+      act(() => {
+        calls[1].opts.onProgress({ percent: 40 })
+        calls[0].opts.onProgress({ percent: 90, log: 'late line' })
+        calls[0].opts.onJob({ request_id: 'old', job_ids: ['old'] })
+      })
+      expect(result.current.progress).toBe(40)
+      expect(result.current.logs).not.toContain('late line')
+      act(() => { window.dispatchEvent(new Event('pagehide')) })
+      expect(cancelRenderOnUnload).not.toHaveBeenCalled()
+    })
+
+    it('still tells the server to stop the new render when the page goes away', async () => {
+      const { cancelRenderOnUnload } = await import('../../services/engine/renderService')
+      const calls = await holdRenders()
+      const { result } = renderUseRender()
+      await act(async () => { result.current.handleGenerate(true) })
+      await act(async () => {
+        result.current.handleGenerate(true)
+        calls[1].opts.onJob({ request_id: 'new', job_ids: ['new'] })
+      })
+      act(() => { window.dispatchEvent(new Event('pagehide')) })
+      expect(cancelRenderOnUnload).toHaveBeenCalledTimes(1)
+    })
+
+    it('goes idle with its parts when the new render finishes', async () => {
+      const { calls, result } = await replaceOneRender()
+      await act(async () => { calls[1].resolve([{ type: 'new', url: 'new.glb' }]) })
+      expect(result.current.parts).toEqual([{ type: 'new', url: 'new.glb' }])
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(result.current.loading).toBe(false)
+      expect(result.current.progress).toBe(0)
+    })
+  })
+
+  it('a render started right after another finished is not marked idle by it', async () => {
+    const { renderParts } = await import('../../services/engine/renderService')
+    vi.useFakeTimers()
+    try {
+      const { result } = renderUseRender()
+      await act(async () => { await result.current.handleGenerate(true) })
+
+      let finish
+      renderParts.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      await act(async () => { result.current.handleGenerate(true) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(result.current.loading).toBe(true)
+
+      await act(async () => { finish([{ type: 'main', url: 'x.glb' }]) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(result.current.loading).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

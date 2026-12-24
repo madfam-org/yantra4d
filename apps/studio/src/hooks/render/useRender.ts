@@ -143,6 +143,12 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
    */
   const activeTargetRef = useRef<RenderCancelTarget | null>(null)
 
+  /** The settings selected now. A render's own are the ones it started with. */
+  const selectedRef = useRef({ mode, key: getCacheKey(mode, params) })
+  useEffect(() => {
+    selectedRef.current = { mode, key: getCacheKey(mode, params) }
+  }, [mode, params, getCacheKey])
+
   /** Evict a specific key from the L1 in-memory cache. Called externally when blobs are revoked. */
   const evictCache = useCallback((key: string) => {
     delete partsCacheRef.current[key]
@@ -297,10 +303,15 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     const controller = new AbortController()
     abortControllerRef.current = controller
     activeKeyRef.current = cacheKey
+    // A replaced render still settles, after the new one has started. From then
+    // on the stage, the log and the refs are the new render's: writing to them
+    // here showed an idle page, without Cancel, over a render still running.
+    const isCurrent = () => abortControllerRef.current === controller
 
     try {
       const result = await renderParts(mode, params, manifest as unknown as Parameters<typeof renderParts>[2], {
         onProgress: ({ percent, phase, log }) => {
+          if (!isCurrent()) return
           if (percent !== undefined) setProgress(percent)
           if (phase) {
             const phaseKey = `phase.${phase}`
@@ -313,11 +324,20 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         project,
         ignoreCache: forceRender,
         exportFormat,
-        onJob: target => { activeTargetRef.current = target },
+        onJob: target => { if (isCurrent()) activeTargetRef.current = target },
       })
+      if (!isCurrent()) return
 
-      setParts(result as unknown as RenderPart[])
       partsCacheRef.current[cacheKey] = result as unknown as RenderPart[]
+      // The settings may have moved on without starting a render: back to a
+      // model the page still holds, or to a mode that waits for Generate. This
+      // result would then stand under settings it was not made for, so it only
+      // stays in the cache, ready for when its own are selected again. It is not
+      // stopped earlier: a free tier's daily render is spent either way.
+      const selected = selectedRef.current
+      const belongsOnStage = selected.key === cacheKey
+        || (selected.mode === mode && !partsCacheRef.current[selected.key])
+      if (belongsOnStage) setParts(result as unknown as RenderPart[])
       setProgress(100)
       setLogs(prev => prev + `\n${t("log.gen_stl")}`)
 
@@ -326,6 +346,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         .then(idbKey => idbCache.put(idbKey, result))
         .catch(() => {})
     } catch (e) {
+      if (!isCurrent()) return
       if ((e as Error).name === 'AbortError') {
         setLogs(prev => prev + `\n${t("log.cancelled")}`)
       } else if (isCommonsLimitError(e)) {
@@ -363,17 +384,20 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         }
       }
     } finally {
-      abortControllerRef.current = null
-      // A superseded render ends after its successor started: leave that one's key.
-      if (activeKeyRef.current === cacheKey) activeKeyRef.current = null
-      // The stream is over either way, so the target is spent: holding it would
-      // let a later unload fire a cancel at a render that already finished.
-      activeTargetRef.current = null
-      setProgressPhase('')
-      setTimeout(() => {
-        setLoading(false)
-        setProgress(0)
-      }, LOADING_RESET_DELAY_MS)
+      if (isCurrent()) {
+        abortControllerRef.current = null
+        activeKeyRef.current = null
+        // The stream is over either way, so the target is spent: holding it would
+        // let a later unload fire a cancel at a render that already finished.
+        activeTargetRef.current = null
+        setProgressPhase('')
+        setTimeout(() => {
+          // Another render started within the delay: the page is not idle.
+          if (abortControllerRef.current) return
+          setLoading(false)
+          setProgress(0)
+        }, LOADING_RESET_DELAY_MS)
+      }
     }
   }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits, limitsState])
 

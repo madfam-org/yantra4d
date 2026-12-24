@@ -811,6 +811,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
+  offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
+  and the API looked for it one folder too high there. The folder is now in the image and its
+  place is a setting, `MATERIALS_DIR`; a change to a material rebuilds the image, and the API
+  logs a warning at startup when it finds no materials.
+  - A material now changes a server render that reads it: `microscope-slide-hyperobject` is
+    scaled by the material's shrinkage (PolyLite PLA: 76.000 to 76.152 mm long), and the slots
+    of `microscope-slide-holder`'s OpenSCAD box and drawer widen by its sliding clearance
+    (PolyLite PLA: 0.3 mm each, so the 20-slot box goes from 67.8 to 73.8 mm).
+    `implicit-lattice-hyperobject` declares PolyLite PLA as its default, so its usual render
+    grows by 0.2%. The other projects of the pinned commons keep their geometry, and so do
+    renders made in the browser.
+  - The Studio renders again when a material is picked. It used to show the model it already
+    had, because its cache ignored a setting the project's manifest does not declare.
 - **Previews No Longer Show Their Triangles** — a project opens on a ready-made preview, with
   every piece of an assembly in one mesh. Where two pieces share a face, the outline drew
   every triangle in it as white lines across flat faces: 81% of the outline of

@@ -824,6 +824,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The Studio Says Where a Render Runs, and How Far It Is** — the sidebar went on saying
+  "Rendering on our server" after the server had refused a render and the browser was doing the
+  work, and "in your browser" when it was the other way round. It now follows the render and
+  says why it moved, and the text wraps instead of being cut off at "Rendering in your bro…".
+  The chip over the model printed the percentage as seconds: "(10s)" meant 10%.
 - **An Untextured Part Is No Longer Drawn Nearly Black** — the server sends the viewer its
   parts as GLB files that name no material, and glTF reads that as bare metal. The same part
   arriving as an STL was drawn as light plastic, so a project changed colour with the format

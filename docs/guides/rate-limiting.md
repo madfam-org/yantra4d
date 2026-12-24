@@ -263,7 +263,8 @@ back:
 
 1. **Soft server placements**: `renderService.ts` catches the 429 and re-runs the
    render in the browser. The user sees a log line naming the rate limit, not an
-   error.
+   error, and the sidebar's placement badge changes to the browser with the
+   reason, until the next render asks the server again.
 2. **Hard server pins**: there is no browser path to fall back to, so the user
    sees the upgrade/wait message instead. A pin is hard only when the MODE's
    engine is `cadquery`, `graph` or `implicit`, when the manifest sets

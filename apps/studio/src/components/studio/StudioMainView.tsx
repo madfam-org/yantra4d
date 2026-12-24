@@ -30,12 +30,12 @@ interface RenderStatusChipProps {
 
 function RenderStatusChip({ loading, progress, progressPhase, parts, t }: RenderStatusChipProps) {
   if (loading) {
-    const elapsed = progress > 0 ? `${Math.round(progress)}s` : ''
+    const percent = progress > 0 ? `${Math.round(progress)}%` : ''
     const phase = progressPhase || ''
     return (
       <div className="absolute top-14 left-2 sm:top-2 sm:left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none">
         <span className="h-2 w-2 rounded-full bg-warning motion-safe:animate-pulse" />
-        {t('status.rendering')}{elapsed ? ` (${elapsed})` : ''}{phase ? ` — ${phase}` : ''}
+        {t('status.rendering')}{percent ? ` (${percent})` : ''}{phase ? ` — ${phase}` : ''}
       </div>
     )
   }

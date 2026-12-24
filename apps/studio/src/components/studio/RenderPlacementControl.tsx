@@ -10,7 +10,11 @@ import {
 import { useProject } from '../../contexts/project/ProjectProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useRateLimit, isUnlimited } from '../../services/core/apiClient'
-import { previewPlacement, ensureCapabilityProbe } from '../../services/engine/renderService'
+import {
+  displayedPlacement,
+  ensureCapabilityProbe,
+  subscribeRenderPlacement,
+} from '../../services/engine/renderService'
 import {
   getPlacementPreference,
   setPlacementPreference,
@@ -51,15 +55,21 @@ export default function RenderPlacementControl() {
 
   useEffect(() => subscribePlacementPreference(setPreference), [])
 
+  // A render can move while it runs: to the browser when the server has no room
+  // for it, to the server when the browser fails. Neither changes a setting.
+  const [renderGeneration, setRenderGeneration] = useState(0)
+  useEffect(() => subscribeRenderPlacement(() => setRenderGeneration(g => g + 1)), [])
+
   // `exportFormat` belongs here because it can DECIDE the placement: the browser
   // kernel only ever emits STL, so picking `step` in the export panel moves the
   // next render to the server (rule 4) and this badge has to say so.
   const decision = useMemo(
-    () => previewPlacement(manifest, mode, params, projectSlug, exportFormat),
-    // `probeGeneration` is a deliberate dependency: the probe changes the tier,
-    // which can change the decision, and nothing else would tell us.
+    () => displayedPlacement(manifest, mode, params, projectSlug, exportFormat),
+    // `probeGeneration` and `renderGeneration` are deliberate dependencies: the
+    // probe changes the tier and a render can change sides, either of which can
+    // change the decision, and nothing else would tell us.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [manifest, mode, params, projectSlug, exportFormat, preference, probeGeneration],
+    [manifest, mode, params, projectSlug, exportFormat, preference, probeGeneration, renderGeneration],
   )
 
   const onPreferenceChange = useCallback((value: string) => {
@@ -99,7 +109,7 @@ export default function RenderPlacementControl() {
         {isBrowser
           ? <Cpu className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
           : <Server className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-        <span className="flex-1 truncate font-medium" data-testid="render-placement-badge">
+        <span className="min-w-0 flex-1 font-medium leading-tight text-balance" data-testid="render-placement-badge">
           {badgeText}
         </span>
         <Select value={preference} onValueChange={onPreferenceChange} disabled={decision.hard}>

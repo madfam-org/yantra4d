@@ -454,6 +454,7 @@
   "placement.reason.estimate_over_threshold": "在浏览器标签页中渲染太慢。",
   "placement.reason.force_backend_hint_limited_device": "在这类设备上该项目更适合服务器渲染。",
   "placement.reason.backend_unavailable": "我们的服务器无法访问，改由你的浏览器接管。",
+  "placement.reason.server_limit_reached": "你的服务器渲染次数暂时已用完，改由你的浏览器接管。",
   "placement.reason.backend_unavailable_no_browser_fallback": "我们的服务器无法访问，而此设备无法本地渲染。",
   "storefront.presets": "配置",
   "storefront.exitPreview": "退出预览",

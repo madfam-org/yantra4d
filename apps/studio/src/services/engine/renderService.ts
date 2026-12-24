@@ -30,6 +30,7 @@ import {
   getCapabilityTier,
   getPlacementPreference,
   probeDeviceCapability,
+  type PlacementPreference,
 } from './renderCapability'
 import {
   fetchWasmBundle,
@@ -145,6 +146,42 @@ const _placementBySlug = new Map<string, Placement>()
 const _decisionBySlug = new Map<string, PlacementDecision>()
 /** Why a browser render failed for a slug this session; blocks a retry loop. */
 const _lastBrowserFailure = new Map<string, RenderFailureKind>()
+/**
+ * The browser is doing, or did, a render the rules had given to the server.
+ *
+ * `previewPlacement` answers from the settings alone, so it cannot know that the
+ * server refused. Without this the sidebar went on saying "Rendering on our
+ * server" through a whole browser render. Replaced by the slug's next render.
+ */
+interface BrowserTakeover {
+  mode: string
+  /** What the visitor had asked for; a new choice makes this record stale. */
+  preference: PlacementPreference
+  /** Suffix of the `placement.reason.*` sentence. */
+  reason: 'server_limit_reached' | 'backend_unavailable'
+}
+const _browserTakeover = new Map<string, BrowserTakeover>()
+/**
+ * What the last health check a render made said. The rules send no soft render
+ * to a server that is down, so a surface that ignores this names a server the
+ * next render will not ask.
+ */
+let _serverReachable = true
+const _placementListeners = new Set<() => void>()
+
+/** Hear when a render settles where it runs, or moves to the other side. */
+export function subscribeRenderPlacement(listener: () => void): () => void {
+  _placementListeners.add(listener)
+  return () => { _placementListeners.delete(listener) }
+}
+
+function notifyPlacementListeners(): void {
+  _placementListeners.forEach(listener => listener())
+}
+
+function recordBrowserTakeover(slug: string, mode: string, reason: BrowserTakeover['reason']): void {
+  _browserTakeover.set(slug, { mode, preference: getPlacementPreference(), reason })
+}
 /** Which slug's bundle the live worker currently has mounted. */
 let _workerSlug: string | null = null
 let _worker: Worker | null = null
@@ -269,6 +306,7 @@ async function resolvePlacement(
     } catch {
       backendAvailable = false
     }
+    _serverReachable = backendAvailable
   }
 
   const cachedBundle = peekBundle(slug)
@@ -295,6 +333,8 @@ async function resolvePlacement(
 
   _placementBySlug.set(slug, decision.placement)
   _decisionBySlug.set(slug, decision)
+  _browserTakeover.delete(slug)
+  notifyPlacementListeners()
   return decision
 }
 
@@ -322,9 +362,9 @@ export function getPlacementDecision(slug: string): PlacementDecision | null {
 
 /**
  * Decide a placement WITHOUT touching the network, for UI that needs an answer
- * synchronously. Uses the last known backend health rather than probing, so it
- * can differ from the render's own decision during an outage — the badge
- * catches up on the next render.
+ * synchronously. Assumes the server can take the work rather than probing, so it
+ * can differ from the render's own decision. A surface that says where a render
+ * is running wants `displayedPlacement`, which knows what the last one did.
  *
  * `exportFormat` is part of the question, not a detail of the render: a format
  * the browser kernel cannot emit is a HARD server placement (rule 4), so a
@@ -343,6 +383,17 @@ export function previewPlacement(
   params: Record<string, unknown>,
   project?: string,
   exportFormat?: string,
+): PlacementDecision {
+  return decideFromSettings(manifestInput, mode, params, project, exportFormat, true)
+}
+
+function decideFromSettings(
+  manifestInput: Manifest | Record<string, unknown> | null,
+  mode: string,
+  params: Record<string, unknown>,
+  project: string | undefined,
+  exportFormat: string | undefined,
+  backendAvailable: boolean,
 ): PlacementDecision {
   const manifest = manifestInput as Manifest | null
   const slug = manifestSlug(manifest, project)
@@ -364,9 +415,36 @@ export function previewPlacement(
     forceBackendHint: Boolean(manifest?.project?.force_backend || manifest?.force_backend),
     estimateSeconds: manifest && mode ? estimateRenderTime(mode, params, manifest, 'browser') : null,
     browserMaxEstimateSeconds: manifest?.render?.browser_max_estimate_seconds ?? null,
-    backendAvailable: true,
+    backendAvailable,
     lastBrowserFailure: _lastBrowserFailure.get(slug) ?? null,
   })
+}
+
+/**
+ * Where a render runs, as the sidebar should say it: the rules' answer, with
+ * what the last render learned about the server, unless the browser took that
+ * render over from a server that could not take it.
+ *
+ * Kept apart from `previewPlacement` because `estimateRenderTime` reads that one
+ * to predict the next render, and the next render asks the server again.
+ */
+export function displayedPlacement(
+  manifestInput: Manifest | Record<string, unknown> | null,
+  mode: string,
+  params: Record<string, unknown>,
+  project?: string,
+  exportFormat?: string,
+): PlacementDecision {
+  const decision = decideFromSettings(manifestInput, mode, params, project, exportFormat, _serverReachable)
+  const takeover = _browserTakeover.get(manifestSlug(manifestInput as Manifest | null, project))
+  if (
+    !takeover
+    || decision.placement !== 'server'
+    || decision.hard
+    || takeover.mode !== mode
+    || takeover.preference !== getPlacementPreference()
+  ) return decision
+  return { placement: 'browser', reasons: [takeover.reason, ...decision.reasons], hard: false }
 }
 
 /**
@@ -976,6 +1054,12 @@ export async function renderParts(
         console.warn(`[Fallback] Server render failed (${reason}), retrying in the browser:`, (err as Error).message)
         if (!isRL) resetDetection() // clear cached availability so next render re-checks
         _placementBySlug.set(slug, 'browser')
+        // A replaced render can settle after the new one has started; the
+        // sidebar speaks for the new one.
+        if (!abortSignal?.aborted) {
+          recordBrowserTakeover(slug, mode, isRL ? 'server_limit_reached' : 'backend_unavailable')
+          notifyPlacementListeners()
+        }
         const fallbackLog = isRL
           ? '[FALLBACK] Server limit reached, rendering in your browser...'
           : isWorkerUnavailable
@@ -1010,6 +1094,7 @@ export async function renderParts(
     // server for the rest of the session rather than re-running a failure.
     _lastBrowserFailure.set(slug, kind)
     _placementBySlug.set(slug, 'server')
+    notifyPlacementListeners()
 
     if (!SERVER_RETRYABLE_KINDS.has(kind)) {
       // A SCAD error. The server would reject the same source identically.
@@ -1293,6 +1378,8 @@ export function resetPlacementState(): void {
   _placementBySlug.clear()
   _decisionBySlug.clear()
   _lastBrowserFailure.clear()
+  _browserTakeover.clear()
+  _serverReachable = true
 }
 
 /**

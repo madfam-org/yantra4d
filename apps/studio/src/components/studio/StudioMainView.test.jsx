@@ -173,7 +173,8 @@ describe('StudioMainView', () => {
   it('shows rendering status chip when loading', () => {
     useProject.mockReturnValue({ ...baseContext, loading: true, progress: 5, progressPhase: 'meshing' })
     render(<StudioMainView />)
-    expect(screen.getAllByText(/Rendering.*5s.*meshing/).length).toBeGreaterThanOrEqual(1)
+    // A percentage, which the chip used to print as seconds.
+    expect(screen.getAllByText('Rendering (5%) — meshing').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows ready status chip when parts available', () => {

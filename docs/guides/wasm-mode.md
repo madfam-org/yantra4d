@@ -29,7 +29,7 @@ mocks.
 |---|------|--------|
 | 1 | the MODE's engine is `cadquery`, `graph` or `implicit` | server, **hard** |
 | 2 | manifest `render.server_only === true` | server, **hard** |
-| 3 | the wasm bundle is unavailable, or names `unsupported` / `unresolved` | server, **hard** |
+| 3 | the wasm bundle is unavailable, or names `unsupported` / `unresolved` (the first browser render fetches the bundle and is then placed again) | server, **hard** |
 | 4 | an `export_format` the browser kernel cannot emit (anything but `stl`) | server, **hard** |
 | 5 | `?render=backend` / `?render=wasm` (or `VITE_RENDER_MODE`) | server / browser |
 | 6 | the visitor's `Auto / Browser / Server` preference | server / browser |
@@ -409,6 +409,7 @@ directory shape**:
 /projects/<slug>/…   the cartridge          (Config.PROJECTS_DIR/<slug>)
 /libs/…              shared libraries       (Config.LIBS_DIR — BOSL2, dotSCAD, …)
 /fonts/…             shared typefaces       (Config.FONTS_DIR)
+/fonts/system/…      Liberation Sans        (Config.BROWSER_FONTS_DIR)
 ```
 
 Mirroring is the whole point: `include <../../libs/BOSL2/std.scad>` written in
@@ -449,6 +450,10 @@ happen to live on a host.
 The cartridge's own `fonts/*.ttf|otf` always travels: it is part of the
 cartridge. The shared font directory travels only when some resolved source
 calls `text(` — it is the single largest thing a bundle can carry for nothing.
+So does Liberation Sans, regular and bold (`apps/api/fonts/`): the native binary
+finds it on its operating system and uses it for `text()` with no font named,
+and the browser has no operating system to ask. Without it the browser set the
+same words in Allerta Stencil, the only shared typeface.
 Detection is deliberately conservative and scans the whole closure, so a library
 that merely offers a text helper pulls the shared fonts in too.
 
@@ -467,6 +472,7 @@ than what the server renders:
 | `import` | `import(…)` pulls an external STL/DXF/SVG that is not in the closure. |
 | `surface` | `surface(…)` reads a heightmap file, same problem. |
 | `unresolved_includes` | At least one `include`/`use` did not resolve. |
+| `fonts` | A source calls `text(` and no typeface was found to send. |
 
 Detection runs on comment-stripped source, so a commented-out `import()` does not
 push a perfectly renderable cartridge onto the server. Anything merely *slow* in

@@ -138,6 +138,8 @@ ENV PRIVATE_PROJECTS_DIR=/app/private-projects
 # volume here; without one, writes land in the container layer and are lost
 # with it. See docs/operations/user-projects-storage.md.
 ENV USER_PROJECTS_DIR=/app/user-projects
+ENV LIBS_DIR=/app/libs
+ENV FONTS_DIR=/app/libs/yantra4d/fonts
 ENV OPENSCADPATH=/app/libs:/app/libs/dotSCAD/src:/app/projects
 ENV VERIFY_SCRIPT=/app/tests/scripts/verify_design.py
 

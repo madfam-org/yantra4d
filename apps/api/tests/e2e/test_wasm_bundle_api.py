@@ -96,6 +96,7 @@ def tree(tmp_path, monkeypatch):
     monkeypatch.setattr(Config, "SCAD_DIR", projects)
     monkeypatch.setattr(Config, "LIBS_DIR", libs)
     monkeypatch.setattr(Config, "FONTS_DIR", fonts)
+    monkeypatch.setattr(Config, "BROWSER_FONTS_DIR", tmp_path / "system-fonts")
     monkeypatch.setattr(Config, "OPENSCADPATH", os.pathsep.join([str(libs), str(projects)]))
     return {"root": tmp_path, "projects": projects, "libs": libs, "project": project}
 

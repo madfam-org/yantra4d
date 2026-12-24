@@ -479,6 +479,23 @@ function wasmTimeoutMs(manifest: Manifest | null): number {
   return seconds * 1000
 }
 
+/**
+ * Whether the browser can render this cartridge faithfully, by its bundle.
+ *
+ * The bundle is fetched for the first browser render, so that render is placed
+ * before rule 3 has anything to go on. Rendering without a library or a typeface
+ * does not fail cleanly: the kernel either rejects the model as if its source
+ * were wrong, or returns it with the missing piece left out and exit code 0.
+ */
+async function isBundleComplete(slug: string, manifest: Manifest | null): Promise<boolean> {
+  try {
+    const bundle = await fetchWasmBundle(slug, { manifest: manifest ?? undefined })
+    return !bundle.unsupported?.length && !bundle.unresolved?.length
+  } catch {
+    return true // renderWasm meets the same failure and reports it.
+  }
+}
+
 /** Tear the worker down and forget what it had mounted. */
 function disposeWorker(): void {
   if (_worker) {
@@ -925,7 +942,11 @@ export async function renderParts(
   { onProgress, abortSignal, project, ignoreCache, exportFormat, onJob }: RenderOptions = {}
 ): Promise<RenderPart[]> {
   const slug = manifestSlug(manifest, project)
-  const decision = await resolvePlacement(manifest, mode, params, project, exportFormat)
+  let decision = await resolvePlacement(manifest, mode, params, project, exportFormat)
+  // Now that the bundle is known, rule 3 applies to this render too.
+  if (decision.placement === 'browser' && !(await isBundleComplete(slug, manifest))) {
+    decision = await resolvePlacement(manifest, mode, params, project, exportFormat)
+  }
 
   if (decision.placement === 'server') {
     try {
@@ -947,7 +968,7 @@ export async function renderParts(
         || isRateLimitError(err)
         || isRenderWorkerUnavailableError(err)
       )
-      if (canFallbackToBrowser && shouldFallback) {
+      if (canFallbackToBrowser && shouldFallback && await isBundleComplete(slug, manifest)) {
         const isRL = isRateLimitError(err)
         const isWorkerUnavailable = isRenderWorkerUnavailableError(err)
         const reason = isRL ? 'rate limited' : isWorkerUnavailable ? 'worker unavailable' : 'network'

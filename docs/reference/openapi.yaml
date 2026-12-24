@@ -270,7 +270,8 @@ components:
             Virtual path to base64-encoded font file, plus a `fonts.conf` entry
             holding the fontconfig XML the worker writes alongside them. The
             cartridge's own `fonts/` always travels; the shared font directory
-            travels only when some resolved source calls `text(`.
+            and Liberation Sans (under `fonts/system/`) travel only when some
+            resolved source calls `text(`.
           additionalProperties:
             type: string
         unsupported:
@@ -280,7 +281,7 @@ components:
             server is required for a faithful render.
           items:
             type: string
-            enum: [import, surface, unresolved_includes]
+            enum: [import, surface, unresolved_includes, fonts]
         unresolved:
           type: array
           description: |

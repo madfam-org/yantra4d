@@ -1,19 +1,20 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useManifest } from '../../contexts/project/ManifestProvider'
+import { assemblySteps } from '../../lib/assemblySteps'
 
 export default function AssemblyView({ onStepChange }) {
   const { language, t } = useLanguage()
   const { manifest, getLabel } = useManifest()
-  const steps = manifest?.assembly_steps
+  const steps = useMemo(() => assemblySteps(manifest), [manifest])
   const [currentStep, setCurrentStep] = useState(0)
 
-  const step = steps?.[currentStep]
+  const step = steps[currentStep]
 
   const goTo = useCallback((idx) => {
-    if (!steps) return
+    if (steps.length === 0) return
     const clamped = Math.max(0, Math.min(steps.length - 1, idx))
     setCurrentStep(clamped)
     const s = steps[clamped]
@@ -38,7 +39,7 @@ export default function AssemblyView({ onStepChange }) {
     return () => window.removeEventListener('keydown', handler)
   }, [currentStep, goTo])
 
-  if (!steps || steps.length === 0) return null
+  if (steps.length === 0) return null
 
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-4">

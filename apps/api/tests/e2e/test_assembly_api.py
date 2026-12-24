@@ -115,3 +115,33 @@ class TestAssemblyAPI:
         mock_analyze.side_effect = Exception("failure")
         res = client.post("/api/projects/assemble-test/assembly-steps/write", json={"merge": True})
         assert res.status_code == 500
+
+
+OLDER_STEPS = [{"en": "Print it", "es": "Imprime"}, "Close it"]
+GENERATED_STEPS = [{"step": 1, "label": "auto1", "_auto_generated": True}]
+
+
+class TestOlderAssemblySteps:
+    """The schema also allows steps that are only their text."""
+
+    @pytest.fixture(autouse=True)
+    def older_steps(self, app, tmp_path):
+        path = tmp_path / "assemble-test" / "project.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), "assembly_steps": OLDER_STEPS}))
+
+    @patch("routes.projects.assembly.analyze_directory", return_value={})
+    @patch("routes.projects.assembly.generate_assembly_steps", return_value=GENERATED_STEPS)
+    def test_they_count_as_manual_steps(self, _gen, _analyze, client):
+        res = client.get("/api/projects/assemble-test/assembly-steps")
+        assert res.status_code == 200
+        assert res.get_json()["has_manual_steps"] is True
+
+    @patch("routes.projects.assembly.analyze_directory", return_value={})
+    @patch("routes.projects.assembly.generate_assembly_steps", return_value=GENERATED_STEPS)
+    def test_a_merge_keeps_them(self, _gen, _analyze, client):
+        res = client.post("/api/projects/assemble-test/assembly-steps/write", json={"merge": True})
+        assert res.status_code == 200
+        assert res.get_json()["assembly_steps"] == [
+            {"step": 1, "label": {"en": "Print it", "es": "Imprime"}},
+            {"step": 2, "label": "Close it"},
+        ]

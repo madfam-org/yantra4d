@@ -137,7 +137,10 @@ def generate_doc(manifest, slug):
     if assembly:
         lines.append("## Assembly Steps")
         lines.append("")
-        for step in assembly:
+        for position, step in enumerate(assembly, start=1):
+            # An older format is only the step's text, numbered by its position.
+            if isinstance(step, str) or "en" in step:
+                step = {"step": position, "label": step}
             snum = step.get("step", "")
             label = get_label(step)
             notes = step.get("notes", "")
@@ -163,8 +166,9 @@ def generate_doc(manifest, slug):
         lines.append("| Item | Quantity | Unit |")
         lines.append("|---|---|---|")
         for h in hardware:
-            label = get_label(h)
-            qty = h.get("quantity_formula", "")
+            # Older formats name the part "item" and may give a fixed "qty".
+            label = get_label(h, "label" if "label" in h else "item")
+            qty = h.get("quantity_formula", h.get("qty", ""))
             unit = h.get("unit", "")
             lines.append(f"| {label} | {qty} | {unit} |")
         lines.append("")

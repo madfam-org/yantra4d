@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, RefObject } from 'react'
 import { toast } from 'sonner'
 import { apiFetch } from '../../services/core/apiClient'
+import { assemblySteps } from '../../lib/assemblySteps'
 
 interface AssemblyStep {
   step: number
@@ -48,11 +49,11 @@ export function useAssemblyEditor(
   onStepChange?: ((step: AssemblyStep | null) => void) | null,
   viewerRef?: RefObject<ViewerRef | null>
 ): AssemblyEditorResult {
-  const [steps, setSteps] = useState<AssemblyStep[]>(() => manifest?.assembly_steps || [])
+  const [steps, setSteps] = useState<AssemblyStep[]>(() => assemblySteps(manifest) as AssemblyStep[])
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [isDirty, setIsDirty] = useState(false)
   const [saving, setSaving] = useState(false)
-  const originalRef = useRef<AssemblyStep[]>(manifest?.assembly_steps || [])
+  const originalRef = useRef<AssemblyStep[]>(steps)
 
   const selectedStep = steps[selectedIndex] || null
 

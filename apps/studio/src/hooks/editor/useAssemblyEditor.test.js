@@ -30,6 +30,12 @@ describe('useAssemblyEditor', () => {
     expect(result.current.isDirty).toBe(false)
   })
 
+  it('loads older steps that are only their text', () => {
+    const manifest = { assembly_steps: [{ en: 'Print it', es: 'Imprime' }] }
+    const { result } = renderHook(() => useAssemblyEditor(manifest, 'test', vi.fn(), { current: null }))
+    expect(result.current.steps).toEqual([{ step: 1, label: { en: 'Print it', es: 'Imprime' } }])
+  })
+
   it('initializes empty when no manifest', () => {
     const { result } = renderHook(() => useAssemblyEditor(null, 'test', vi.fn(), { current: null }))
     expect(result.current.steps).toEqual([])

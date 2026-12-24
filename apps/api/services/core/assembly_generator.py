@@ -184,6 +184,19 @@ def generate_assembly_steps(
     return steps
 
 
+def read_assembly_steps(manifest: dict) -> list[dict]:
+    """
+    The manifest's assembly steps in the current format.
+
+    The schema also allows an older one where a step is only its text, a string
+    or a translation map. Those are numbered by position.
+    """
+    return [
+        {"step": position, "label": step} if isinstance(step, str) or "en" in step else step
+        for position, step in enumerate(manifest.get("assembly_steps") or [], start=1)
+    ]
+
+
 def merge_assembly_steps(
     existing: list[dict],
     generated: list[dict],

@@ -819,6 +819,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   storefront page listed nameless rows. The API and the Studio now each have one reader
   for all three formats. The storefront read only the older ones, so it now also lists the
   hardware of cartridges that use the current format.
+- **Older Assembly Steps Are Read Everywhere** — `rugged-box`'s steps are only their text,
+  another format the manifest schema still allows. They name no parts, so the Studio never
+  offered its assembly guide. The guide now shows them in every mode and leaves the model
+  as it is, and the assembly editor, the steps API and the project docs script read them too.
 - **PDF Datasheets Work Again** — "Generate Datasheet" answered 500 for every published
   cartridge, because the PDF expected a plain-text description and every manifest
   translates it. The PDF and HTML datasheets now print the description in the requested

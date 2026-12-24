@@ -5,6 +5,7 @@ import BomPanel from '../bom/BomPanel'
 import AppearancePanel from '../controls/AppearancePanel'
 import AssemblyView from '../bom/AssemblyView'
 import AssemblyEditorPanel from '../assembly-editor/AssemblyEditorPanel'
+import { assemblySteps, guideAppliesTo } from '../../lib/assemblySteps'
 import WorksWithPanel from './WorksWithPanel'
 import RenderPlacementControl from './RenderPlacementControl'
 import PrintPanel from './PrintPanel'
@@ -252,11 +253,10 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
     )
   }
 
-  const hasAssemblySteps = (manifest as Record<string, unknown>)?.assembly_steps != null && ((manifest as Record<string, unknown>).assembly_steps as unknown[])?.length > 0
+  const steps = assemblySteps(manifest)
+  const hasAssemblySteps = steps.length > 0
   const currentModeParts = manifest.modes?.find((m: Record<string, unknown>) => m.id === mode)?.parts || []
-  const showAssemblyGuide = hasAssemblySteps && ((manifest as Record<string, unknown>).assembly_steps as Array<Record<string, unknown>>).some(s =>
-    ((s.visible_parts || []) as string[]).some(p => (currentModeParts as string[]).includes(p))
-  )
+  const showAssemblyGuide = guideAppliesTo(steps, currentModeParts as string[])
 
   return (
     <Tabs defaultValue="config" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden relative">

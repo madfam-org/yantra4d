@@ -20,6 +20,7 @@ from routes.editor.editor import require_writable_cartridge
 from services.core.assembly_generator import (
     generate_assembly_steps,
     merge_assembly_steps,
+    read_assembly_steps,
 )
 from services.core.project_access import require_project_access
 from services.core.scad_analyzer import analyze_directory
@@ -63,7 +64,7 @@ def get_assembly_steps(slug: str, project_dir):
         logger.exception("Assembly generation failed for %s", slug)
         return error_response(f"Assembly generation failed: {exc}", 500)
 
-    existing = manifest.get("assembly_steps", [])
+    existing = read_assembly_steps(manifest)
     has_manual = any(not s.get("_auto_generated") for s in existing)
 
     return jsonify({
@@ -104,7 +105,7 @@ def write_assembly_steps(slug: str, project_dir):
         logger.exception("Assembly generation failed for %s", slug)
         return error_response(f"Assembly generation failed: {exc}", 500)
 
-    existing = manifest.get("assembly_steps", [])
+    existing = read_assembly_steps(manifest)
     final_steps = merge_assembly_steps(existing, generated) if do_merge else generated
 
     manifest["assembly_steps"] = final_steps

@@ -11,6 +11,7 @@ import logging
 from flask import Blueprint, Response, request
 
 from routes.projects.bom import hardware_items
+from services.core.assembly_generator import read_assembly_steps
 from services.core.project_access import require_project_access
 from utils.project_resolver import require_project
 from utils.route_helpers import error_response
@@ -69,17 +70,14 @@ def _hardware_rows(manifest: dict, lang: str) -> list[list[str]]:
 
 
 def _assembly_rows(manifest: dict, lang: str) -> list[tuple]:
-    """Number, label and note for each assembly step.
-
-    An older format is a bare translation map, numbered by its position.
-    """
+    """Number, label and note for each assembly step."""
     return [
         (
             step.get("step", position),
-            _localized(step.get("label", step), lang),
+            _localized(step.get("label"), lang),
             _localized(step.get("notes"), lang),
         )
-        for position, step in enumerate(manifest.get("assembly_steps") or [], start=1)
+        for position, step in enumerate(read_assembly_steps(manifest), start=1)
     ]
 
 

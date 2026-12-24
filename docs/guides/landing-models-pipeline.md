@@ -301,9 +301,9 @@ GitHub-hosted runners), 120 min budget:
 5. Always uploads `apps/landing/public/models` (without `raw/`) as the
    `commons-models-<run>` artifact; uploads the backend/worker logs on failure.
 6. With `open_pr`, opens the PR. The org setting "Allow GitHub Actions to
-   create and approve pull requests" is off, so this needs `DISPATCH_TOKEN`;
-   until it is provisioned the step explains itself in the job summary and the
-   branch (and the artifact) are still there to open by hand.
+   create and approve pull requests" is off, so this uses `DISPATCH_TOKEN` or
+   else `MADFAM_BOT_PAT`. If GitHub refuses the token, the job summary says why
+   and links to the page that opens the PR by hand from the pushed branch.
 7. A failed render or a `--strict` failure turns the run red **after** the
    upload and the PR, so a single broken cartridge never hides the other 501.
 

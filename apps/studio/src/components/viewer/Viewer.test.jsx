@@ -924,6 +924,42 @@ describe('Viewer', () => {
     expect(mockAnimateTo).toHaveBeenCalledTimes(1)
   })
 
+  describe('the side a project opens from', () => {
+    const manifest = { modes: [{ id: 'grid', initial_bbox: { center_mm: [40, 20, 2], max_dim_mm: 80 } }] }
+    const opens = (cameraViews) => {
+      mockUseManifest.mockReturnValue({ ...defaultManifestMock, manifest, getCameraViews: () => cameraViews })
+      return <Viewer {...defaultProps} mode="grid" progress={100} />
+    }
+    /** From the middle of the part to the camera. */
+    const side = () => {
+      const [position, target] = mockAnimateTo.mock.calls.at(-1)
+      return position.map((value, axis) => value - target[axis])
+    }
+
+    it('is the one its Isometric button shows', () => {
+      render(opens([{ id: 'top', position: [0, 0, 100] }, { id: 'iso', position: [60, -60, 60] }]))
+      expect(side()).toEqual([60, -60, 60])
+    })
+
+    it('is its first view when it has no Isometric one', () => {
+      render(opens([{ id: 'three-quarter', position: [280, -300, 160] }, { id: 'top', position: [0, 0, 100] }]))
+      expect(side()).toEqual([280, -300, 160])
+    })
+
+    it('is the usual corner when it declares no views', () => {
+      render(opens([]))
+      expect(side()).toEqual([50, 50, 50])
+    })
+
+    it('follows a manifest that arrives after the canvas is up', () => {
+      mockUseManifest.mockReturnValue({ ...defaultManifestMock, manifest: {} })
+      const { rerender } = render(<Viewer {...defaultProps} mode="grid" progress={100} />)
+      expect(mockAnimateTo).not.toHaveBeenCalled()
+      rerender(opens([{ id: 'iso', position: [60, -60, 60] }]))
+      expect(side()).toEqual([60, -60, 60])
+    })
+  })
+
   it('does not animate camera when progress is less than 100', () => {
     mockUseManifest.mockReturnValue({
       ...defaultManifestMock,

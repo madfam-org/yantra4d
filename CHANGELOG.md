@@ -824,6 +824,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **A Project Opens from the Side It Asks For** (2026-12-24) — the Studio framed every part from
+  the same corner and ignored the project's own opening view, though its "Isometric" button was
+  shown as pressed. 45 of the 626 cartridges opened from another side than their authors chose:
+  a gamepad from its far edge, a paint roller from behind. `relief` also looks from the front now,
+  so its text is no longer upside down, and its opening text is 10 mm instead of 12 mm, which the
+  plate cut at both ends.
 - **The Studio Says Where a Render Runs, and How Far It Is** — the sidebar went on saying
   "Rendering on our server" after the server had refused a render and the browser was doing the
   work, and "in your browser" when it was the other way round. It now follows the render and

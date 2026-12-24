@@ -467,10 +467,14 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
     const [centerOfMass, setCenterOfMass] = useState<number[]>([0, 0, 0])
     const [sceneBox, setSceneBox] = useState<THREE.Box3 | null>(null)
 
-    /** Show the whole of `box`, always from the same corner; how far is up to SceneController, which knows the lens. */
+    /** The side the project opens from, as a point around the origin. A ref, so that `frame` never changes. */
+    const openingSideRef = React.useRef<[number, number, number]>([1, 1, 1])
+
+    /** Show the whole of `box` from the project's opening side; how far is up to SceneController, which knows the lens. */
     const frame = useCallback((box: THREE.Box3, duration: number) => {
         const centre = box.getCenter(new Vector3())
-        sceneRef.current?.animateTo(centre.clone().addScalar(1).toArray(), centre.toArray(), duration, box)
+        const from = centre.clone().add(new Vector3(...openingSideRef.current))
+        sceneRef.current?.animateTo(from.toArray(), centre.toArray(), duration, box)
     }, [])
 
     const recalculateSceneStats = useCallback(() => {
@@ -601,6 +605,8 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
     const sweepActive = Array.isArray(sweepFrames) && sweepFrames.length > 0
     const isoView = cameraViews.find(v => v.id === 'iso') || cameraViews[0]
     const initialCameraPos: [number, number, number] = (isoView?.position || [50, 50, 50]) as [number, number, number]
+    // The canvas takes its first camera before the project's manifest is in, so `frame` has to know the side too.
+    useLayoutEffect(() => { openingSideRef.current = initialCameraPos })
 
     // Structural parts: in grid mode but not in assembly mode (e.g. rods, stoppers)
     const gridMode = getMode('grid')

@@ -139,6 +139,7 @@ export interface ProjectContextValue extends SimulationEstimates {
   handleCancelRender: ProjectParamsReturn['handleCancelRender']
   handleVerify: ProjectActionsReturn['handleVerify']
   handleDownloadStl: ProjectActionsReturn['handleDownloadStl']
+  handleRenderAndDownloadStl: ProjectActionsReturn['handleRenderAndDownloadStl']
   handleReset: ProjectActionsReturn['handleReset']
   handleShare: ProjectActionsReturn['handleShare']
   shareToast: ProjectActionsReturn['shareToast']
@@ -189,6 +190,7 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
     setWireframe: projectParams.setWireframe,
     copyShareUrl: projectParams.copyShareUrl,
     exportFormat: projectParams.exportFormat,
+    handleGenerate: projectParams.handleGenerate,
     handleExportImage: projectParams.handleExportImage,
     handleExportAllViews: projectParams.handleExportAllViews,
     params: projectParams.params,
@@ -406,6 +408,7 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
     handleCancelRender: projectParams.handleCancelRender,
     handleVerify: actions.handleVerify,
     handleDownloadStl: actions.handleDownloadStl,
+    handleRenderAndDownloadStl: actions.handleRenderAndDownloadStl,
     handleReset: actions.handleReset,
     handleShare: actions.handleShare,
     shareToast: actions.shareToast,

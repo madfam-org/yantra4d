@@ -37,6 +37,7 @@ function renderActions(overrides = {}) {
     setLooks: vi.fn(),
     setWireframe: vi.fn(),
     copyShareUrl: vi.fn().mockResolvedValue(true),
+    handleGenerate: vi.fn(),
     handleExportImage: vi.fn(),
     handleExportAllViews: vi.fn(),
     params: { x: 1 },
@@ -139,6 +140,53 @@ describe('useProjectActions', () => {
       const lastCall = setLogs.mock.calls[setLogs.mock.calls.length - 1]
       const updater = lastCall[0]
       expect(updater('')).toContain('network')
+    })
+  })
+
+  // ---------- handleRenderAndDownloadStl ----------
+  describe('handleRenderAndDownloadStl', () => {
+    const press = async (overrides) => {
+      const { result } = renderActions(overrides)
+      let said
+      await act(async () => { said = await result.current.handleRenderAndDownloadStl() })
+      return said
+    }
+
+    it('saves the render it asked for, not the parts still on the page', async () => {
+      const handleGenerate = vi.fn().mockResolvedValue({ parts: [{ type: 'body', url: 'http://new.glb', download_url: 'http://new.stl' }] })
+      const said = await press({ parts: [{ type: 'body', url: 'http://old.stl' }], handleGenerate })
+      expect(handleGenerate).toHaveBeenCalledWith(false, null, { confirmed: true, join: true })
+      expect(downloadFile).toHaveBeenCalledExactlyOnceWith('http://new.stl', 'test-project_basic_body.stl')
+      expect(renderParts).not.toHaveBeenCalled()
+      expect(said).toBeNull()
+    })
+
+    it('is an STL whatever format the Export tab was left on', async () => {
+      const handleGenerate = vi.fn().mockResolvedValue({ parts: [{ type: 'body', url: 'http://new.step' }] })
+      renderParts.mockResolvedValue([{ type: 'body', url: 'http://new.stl' }])
+      await press({ exportFormat: 'step', handleGenerate })
+      expect(renderParts.mock.calls[0][3]).toMatchObject({ exportFormat: 'stl' })
+      expect(downloadFile).toHaveBeenCalledWith('http://new.stl', 'test-project_basic_body.stl')
+    })
+
+    it.each([
+      ['the render failed', {}, 'storefront.download_failed'],
+      ['the render left nothing', { parts: [] }, 'storefront.download_failed'],
+      ['the server is busy, with its own words', { notice: 'Busy until 15:00' }, 'Busy until 15:00'],
+      ['the render was replaced or the upgrade prompt is up', undefined, null],
+    ])('saves nothing and answers for it when %s', async (_, outcome, expected) => {
+      const said = await press({ handleGenerate: vi.fn().mockResolvedValue(outcome) })
+      expect(said).toBe(expected)
+      expect(downloadFile).not.toHaveBeenCalled()
+      expect(downloadZip).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['one file', [{ type: 'a', url: 'http://a.stl' }], downloadFile],
+      ['a ZIP', [{ type: 'a', url: 'http://a.stl' }, { type: 'b', url: 'http://b.stl' }], downloadZip],
+    ])('says so when saving %s fails', async (_, parts, save) => {
+      save.mockRejectedValueOnce(new Error('Download failed (HTTP 404)'))
+      expect(await press({ handleGenerate: vi.fn().mockResolvedValue({ parts }) })).toBe('storefront.download_failed')
     })
   })
 

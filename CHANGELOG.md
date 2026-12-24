@@ -824,6 +824,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The Storefront's "Download STL" Downloads** (2026-12-24) — on a shared `?mode=storefront` page the
+  button started a render, forced past the cache, and delivered no file. It now makes the file for
+  the selected configuration and saves it, waits for a render already on its way instead of
+  spending a second one, shows its progress, and says so when there is no file. It also asks for a
+  sign-in where the design's `access_control.download_stl` does, as the Export tab always did.
+- **The Phone's Controls Sheet Has a Close Button You Can Tap** (2026-12-24) — it was 16 x 16 px with
+  its lower half under the tab bar; it is 44 x 44 px, in a row of its own, and speaks the page's language.
 - **A Project Opens from the Side It Asks For** (2026-12-24) — the Studio framed every part from
   the same corner and ignored the project's own opening view, though its "Isometric" button was
   shown as pressed. 45 of the 626 cartridges opened from another side than their authors chose:

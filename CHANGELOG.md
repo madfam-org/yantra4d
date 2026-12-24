@@ -824,16 +824,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
-- **Three Cartridges Open from Their Useful Side** (2026-12-24) — the Studio now follows each
-  project's own opening view, and three of those views were on the wrong side. The clamshell
-  handheld and the book-fold phone opened from behind the raised half; they now face the screens.
-  The machine guard shows the drum hood's cable slot and the box cover's notch.
 - **A Project Opens from the Side It Asks For** (2026-12-24) — the Studio framed every part from
   the same corner and ignored the project's own opening view, though its "Isometric" button was
   shown as pressed. 45 of the 626 cartridges opened from another side than their authors chose:
   a gamepad from its far edge, a paint roller from behind. `relief` also looks from the front now,
   so its text is no longer upside down, and its opening text is 10 mm instead of 12 mm, which the
   plate cut at both ends.
+- **Three Cartridges Open from Their Useful Side** (2026-12-24) — the Studio now follows each
+  project's own opening view, and three of those views were on the wrong side. The clamshell
+  handheld and the book-fold phone opened from behind the raised half; they now face the screens.
+  The machine guard shows the drum hood's cable slot and the box cover's notch.
 - **The Studio Says Where a Render Runs, and How Far It Is** — the sidebar went on saying
   "Rendering on our server" after the server had refused a render and the browser was doing the
   work, and "in your browser" when it was the other way round. It now follows the render and

@@ -20,14 +20,15 @@ vi.mock('@react-three/drei', async () => {
 })
 
 import AsyncEdges, { computeEdges } from './AsyncEdges'
+import { featureEdges } from '../../lib/featureEdges'
 
 const box = () => new THREE.BoxGeometry(1, 1, 1)
-const expected = (g, t) => Array.from(new THREE.EdgesGeometry(g, t).attributes.position.array)
+const expected = (g, t) => Array.from(featureEdges(g.getAttribute('position').array, g.index.array, t))
 
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 describe('computeEdges', () => {
-  it('matches EdgesGeometry when no worker is available and caches per threshold', async () => {
+  it('computes in place when no worker is available and caches per threshold', async () => {
     vi.stubGlobal('Worker', undefined)
     const g = box()
     const first = computeEdges(g, 15)

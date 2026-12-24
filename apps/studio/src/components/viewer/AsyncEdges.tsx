@@ -3,15 +3,17 @@ import * as THREE from 'three'
 import { Line } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import type { LineSegments2 } from 'three-stdlib'
+import { featureEdges } from '../../lib/featureEdges'
 
 /**
  * Drop-in for drei's <Edges> that computes the feature edges in a worker.
  *
  * drei's <Edges> runs `new EdgesGeometry()` in a layout effect, on the main
  * thread, right after a model mounts (about 0.9 s for 100k triangles on a
- * 6-core desktop CPU). This renders the same drei <Line segments>
- * with the same EdgesGeometry output, so the outline looks identical; it just
- * appears once the worker answers. Results are cached per geometry.
+ * 6-core desktop CPU). This renders the same drei <Line segments>, which
+ * appears once the worker answers. The edges come from lib/featureEdges, which
+ * also outlines a mesh of touching pieces correctly; EdgesGeometry does not.
+ * Results are cached per geometry.
  */
 
 type Job = { resolve: (edges: Float32Array) => void; reject: (error: Error) => void }
@@ -21,8 +23,21 @@ const jobs = new Map<number, Job>()
 let worker: Worker | null = null
 let nextId = 0
 
+/** Copies of the positions, as plain floats, and of the index. */
+function meshOf(geometry: THREE.BufferGeometry): { positions: Float32Array; index: Uint32Array | null } {
+  const position = geometry.getAttribute('position')
+  const positions = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++) {
+    positions[i * 3] = position.getX(i)
+    positions[i * 3 + 1] = position.getY(i)
+    positions[i * 3 + 2] = position.getZ(i)
+  }
+  return { positions, index: geometry.index ? Uint32Array.from(geometry.index.array) : null }
+}
+
 function computeInPlace(geometry: THREE.BufferGeometry, threshold: number): Float32Array {
-  return new THREE.EdgesGeometry(geometry, threshold).attributes.position.array as Float32Array
+  const { positions, index } = meshOf(geometry)
+  return featureEdges(positions, index, threshold)
 }
 
 function failAll(error: Error) {
@@ -47,14 +62,8 @@ function edgesWorker(): Worker {
 }
 
 function computeInWorker(geometry: THREE.BufferGeometry, threshold: number): Promise<Float32Array> {
-  const position = geometry.getAttribute('position')
-  const plain = position && !('isInterleavedBufferAttribute' in position && position.isInterleavedBufferAttribute)
-    && position.itemSize === 3 && !position.normalized && position.array instanceof Float32Array
-  if (typeof Worker === 'undefined' || !plain) {
-    return Promise.resolve().then(() => computeInPlace(geometry, threshold))
-  }
-  const positions = (position.array as Float32Array).slice(0, position.count * 3)
-  const index = geometry.index ? Uint32Array.from(geometry.index.array) : null
+  if (typeof Worker === 'undefined') return Promise.resolve().then(() => computeInPlace(geometry, threshold))
+  const { positions, index } = meshOf(geometry)
   const transfer: Transferable[] = index ? [positions.buffer, index.buffer] : [positions.buffer]
   const id = ++nextId
   return new Promise<Float32Array>((resolve, reject) => {

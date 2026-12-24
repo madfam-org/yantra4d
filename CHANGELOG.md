@@ -811,6 +811,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Previews No Longer Show Their Triangles** — a project opens on a ready-made preview, with
+  every piece of an assembly in one mesh. Where two pieces share a face, the outline drew
+  every triangle in it as white lines across flat faces: 81% of the outline of
+  `gear-reducer` and 83% of `trouser-hook-bar`. Seven of the 626 previews change; the
+  outline of the others, and of a single piece, is the same as before.
 - **A Render That Replaces Another No Longer Looks Cancelled** — changing a setting during a
   render starts a new one and stops the old. The old one's cleanup then ran on the new
   one's state: "Rendering…" and Cancel disappeared within a second and the log ended with

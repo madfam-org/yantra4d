@@ -244,7 +244,10 @@ de la configuración por defecto") with the commons pin it was rendered from.
   crease-angle normals in a worker (`src/lib/creaseNormals.ts`,
   `src/lib/creaseNormalsWorker.ts`): facets within 35° of each other shade as
   one surface, and the edge outline is drawn at the same angle, so it never
-  crosses a face that is shaded smooth. A real render uses 20° for both.
+  crosses a face that is shaded smooth. A real render uses 20° for both. The
+  outline comes from `src/lib/featureEdges.ts`, not THREE's `EdgesGeometry`:
+  pieces of an assembly share faces in a preview, and `EdgesGeometry` would
+  outline every triangle there.
   Every failure is silent: no manifest, a slug it does not list, a
   network or CORS error, a bad mesh — the stage just stays empty, nothing is
   logged.

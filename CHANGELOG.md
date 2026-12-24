@@ -824,6 +824,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Three Cartridges Open from Their Useful Side** (2026-12-24) — the Studio now follows each
+  project's own opening view, and three of those views were on the wrong side. The clamshell
+  handheld and the book-fold phone opened from behind the raised half; they now face the screens.
+  The machine guard shows the drum hood's cable slot and the box cover's notch.
 - **A Project Opens from the Side It Asks For** (2026-12-24) — the Studio framed every part from
   the same corner and ignored the project's own opening view, though its "Isometric" button was
   shown as pressed. 45 of the 626 cartridges opened from another side than their authors chose:

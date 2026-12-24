@@ -74,8 +74,9 @@ export const KNOWN_ENGINES: ReadonlySet<string> = new Set([
  * the manifests that have to be passed in.
  */
 export interface ModeEngineManifest {
-  /** The project-level engine, already resolved by the API's `manifest.engine`. */
   engine?: string | null
+  /** Where a manifest declares its engine, and how `/api/projects/<slug>/manifest` sends it. */
+  project?: { engine?: unknown } | null
   modes?: ReadonlyArray<{ id?: string; engine?: string; scad_file?: string }>
 }
 
@@ -104,7 +105,7 @@ export function effectiveModeEngine(
   manifest: ModeEngineManifest | null | undefined,
   modeId?: string | null,
 ): string {
-  const declared = manifest?.engine ?? 'openscad'
+  const declared = String(manifest?.engine ?? manifest?.project?.engine ?? 'openscad')
   const projectEngine = KNOWN_ENGINES.has(declared) ? declared : 'openscad'
   if (projectEngine === 'implicit') return 'implicit'
 

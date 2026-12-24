@@ -839,6 +839,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     On those projects a shared link, or a reload, lost its values to the first preset.
     The storefront's share button works for them, and never copies the word "undefined".
   - On a phone, one tap on a mode took two presses of Back to undo.
+- **The Preview Banner No Longer Covers the View Buttons** (2026-12-24) — the "Prerendered preview"
+  banner shared the viewer's top row with the camera buttons and hid some of them: "Isometric" on
+  `clamshell-dual-screen-handheld` in a 1100 px window, and two buttons on `book-fold-phone` in
+  Spanish even at 1440 px. It now has its own row below them. On a phone it also stays clear of the
+  play button that `media-caddy` and `portacosas` show in their grid mode.
 - **The Storefront's "Download STL" Downloads** (2026-12-24) — on a shared `?mode=storefront` page the
   button started a render, forced past the cache, and delivered no file. It now makes the file for
   the selected configuration and saves it, waits for a render already on its way instead of

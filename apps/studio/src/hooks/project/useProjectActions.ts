@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { downloadFile, downloadZip } from '../../lib/downloadUtils'
 import { verify } from '../../services/engine/verifyService'
 import { renderParts } from '../../services/engine/renderService'
+import type { GenerateOptions, GenerateOutcome } from '../render/useRender'
 
 const TOAST_DURATION_MS = 2000
 
@@ -74,6 +75,7 @@ interface UseProjectActionsOptions {
   setWireframe: (val: boolean) => void
   copyShareUrl: () => Promise<boolean>
   exportFormat?: string
+  handleGenerate: (forceRender?: boolean, overridePayload?: Record<string, unknown> | null, options?: GenerateOptions) => Promise<GenerateOutcome | undefined>
   handleExportImage: (view: string) => void
   handleExportAllViews: () => Promise<void>
   params: Record<string, unknown>
@@ -85,6 +87,12 @@ interface UseProjectActionsResult {
   handleShare: () => Promise<void>
   handleVerify: () => Promise<void>
   handleDownloadStl: () => Promise<void>
+  /**
+   * Render the settings selected now if need be, then save them as STL: for a
+   * page without a Generate button. Resolves to what to tell the visitor when
+   * there is no file, and to null when there is one or nothing to add.
+   */
+  handleRenderAndDownloadStl: () => Promise<string | null>
   handleReset: () => void
   handleExportImage: (view: string) => void
   handleExportAllViews: () => Promise<void>
@@ -98,7 +106,7 @@ export function useProjectActions({
   parts, mode, projectSlug, t,
   setLogs, getDefaultParams, getDefaultColors,
   setParams, setColors, setLooks, setWireframe,
-  copyShareUrl, exportFormat,
+  copyShareUrl, exportFormat, handleGenerate,
   handleExportImage: exportImage,
   handleExportAllViews: exportAllViews,
   params, manifest,
@@ -131,14 +139,12 @@ export function useProjectActions({
     }
   }, [parts, mode, projectSlug, t, setLogs])
 
-  const handleDownloadStl = useCallback(async () => {
-    if (parts.length === 0) return
-    const ext = exportFormat || 'stl'
-
+  /** Save `from` as files in `ext`. False when that failed; the log says why. */
+  const saveParts = useCallback(async (from: RenderPart[], ext: string): Promise<boolean> => {
     // Check if the viewer already has files in the requested format.
-    const viewerHasFormat = parts.length > 0 && parts.every(p => partHasFormat(p, ext))
+    const viewerHasFormat = from.every(p => partHasFormat(p, ext))
 
-    let downloadParts = parts
+    let downloadParts = from
     if (!viewerHasFormat) {
       setLogs(prev => prev + `\nRendering ${ext.toUpperCase()} for download...`)
       try {
@@ -148,7 +154,7 @@ export function useProjectActions({
         }) as unknown as RenderPart[]
       } catch (e) {
         setLogs(prev => prev + `\n${t("log.error")}${(e as Error).message}`)
-        return
+        return false
       }
     }
 
@@ -174,8 +180,9 @@ export function useProjectActions({
       } catch (e) {
         setLogs(prev => prev + `\n${t("log.error")}` + (e as Error).message)
         toast.error((e as Error).message)
+        return false
       }
-      return
+      return true
     }
     setLogs(prev => prev + `\n${t("log.zipping")}`)
     try {
@@ -187,8 +194,22 @@ export function useProjectActions({
       setLogs(prev => prev + `\n${t("log.zip_done")}`)
     } catch (e) {
       setLogs(prev => prev + `\n${t("log.error")}` + (e as Error).message)
+      return false
     }
-  }, [parts, mode, projectSlug, t, setLogs, exportFormat, params, manifest])
+    return true
+  }, [mode, projectSlug, t, setLogs, params, manifest])
+
+  const handleDownloadStl = useCallback(async () => {
+    if (parts.length === 0) return
+    await saveParts(parts, exportFormat || 'stl')
+  }, [parts, exportFormat, saveParts])
+
+  const handleRenderAndDownloadStl = useCallback(async () => {
+    const made = await handleGenerate(false, null, { confirmed: true, join: true })
+    if (!made) return null
+    if (made.parts?.length && await saveParts(made.parts, 'stl')) return null
+    return made.notice ?? t('storefront.download_failed')
+  }, [handleGenerate, saveParts, t])
 
   const handleReset = useCallback(() => {
     setParams(getDefaultParams())
@@ -202,6 +223,7 @@ export function useProjectActions({
     handleShare,
     handleVerify,
     handleDownloadStl,
+    handleRenderAndDownloadStl,
     handleReset,
     handleExportImage: exportImage,
     handleExportAllViews: exportAllViews,

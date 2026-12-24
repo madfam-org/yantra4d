@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react'
-import { Download, Share2, ExternalLink } from 'lucide-react'
+import { Download, Loader2, Share2, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useManifest } from '../../contexts/project/ManifestProvider'
@@ -8,6 +8,7 @@ import { apiFetch } from '../../services/core/apiClient'
 import { getApiBase } from '../../services/core/backendDetection'
 import { hardwareRows } from '../../lib/hardwareRows'
 import type { LocalizedText } from '../../lib/assemblySteps'
+import AuthGate from '../auth/AuthGate'
 import PresetGallery from './PresetGallery'
 
 interface StorefrontViewProps {
@@ -17,11 +18,13 @@ interface StorefrontViewProps {
 export default function StorefrontView({ onExitStorefront }: StorefrontViewProps) {
     const { t, language } = useLanguage()
     const { manifest } = useManifest()
-    const { params, setParams, handleGenerate, projectSlug } = useProject()
+    const { params, setParams, mode, loading, progress, handleRenderAndDownloadStl, projectSlug } = useProject()
 
     const [activePreset, setActivePreset] = useState<string | null>(null)
     const [, setShareUrl] = useState<string | null>(null)
     const [copied, setCopied] = useState(false)
+    const [preparing, setPreparing] = useState(false)
+    const [problem, setProblem] = useState<string | null>(null)
 
     const project = manifest?.project ?? {} as Record<string, unknown>
     const name = (typeof project.name === 'object' ? ((project.name as Record<string, string>)?.[language] ?? (project.name as Record<string, string>)?.en) : project.name) || project.slug || ''
@@ -42,12 +45,26 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
     const bom = useMemo(() => hardwareRows(manifest, params ?? {}), [manifest, params])
     const modes = manifest?.modes ?? []
     const firstMode = modes[0]?.id ?? ''
+    const currentMode = modes.find(m => m.id === mode) as { parts?: string[] } | undefined
+    const isZip = (currentMode?.parts?.length ?? 0) > 1
 
     // Apply a preset's values to params
     const handleSelectPreset = useCallback((preset: Record<string, unknown>) => {
         setActivePreset(preset.id as string)
+        setProblem(null)
         setParams((prev: Record<string, unknown>) => ({ ...prev, ...(preset.values as Record<string, unknown>) }))
     }, [setParams])
+
+    // This page has no viewer and no Generate button: one press makes the file and saves it.
+    const handleDownload = useCallback(async () => {
+        setProblem(null)
+        setPreparing(true)
+        try {
+            setProblem(await handleRenderAndDownloadStl())
+        } finally {
+            setPreparing(false)
+        }
+    }, [handleRenderAndDownloadStl])
 
     // Fetch and copy share URL for the active preset
     const handleShare = useCallback(async () => {
@@ -161,14 +178,29 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
 
                 {/* CTAs */}
                 <section className="flex flex-col sm:flex-row gap-3">
-                    <Button
-                        onClick={handleGenerate}
-                        className="gap-2 min-h-[44px]"
-                        data-testid="storefront-generate"
+                    <AuthGate
+                        action="download_stl"
+                        fallback={
+                            <Button disabled className="gap-2 min-h-[44px]">
+                                <Download size={16} aria-hidden="true" />
+                                {t('auth.sign_in_to_download')}
+                            </Button>
+                        }
                     >
-                        <Download size={16} />
-                        {t('storefront.downloadStl')}
-                    </Button>
+                        <Button
+                            onClick={handleDownload}
+                            disabled={preparing}
+                            className="gap-2 min-h-[44px] tabular-nums"
+                            data-testid="storefront-download"
+                        >
+                            {preparing
+                                ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                                : <Download size={16} aria-hidden="true" />}
+                            {preparing
+                                ? `${t('storefront.preparing')}${loading ? ` ${Math.round(progress)}%` : ''}`
+                                : `${t('storefront.downloadStl')}${isZip ? ' (ZIP)' : ''}`}
+                        </Button>
+                    </AuthGate>
 
                     {activePreset && (
                         <Button
@@ -184,6 +216,9 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                         </Button>
                     )}
                 </section>
+                {problem && (
+                    <p role="alert" className="text-sm text-destructive max-w-prose" data-testid="storefront-problem">{problem}</p>
+                )}
             </main>
         </div>
     )

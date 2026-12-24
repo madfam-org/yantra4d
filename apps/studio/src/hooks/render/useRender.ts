@@ -83,6 +83,22 @@ export interface GenerateOptions {
    * `forceRender` stays the explicit "Force regenerate".
    */
   confirmed?: boolean
+  /**
+   * True when the caller waits for the result: a render of these settings that
+   * is already running is waited for. Without it a second one starts and stops
+   * the first, which costs a free tier another of its renders.
+   */
+  join?: boolean
+}
+
+/**
+ * How a render ended, for a caller that needs the result. `parts` on success;
+ * without them it failed, and `notice` says why when that is known. A render
+ * that was skipped, stopped or answered with the upgrade prompt has no outcome.
+ */
+export interface GenerateOutcome {
+  parts?: RenderPart[]
+  notice?: string
 }
 
 interface UseRenderResult {
@@ -97,7 +113,7 @@ interface UseRenderResult {
   evictCache: (key: string) => void
   showConfirmDialog: boolean
   pendingEstimate: number
-  handleGenerate: (forceRender?: boolean, overridePayload?: Record<string, unknown> | null, options?: GenerateOptions) => Promise<void>
+  handleGenerate: (forceRender?: boolean, overridePayload?: Record<string, unknown> | null, options?: GenerateOptions) => Promise<GenerateOutcome | undefined>
   handleCancelGenerate: () => Promise<void>
   handleConfirmRender: () => void
   handleCancelRender: () => void
@@ -131,6 +147,9 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
   /** Cache key of the render in flight, null when there is none. */
   const activeKeyRef = useRef<string | null>(null)
 
+  /** How the render in flight will end, for a caller that joins it. */
+  const activeOutcomeRef = useRef<Promise<GenerateOutcome | undefined> | null>(null)
+
   /**
    * The cancellable identity of the backend render this hook has in flight,
    * as `/api/render-stream` published it on its `job` event. Null whenever
@@ -154,7 +173,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     delete partsCacheRef.current[key]
   }, [])
 
-  const handleGenerate = useCallback(async (forceRender: boolean = false, overridePayload: Record<string, unknown> | null = null, { automatic = false, confirmed = false }: GenerateOptions = {}) => {
+  const handleGenerate = useCallback(async (forceRender: boolean = false, overridePayload: Record<string, unknown> | null = null, { automatic = false, confirmed = false, join = false }: GenerateOptions = {}): Promise<GenerateOutcome | undefined> => {
     const payload = overridePayload || { ...params, mode }
     const cacheKey = getCacheKey(mode, params)
 
@@ -166,7 +185,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     if (!forceRender && partsCacheRef.current[cacheKey]) {
       setParts(partsCacheRef.current[cacheKey])
       setLogs(prev => prev + `\n⚡ ${t("log.cache_hit")}`)
-      return
+      return { parts: partsCacheRef.current[cacheKey] }
     }
 
     // Persistent geometry is reusable only when the API identifies its release.
@@ -211,7 +230,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
           setParts(restoredParts)
           partsCacheRef.current[cacheKey] = restoredParts
           setLogs(prev => prev + `\n⚡ ${t("log.cache_hit")}`)
-          return
+          return { parts: restoredParts }
         }
       } catch {
         // IndexedDB unavailable — fall through to backend
@@ -285,6 +304,13 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
       }
     }
 
+    // Asked again here: the other render may have started while this one read
+    // the cache, and starting now would stop it under whoever waits for it.
+    if (activeKeyRef.current === cacheKey) {
+      if (join && activeOutcomeRef.current) return activeOutcomeRef.current
+      if (automatic) return
+    }
+
     setLoading(true)
     setProgress(INITIAL_PROGRESS)
     setProgressPhase(t("phase.compiling"))
@@ -307,6 +333,9 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     // on the stage, the log and the refs are the new render's: writing to them
     // here showed an idle page, without Cancel, over a render still running.
     const isCurrent = () => abortControllerRef.current === controller
+    let outcome: GenerateOutcome | undefined
+    let settle: (value: GenerateOutcome | undefined) => void = () => {}
+    activeOutcomeRef.current = new Promise(resolve => { settle = resolve })
 
     try {
       const result = await renderParts(mode, params, manifest as unknown as Parameters<typeof renderParts>[2], {
@@ -340,6 +369,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
       if (belongsOnStage) setParts(result as unknown as RenderPart[])
       setProgress(100)
       setLogs(prev => prev + `\n${t("log.gen_stl")}`)
+      outcome = { parts: result as unknown as RenderPart[] }
 
       // Populate IndexedDB cache in the background
       if (renderRevision) idbCache.makeCacheKey(project || '', mode, params, exportFormat || 'glb', renderRevision)
@@ -370,6 +400,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
           const notice = t('tier.commons_busy', { engine: engineName, when })
           setLogs(prev => prev + `\n${notice}`)
           toast.info(notice, { id: METERED_TOAST_ID, duration: SKIPPED_TOAST_DURATION_MS })
+          outcome = { notice }
         }
       } else {
         const isProGate = (e as Error).message.includes('HTTP 403') || (e as Error).message.includes('Pro tier required');
@@ -381,12 +412,16 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
 
         if (isProGate) {
           triggerUpgradePrompt('CadQuery Cloud Rendering')
+        } else {
+          outcome = {}
         }
       }
     } finally {
+      settle(outcome)
       if (isCurrent()) {
         abortControllerRef.current = null
         activeKeyRef.current = null
+        activeOutcomeRef.current = null
         // The stream is over either way, so the target is spent: holding it would
         // let a later unload fire a cancel at a render that already finished.
         activeTargetRef.current = null
@@ -399,6 +434,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         }, LOADING_RESET_DELAY_MS)
       }
     }
+    return outcome
   }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits, limitsState])
 
   const handleCancelGenerate = useCallback(async () => {

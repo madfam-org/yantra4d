@@ -46,12 +46,20 @@ vi.mock('../../contexts/project/ManifestProvider', () => ({
 }))
 
 const mockSetParams = vi.fn()
-const mockHandleGenerate = vi.fn()
+const mockDownload = vi.fn()
+const mockRender = { current: {} }
+const mockAuth = { current: { isAuthenticated: false } }
+vi.mock('../../contexts/auth/AuthProvider', () => ({ isAuthEnabled: true, useAuth: () => mockAuth.current }))
+vi.mock('../../hooks/system/useTier', () => ({ useTier: () => ({ canAccess: () => true }) }))
 vi.mock('../../contexts/project/ProjectProvider', () => ({
   useProject: () => ({
     params: mockParams.current,
     setParams: mockSetParams,
-    handleGenerate: mockHandleGenerate,
+    mode: 'default',
+    loading: false,
+    progress: 0,
+    handleRenderAndDownloadStl: mockDownload,
+    ...mockRender.current,
     projectSlug: 'test-product',
   }),
 }))
@@ -92,6 +100,9 @@ describe('StorefrontView', () => {
     // Reset to default manifest before each test
     mockManifestData.current = { ...DEFAULT_MANIFEST }
     mockParams.current = {}
+    mockRender.current = {}
+    mockAuth.current = { isAuthenticated: false }
+    mockDownload.mockResolvedValue(null)
   })
 
   it('renders product name and description', () => {
@@ -153,14 +164,52 @@ describe('StorefrontView', () => {
 
   it('renders Download STL button', () => {
     render(<StorefrontView />)
-    expect(screen.getByTestId('storefront-generate')).toBeInTheDocument()
-    expect(screen.getByText('Download STL')).toBeInTheDocument()
+    expect(screen.getByTestId('storefront-download')).toHaveTextContent(/^Download STL$/)
   })
 
-  it('clicking Download STL calls handleGenerate', () => {
+  it('says ZIP when the design has several parts', () => {
+    mockManifestData.current = { ...DEFAULT_MANIFEST, manifest: { ...DEFAULT_MANIFEST.manifest, modes: [{ id: 'default', parts: ['lid', 'body'] }] } }
     render(<StorefrontView />)
-    fireEvent.click(screen.getByTestId('storefront-generate'))
-    expect(mockHandleGenerate).toHaveBeenCalledOnce()
+    expect(screen.getByTestId('storefront-download')).toHaveTextContent('Download STL (ZIP)')
+  })
+
+  it('Download STL is busy, with the progress, until the file is there', async () => {
+    let finish
+    mockDownload.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    mockRender.current = { loading: true, progress: 49.6 }
+    render(<StorefrontView />)
+    const button = screen.getByTestId('storefront-download')
+    // A render of the page's own does not make the button busy.
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(mockDownload).toHaveBeenCalledOnce()
+    expect(button).toBeDisabled()
+    expect(button).toHaveTextContent('Preparing your file… 50%')
+    finish(null)
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(button).toHaveTextContent('Download STL')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says so when there is no file, until the visitor tries something else', async () => {
+    mockDownload.mockResolvedValue('No file today')
+    render(<StorefrontView />)
+    fireEvent.click(screen.getByTestId('storefront-download'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No file today')
+    fireEvent.click(screen.getByTestId('preset-card-small'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('asks for a sign-in where the design does', () => {
+    const restricted = { ...DEFAULT_MANIFEST, manifest: { ...DEFAULT_MANIFEST.manifest, access_control: { download_stl: 'authenticated' } } }
+    mockManifestData.current = restricted
+    const { unmount } = render(<StorefrontView />)
+    expect(screen.queryByTestId('storefront-download')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign in to download' })).toBeDisabled()
+    unmount()
+    mockAuth.current = { isAuthenticated: true }
+    render(<StorefrontView />)
+    expect(screen.getByTestId('storefront-download')).toBeEnabled()
   })
 
   it('share button appears after selecting a preset', () => {

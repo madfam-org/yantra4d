@@ -5,6 +5,7 @@ import { Edges } from '@react-three/drei'
 import { fetchAssemblyGeometries, isAbortError } from '../../services/domain/assemblyFetcher'
 import { useManifest } from '../../contexts/project/ManifestProvider'
 import { RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
+import { PART_GROUP } from '../../lib/partsOnScreen'
 
 interface AssemblyGeometry {
   type: string
@@ -226,7 +227,7 @@ function AnimatedGrid({ params, colors, wireframe, onReady, onError, onCancelled
     }
   }
 
-  return <group>{cubes}</group>
+  return <group name={PART_GROUP}>{cubes}</group>
 }
 
 export default AnimatedGrid

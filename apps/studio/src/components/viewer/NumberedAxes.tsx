@@ -1,9 +1,15 @@
+import { useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { Text, Line } from '@react-three/drei'
+import { MathUtils, Vector3, type Group } from 'three'
 import { STUDIO_LABEL_FONT } from '@/lib/studioFonts'
 
 const AXIS_LENGTH = 100
 const TICK_INTERVAL = 10
 const TICK_SIZE = 1.5
+/** Seen this close to end-on, an axis measures nothing and its numbers pile up in front of the part. */
+const END_ON = Math.cos(MathUtils.degToRad(20))
+const look = new Vector3()
 
 interface AxisLineProps {
   direction: number
@@ -12,6 +18,11 @@ interface AxisLineProps {
 }
 
 const AxisLine = ({ direction, color, label }: AxisLineProps) => {
+  const textRef = useRef<Group>(null)
+  useFrame(({ camera }) => {
+    if (textRef.current) textRef.current.visible = Math.abs(camera.getWorldDirection(look).getComponent(direction)) < END_ON
+  })
+
   const end: [number, number, number] = [0, 0, 0]
   end[direction] = AXIS_LENGTH
 
@@ -33,10 +44,13 @@ const AxisLine = ({ direction, color, label }: AxisLineProps) => {
   return (
     <group>
       <Line points={[[0, 0, 0] as [number, number, number], end]} color={color} lineWidth={2} />
-      {ticks.map(({ pos, tickStart, tickEnd, value }) => (
-        <group key={value}>
-          <Line points={[tickStart, tickEnd] as [number, number, number][]} color={color} lineWidth={1} />
+      {ticks.map(({ tickStart, tickEnd, value }) => (
+        <Line key={value} points={[tickStart, tickEnd] as [number, number, number][]} color={color} lineWidth={1} />
+      ))}
+      <group ref={textRef}>
+        {ticks.map(({ pos, value }) => (
           <Text
+            key={value}
             position={pos}
             font={STUDIO_LABEL_FONT}
             fontSize={3}
@@ -46,11 +60,11 @@ const AxisLine = ({ direction, color, label }: AxisLineProps) => {
           >
             {String(value)}
           </Text>
-        </group>
-      ))}
-      <Text position={labelPos} font={STUDIO_LABEL_FONT} fontSize={5} color={color} anchorX="center" anchorY="middle">
-        {label}
-      </Text>
+        ))}
+        <Text position={labelPos} font={STUDIO_LABEL_FONT} fontSize={5} color={color} anchorX="center" anchorY="middle">
+          {label}
+        </Text>
+      </group>
     </group>
   )
 }

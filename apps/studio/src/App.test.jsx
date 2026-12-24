@@ -20,7 +20,8 @@ vi.mock('./services/engine/renderService', () => ({
   // The sidebar's placement indicator reads these. `ensureCapabilityProbe` must
   // stay a no-op here: the real one spins up a Web Worker that instantiates a
   // 13 MB OpenSCAD WASM module, which jsdom has no business doing.
-  previewPlacement: vi.fn(() => ({ placement: 'browser', reasons: ['default_browser'], hard: false })),
+  displayedPlacement: vi.fn(() => ({ placement: 'browser', reasons: ['default_browser'], hard: false })),
+  subscribeRenderPlacement: vi.fn(() => () => {}),
   ensureCapabilityProbe: vi.fn(() => Promise.resolve()),
   canRunWasm: vi.fn(() => true),
 }))

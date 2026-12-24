@@ -72,6 +72,8 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
         try {
             const res = await apiFetch(`${getApiBase()}/api/projects/${projectSlug}/share/${activePreset}`)
             const data = await res.json()
+            // An error answer has no link: never copy "undefined".
+            if (!data.share_url) throw new Error('No share link in the answer')
             setShareUrl(data.share_url)
             await navigator.clipboard.writeText(data.share_url)
             setCopied(true)

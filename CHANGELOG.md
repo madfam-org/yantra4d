@@ -837,6 +837,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Presets named by a `slug` instead of an `id` (202 presets in 14 projects) now count as
     presets everywhere: the address names them and the storefront marks only the active one.
     On those projects a shared link, or a reload, lost its values to the first preset.
+    The storefront's share button works for them, and never copies the word "undefined".
   - On a phone, one tap on a mode took two presses of Back to undo.
 - **The Storefront's "Download STL" Downloads** (2026-12-24) — on a shared `?mode=storefront` page the
   button started a render, forced past the cache, and delivered no file. It now makes the file for

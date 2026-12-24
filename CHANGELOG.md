@@ -811,6 +811,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The View Buttons Show the Whole Part** — Isometric, Top, Front and the other view
+  buttons stood the Studio's camera at a fixed point and aimed it at the origin, whatever
+  the part's size or place. In the normal (perspective) view they cut the part off in 103
+  of the 626 cartridges, and in the images exported from those views too. A button now
+  keeps its side, centres the part and steps back until all of it shows. Views with the
+  id `detail` stay the close-ups their authors wrote. A button pressed while the camera
+  is still moving is no longer undone by the rest of the move.
 - **The SDK Builds Again** — `packages/sdk` calls `String.replaceAll`, which the ES2020 type
   library in its `tsconfig.json` does not declare, so the type check failed and the build
   stopped while writing the type declarations. The library is now ES2021; the syntax

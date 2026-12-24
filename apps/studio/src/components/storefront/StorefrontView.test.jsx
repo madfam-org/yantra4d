@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 // Use vi.hoisted so the mutable ref is available to the hoisted vi.mock calls
-const { mockManifestData } = vi.hoisted(() => {
+const { mockManifestData, mockParams } = vi.hoisted(() => {
   return {
+    mockParams: { current: {} },
     mockManifestData: {
       current: {
         manifest: {
@@ -47,6 +48,7 @@ const mockSetParams = vi.fn()
 const mockHandleGenerate = vi.fn()
 vi.mock('../../contexts/project/ProjectProvider', () => ({
   useProject: () => ({
+    params: mockParams.current,
     setParams: mockSetParams,
     handleGenerate: mockHandleGenerate,
     projectSlug: 'test-product',
@@ -88,6 +90,7 @@ describe('StorefrontView', () => {
     vi.clearAllMocks()
     // Reset to default manifest before each test
     mockManifestData.current = { ...DEFAULT_MANIFEST }
+    mockParams.current = {}
   })
 
   it('renders product name and description', () => {
@@ -115,6 +118,19 @@ describe('StorefrontView', () => {
     expect(screen.getByText('M3 Bolt')).toBeInTheDocument()
     expect(screen.getAllByText('4')).toHaveLength(2) // qty 4 for both bolt and nut
     expect(screen.getByText('McMaster')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['current format', { hardware: [{ id: 'screws', label: { en: 'Hinge screws' }, quantity_formula: 'hinges * 3', supplier_url: 'https://example.com/screws' }] }],
+    ['older list', [{ item: { en: 'Hinge screws' }, quantity_formula: 'hinges * 3', supplier_url: 'https://example.com/screws' }]],
+  ])('lists the hardware of a published cartridge (%s)', (_, bom) => {
+    mockParams.current = { hinges: 5 }
+    mockManifestData.current = { ...DEFAULT_MANIFEST, manifest: { ...DEFAULT_MANIFEST.manifest, bom } }
+    render(<StorefrontView />)
+    const table = screen.getByTestId('storefront-bom')
+    expect(table).toHaveTextContent('Hinge screws')
+    expect(table).toHaveTextContent('15')
+    expect(screen.getByText('Buy')).toHaveAttribute('href', 'https://example.com/screws')
   })
 
   it('BOM link renders for items with URL', () => {

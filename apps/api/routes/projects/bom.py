@@ -69,6 +69,27 @@ def _eval_node(node, original_formula):
     raise ValueError(f"Unsafe expression: {original_formula}")
 
 
+def hardware_items(manifest: dict) -> list[dict]:
+    """Bought parts in the bill of materials, each with ``id``, ``label`` and
+    ``quantity_formula``.
+
+    The manifest schema allows ``{"hardware": [...]}`` and two older formats that
+    are a bare list, name the part ``item`` and give it no id.
+    """
+    bom = manifest.get("bom") or {}
+    if isinstance(bom, dict):
+        return bom.get("hardware") or []
+    return [
+        {
+            **item,
+            "id": item.get("id", f"item_{position}"),
+            "label": item.get("label", item.get("item")),
+            "quantity_formula": item.get("quantity_formula", item.get("qty", 1)),
+        }
+        for position, item in enumerate(bom, start=1)
+    ]
+
+
 def _load_manifest(slug: str):
     project_dir = find_project_dir(slug)
     if project_dir is None:
@@ -92,7 +113,7 @@ def get_bom(slug: str, project_dir) -> Response | tuple[Response, int]:
     with open(manifest_path) as f:
         manifest = json.load(f)
 
-    hardware = (manifest.get("bom") or {}).get("hardware")
+    hardware = hardware_items(manifest)
     if not hardware:
         return error_response("No BOM defined for this project", 404)
 

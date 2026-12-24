@@ -64,6 +64,24 @@ class TestCartEndpoint:
     """Test POST /api/projects/<slug>/bom/cart."""
 
     @patch("routes.projects.cart.forgesight_client")
+    def test_prices_an_older_list_bom(self, mock_fs, client, tmp_path):
+        """A bare list whose parts are named ``item`` and carry no id."""
+        older = {**MOCK_MANIFEST, "bom": [{"item": {"en": "M3 Bolt"}, "quantity_formula": "count * 2"}]}
+        (tmp_path / "test-project" / "project.json").write_text(json.dumps(older))
+        mock_fs.get_quote.return_value = Quote(
+            items=[QuoteItem(part_name="M3 Bolt", quantity=8, unit_price=0.12, lead_time_days=3, available=True)],
+            total_price=0.96,
+            currency="USD",
+            valid_until="2026-04-16",
+        )
+
+        resp = client.post("/api/projects/test-project/bom/cart", json={})
+
+        assert resp.status_code == 200
+        [item] = resp.get_json()["items"]
+        assert (item["id"], item["label"], item["quantity"], item["unit_price"]) == ("item_1", "M3 Bolt", 8, 0.12)
+
+    @patch("routes.projects.cart.forgesight_client")
     def test_returns_enriched_bom_with_pricing(self, mock_fs, client):
         mock_fs.get_quote.return_value = Quote(
             items=[

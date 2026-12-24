@@ -9,7 +9,7 @@ from flask import Blueprint, Response, jsonify, request
 
 from extensions import limiter
 from middleware.auth import require_tier
-from routes.projects.bom import _safe_eval_formula
+from routes.projects.bom import _safe_eval_formula, hardware_items
 from services.core.project_access import require_project_access
 from services.integrations.forgesight import forgesight_client
 from utils.project_resolver import require_project
@@ -41,7 +41,7 @@ def get_cart(slug: str, project_dir) -> Response | tuple[Response, int]:
     with open(manifest_path) as f:
         manifest = json.load(f)
 
-    hardware = (manifest.get("bom") or {}).get("hardware")
+    hardware = hardware_items(manifest)
     if not hardware:
         return error_response("No BOM defined for this project", 404)
 

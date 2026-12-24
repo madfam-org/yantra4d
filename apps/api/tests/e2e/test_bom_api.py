@@ -118,6 +118,43 @@ class TestBomAPI:
         assert "No BOM" in data["error"]
 
 
+class TestOlderBomFormats:
+    """The two bare-list formats the manifest schema still allows."""
+
+    @pytest.fixture
+    def older(self, app, tmp_path):
+        def create(items):
+            _create_project(tmp_path, slug="older-bom", bom=items)
+
+        return create
+
+    def test_list_with_formulas(self, client, older):
+        older([
+            {
+                "item": {"en": "M3 hinge screws", "es": "Tornillos M3"},
+                "quantity_formula": "width_units",
+                "conditional": {"en": "Length = depth_units"},
+            },
+            {"item": "CA glue", "quantity_formula": "1"},
+        ])
+        res = client.get("/api/projects/older-bom/bom?width_units=3")
+        assert res.status_code == 200
+        assert res.get_json()["bom"] == [
+            {"id": "item_1", "label": "M3 hinge screws", "quantity": 3, "unit": "pcs", "supplier_url": ""},
+            {"id": "item_2", "label": "CA glue", "quantity": 1, "unit": "pcs", "supplier_url": ""},
+        ]
+
+    def test_list_with_fixed_quantities(self, client, older):
+        older([{"item": {"en": "M3 insert"}, "qty": 6, "condition": "always"}])
+        res = client.get("/api/projects/older-bom/bom?format=csv")
+        assert res.status_code == 200
+        assert "item_1,M3 insert,6,pcs," in res.data.decode()
+
+    def test_empty_list_has_no_bom(self, client, older):
+        older([])
+        assert client.get("/api/projects/older-bom/bom").status_code == 404
+
+
 class TestSafeEvalFormula:
     """Tests for AST-based formula evaluator security."""
 

@@ -120,6 +120,21 @@ describe('BomPanel', () => {
     mockManifest.bom.hardware = originalHardware
   })
 
+  it('shows the parts of an older list-format BOM', () => {
+    const originalBom = mockManifest.bom
+    mockManifest.bom = [
+      { item: { en: 'M3 hinge screws', es: 'Tornillos M3' }, quantity_formula: 'numberOfHinges' },
+      { item: { en: 'CA glue' }, quantity_formula: '1' },
+    ]
+
+    render(<BomPanel params={{ numberOfHinges: 7 }} />)
+    expect(screen.getByText('M3 hinge screws')).toBeInTheDocument()
+    expect(screen.getByText('7')).toBeInTheDocument()
+    expect(screen.getByText('CA glue')).toBeInTheDocument()
+
+    mockManifest.bom = originalBom
+  })
+
   it('renders table headers', () => {
     const params = { enable_magnets: true, enable_screws: false, bp_enable_magnets: false, bp_enable_screws: false, width_units: 2, depth_units: 1 }
     render(<BomPanel params={params} />)

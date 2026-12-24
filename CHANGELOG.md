@@ -813,6 +813,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has one button that opens Janua's hosted login, as the Studio does. The admin's own
   client is declared in `janua.admin-client.yaml` (`docs/AUTH.md`, "The admin panel's
   Janua client").
+- **Older Parts Lists Are Read Everywhere** — the manifest schema still allows two older
+  bill-of-materials formats, and `rugged-box` uses one. `/api/projects/<slug>/bom` and
+  `/bom/cart` answered 500 for it, the Studio's BOM tab left its hardware out, and its
+  storefront page listed nameless rows. The API and the Studio now each have one reader
+  for all three formats. The storefront read only the older ones, so it now also lists the
+  hardware of cartridges that use the current format.
 - **PDF Datasheets Work Again** — "Generate Datasheet" answered 500 for every published
   cartridge, because the PDF expected a plain-text description and every manifest
   translates it. The PDF and HTML datasheets now print the description in the requested

@@ -10,6 +10,7 @@ import logging
 
 from flask import Blueprint, Response, request
 
+from routes.projects.bom import hardware_items
 from services.core.project_access import require_project_access
 from utils.project_resolver import require_project
 from utils.route_helpers import error_response
@@ -56,20 +57,14 @@ def _get_label(obj, key="label", lang="en") -> str:
 
 
 def _hardware_rows(manifest: dict, lang: str) -> list[list[str]]:
-    """Item, quantity and unit for each part in the bill of materials.
-
-    The manifest schema allows ``{"hardware": [...]}`` and two older formats
-    that are a bare list and name the part ``item``.
-    """
-    bom = manifest.get("bom") or {}
-    hardware = bom if isinstance(bom, list) else bom.get("hardware") or []
+    """Item, quantity and unit for each part in the bill of materials."""
     return [
         [
-            _get_label(item, "label" if "label" in item else "item", lang),
-            str(item.get("quantity_formula", item.get("qty", ""))),
+            _get_label(item, "label", lang),
+            str(item.get("quantity_formula", "")),
             item.get("unit", "pcs"),
         ]
-        for item in hardware
+        for item in hardware_items(manifest)
     ]
 
 

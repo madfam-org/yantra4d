@@ -112,6 +112,9 @@ field evaluation:
 ## Digital Twin Phase Simulation
 
 The Implicit Engine includes a real-time **thermodynamic phase simulation**.
+The manifest must declare `simulated_energy`: the API drops an undeclared
+parameter, and the Studio shows the slider only where it is declared.
+
 When `simulated_energy` (in °C) exceeds `thermo_glass_transition_temp`:
 
 1. The material is modeled as crossing its glass transition

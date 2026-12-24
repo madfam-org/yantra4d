@@ -6,7 +6,9 @@ import { PerspectiveCamera } from 'three'
 const frames = []
 vi.mock('@react-three/fiber', () => ({ useFrame: (callback) => { frames.push(callback) } }))
 vi.mock('@react-three/drei', () => ({
-  Text: ({ children, ...props }) => <span data-testid="drei-text" {...props}>{children}</span>,
+  Text: ({ children, position, anchorX, anchorY, ...props }) => (
+    <span data-testid="drei-text" data-at={position.join()} data-anchor={`${anchorX} ${anchorY}`} {...props}>{children}</span>
+  ),
   Line: ({ color }) => <div data-testid="drei-line" data-color={color} />,
 }))
 
@@ -41,6 +43,15 @@ describe('NumberedAxes', () => {
     const lines = container.querySelectorAll('[data-testid="drei-line"]')
     // 3 axis lines + 10 ticks per axis * 3 axes = 33 lines
     expect(lines.length).toBe(33)
+  })
+
+  it('stands every number beside its axis, on the side the model never takes', () => {
+    const { container } = render(<NumberedAxes />)
+    const tens = Array.from(container.querySelectorAll('[data-testid="drei-text"]')).filter(text => text.textContent === '10')
+    // Top and right are the edges a number hangs from: it runs on from there, away from the model.
+    expect(tens.map(text => [text.dataset.at, text.dataset.anchor])).toEqual([
+      ['10,-2,0', 'center top'], ['-2,10,0', 'right middle'], ['-2,0,10', 'right middle'],
+    ])
   })
 
   it('uses default axis colors (red, green, blue)', () => {

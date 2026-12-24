@@ -2,6 +2,7 @@ import { useRef, useMemo } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { useWorkerLoader } from '../../hooks/render/useWorkerLoader'
+import { PART_GROUP } from '../../lib/partsOnScreen'
 
 interface GhostModelProps {
   url?: string
@@ -85,7 +86,7 @@ export default function GhostGeometryOverlay({ variants, color = '#a855f7' }: Gh
   if (!allParts.length) return null
 
   return (
-    <group ref={groupRef} aria-hidden="true">
+    <group ref={groupRef} name={PART_GROUP} aria-hidden="true">
       {allParts.map((part, i) => (
         <GhostModel
           key={`ghost-${part.bound}-${part.type}-${i}`}

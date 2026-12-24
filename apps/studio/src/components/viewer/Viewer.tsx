@@ -14,6 +14,7 @@ import { useManifest } from "../../contexts/project/ManifestProvider"
 import { ErrorBoundary } from '../feedback/ErrorBoundary'
 import SceneController, { type SceneControllerHandle } from './SceneController'
 import SceneEnvironment from './SceneEnvironment'
+import ModelOrigin from './ModelOrigin'
 import NumberedAxes from './NumberedAxes'
 import AnimatedGrid from './AnimatedGrid'
 import StressMesh from './StressMesh'
@@ -821,23 +822,26 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
 
                     {/* @ts-expect-error target accepts number[] at runtime */}
                     <OrbitControls makeDefault enableDamping={!reducedMotion} up={SCENE_UP_VECTOR} minDistance={ORBIT_MIN_DISTANCE_MM} maxDistance={ORBIT_MAX_DISTANCE_MM} target={orbitTarget} />
-                    <Grid
-                        infiniteGrid
-                        sectionSize={unit === 'in' ? 25.4 : 10}
-                        sectionThickness={1.5}
-                        sectionColor={isDark ? '#4b5563' : '#9ca3af'}
-                        cellSize={unit === 'in' ? 2.54 : 1}
-                        cellThickness={0.8}
-                        cellColor={isDark ? '#4b5563' : '#cbd5e1'}
-                        fadeDistance={500}
-                        fadeStrength={1.5}
-                        rotation={[Math.PI / 2, 0, 0]}
-                    />
                     <GizmoHelper alignment="bottom-left" margin={isMobile ? [40, 40] : [60, 60]}>
                         <GizmoViewport axisColors={axisColors} labelColor="white" />
                     </GizmoHelper>
 
-                    {showAxes && <NumberedAxes axisColors={axisColors} />}
+                    {/* A sweep's frames differ in size, so each one is measured by itself. */}
+                    <ModelOrigin bounds={sweepActive ? null : sceneBox}>
+                        <Grid
+                            infiniteGrid
+                            sectionSize={unit === 'in' ? 25.4 : 10}
+                            sectionThickness={1.5}
+                            sectionColor={isDark ? '#4b5563' : '#9ca3af'}
+                            cellSize={unit === 'in' ? 2.54 : 1}
+                            cellThickness={0.8}
+                            cellColor={isDark ? '#4b5563' : '#cbd5e1'}
+                            fadeDistance={500}
+                            fadeStrength={1.5}
+                            rotation={[Math.PI / 2, 0, 0]}
+                        />
+                        {showAxes && <NumberedAxes axisColors={axisColors} />}
+                    </ModelOrigin>
 
                     {clippingEnabled && (
                         <ClippingPlane axis={clippingAxis} position={clippingPosition} bbox={sceneBox} />

@@ -12,6 +12,7 @@ vi.mock('../../hooks/render/useWorkerLoader', () => ({
   useWorkerLoader: vi.fn((url) => url ? ({ geometry: mockGeometry, scene: null }) : ({ geometry: null, scene: null })),
 }))
 
+import { PART_GROUP } from '../../lib/partsOnScreen'
 import GhostGeometryOverlay from './GhostGeometryOverlay'
 
 describe('GhostGeometryOverlay', () => {
@@ -66,6 +67,11 @@ describe('GhostGeometryOverlay', () => {
     )
     const group = container.firstChild
     expect(group).toBeTruthy()
+  })
+
+  it('counts as part of the model on screen, so the axes stay clear of the ghosts too', () => {
+    const { container } = render(<GhostGeometryOverlay variants={{ max: [{ type: 'base', url: 'blob:http://test/max' }] }} />)
+    expect(container.firstChild).toHaveAttribute('name', PART_GROUP)
   })
 
   it('accepts custom color prop', () => {

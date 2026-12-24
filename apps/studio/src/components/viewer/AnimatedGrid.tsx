@@ -5,7 +5,7 @@ import { Edges } from '@react-three/drei'
 import { fetchAssemblyGeometries, isAbortError } from '../../services/domain/assemblyFetcher'
 import { useManifest } from '../../contexts/project/ManifestProvider'
 import { RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
-import { PART_GROUP } from '../../lib/partsOnScreen'
+import { PART_GROUP, turningReach } from '../../lib/partsOnScreen'
 import type { MaterialLook } from '../../lib/materialLooks'
 import PartMaterial from './PartMaterial'
 
@@ -14,15 +14,13 @@ interface AssemblyGeometry {
   geometry: THREE.BufferGeometry
 }
 
-function getCombinedCenter(geometries: AssemblyGeometry[]): THREE.Vector3 {
+function getCombinedBox(geometries: AssemblyGeometry[]): THREE.Box3 {
   const box = new THREE.Box3()
   for (const { geometry } of geometries) {
     geometry.computeBoundingBox()
     box.union(geometry.boundingBox!)
   }
-  const center = new THREE.Vector3()
-  box.getCenter(center)
-  return center
+  return box
 }
 
 const ROTATION_SPEED = Math.PI / 2 // π/2 rad/s → 1 full 90° turn per second
@@ -61,7 +59,7 @@ function AnimatedGrid({ params, colors, looks, wireframe, onReady, onError, onCa
   const defaultColor = (getViewerConfig().default_color as string) || '#e5e7eb'
 
   const [geometries, setGeometries] = useState<AssemblyGeometry[] | null>(null)
-  const [geoCenter, setGeoCenter] = useState<THREE.Vector3 | null>(null)
+  const [geoBox, setGeoBox] = useState<THREE.Box3 | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // Per-cube animation state: { currentAngle, targetAngle }
@@ -111,13 +109,13 @@ function AnimatedGrid({ params, colors, looks, wireframe, onReady, onError, onCa
     let settled = false
     setError(null) // eslint-disable-line react-hooks/set-state-in-effect
     setGeometries(null)
-    setGeoCenter(null)
+    setGeoBox(null)
     fetchAssemblyGeometries(params, geometryKeys, projectSlug, { signal: controller.signal })
       .then(geos => {
         if (controller.signal.aborted) return
         settled = true
         setGeometries(geos)
-        setGeoCenter(getCombinedCenter(geos))
+        setGeoBox(getCombinedBox(geos))
         onReady?.()
       })
       .catch(err => {
@@ -192,11 +190,12 @@ function AnimatedGrid({ params, colors, looks, wireframe, onReady, onError, onCa
     }
   })
 
-  if (error || !geometries || !geoCenter) return null
+  // One object while the assembly stays the same, so a re-render sets nothing on the cells.
+  const cellData = useMemo(() => (geoBox ? { reach: turningReach(geoBox) } : undefined), [geoBox])
 
-  const cx = geoCenter.x
-  const cy = geoCenter.y
-  const cz = geoCenter.z
+  if (error || !geometries || !geoBox) return null
+
+  const { x: cx, y: cy, z: cz } = geoBox.getCenter(new THREE.Vector3())
 
   // Build grid of cubes
   const cubes = []
@@ -206,7 +205,7 @@ function AnimatedGrid({ params, colors, looks, wireframe, onReady, onError, onCa
       const yPos = c * gridPitch    // columns spread along Y
       const zPos = r * (size + tubingH) + tubingH  // rows stack along Z with tubing spacers
       cubes.push(
-        <group key={idx} position={[cx, yPos + cy, zPos + cz]}>
+        <group key={idx} name={PART_GROUP} userData={cellData} position={[cx, yPos + cy, zPos + cz]}>
           <group ref={groupRefs[idx]}>
           <group position={[-cx, -cy, -cz]}>
             {cellGeometries[idx].map(({ type, geometry }) => (
@@ -233,7 +232,7 @@ function AnimatedGrid({ params, colors, looks, wireframe, onReady, onError, onCa
     }
   }
 
-  return <group name={PART_GROUP}>{cubes}</group>
+  return <group>{cubes}</group>
 }
 
 export default AnimatedGrid

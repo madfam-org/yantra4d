@@ -34,7 +34,7 @@ vi.mock('./AsyncEdges', () => ({ default: () => null }))
 vi.mock('./PartMaterial', () => ({ default: ({ look }) => <div data-testid="part-look">{look}</div> }))
 vi.mock('./SceneController', () => ({ default: React.forwardRef(() => null) }))
 vi.mock('./SceneEnvironment', () => ({ default: () => null }))
-vi.mock('./NumberedAxes', () => ({ default: () => null }))
+vi.mock('./ModelOrigin', () => ({ default: () => null }))
 vi.mock('./AnimatedGrid', () => ({ default: () => null }))
 
 import Viewer from './Viewer'

@@ -26,10 +26,12 @@ import ThicknessOverlay from './ThicknessOverlay'
 import OverhangOverlay from './OverhangOverlay'
 import ParameterPreviewOverlay from './ParameterPreviewOverlay'
 import AsyncEdges from './AsyncEdges'
+import PartMaterial from './PartMaterial'
 import ViewerPerformance, { CompileGate, InvalidateOnCommit, KeepRendering } from './ViewerPerformance'
 import { stressColours, type StressMap } from '../../lib/stressMap'
 import { MAX_DPR, useRenderScale } from '../../lib/viewerQuality'
 import type { GhostVariants } from './GhostGeometryOverlay'
+import { partGrain, type LookGrain, type MaterialLook } from '../../lib/materialLooks'
 import { PRERENDERED_PREVIEW_PART } from '../../lib/prerenderedPreview'
 import { PREVIEW_CREASE_ANGLE_DEG, RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
 
@@ -61,6 +63,9 @@ function centroidOf(geometry: THREE.BufferGeometry) {
     }
     return centroid
 }
+
+/** One object, so that a viewer given no looks does not re-render its parts for them. */
+const NO_LOOKS: Record<string, MaterialLook> = {}
 
 type HighlightMode = 'normal' | 'highlight' | 'ghost' | 'hidden' | 'preview'
 
@@ -141,7 +146,9 @@ interface ModelProps {
     partType: string
     color: string
     wireframe: boolean
-    glass: boolean
+    /** What the surface is drawn as. Ghosting, wireframe and the stress map take its place. */
+    look: MaterialLook
+    grain?: LookGrain
     onGeometry?: (partType: string, geometry: THREE.BufferGeometry) => void
     onGeometryRemove?: (partType: string) => void
     highlightMode: HighlightMode
@@ -159,7 +166,7 @@ interface ModelProps {
     creaseAngleDeg?: number
 }
 
-const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGeometryRemove, highlightMode, isDark, stressData, meshopt, onLoadError, creaseAngleDeg = RENDER_CREASE_ANGLE_DEG }: ModelProps) => {
+const Model = ({ url, isGlb, partType, color, wireframe, look, grain, onGeometry, onGeometryRemove, highlightMode, isDark, stressData, meshopt, onLoadError, creaseAngleDeg = RENDER_CREASE_ANGLE_DEG }: ModelProps) => {
     const bareUrl = (url || '').split('?')[0].toLowerCase()
     const isGLTF = isGlb || bareUrl.endsWith('.gltf') || bareUrl.endsWith('.glb')
 
@@ -212,6 +219,16 @@ const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGe
         }
     }, [gltfScene, color, highlightMode])
 
+    // Colours the mesh brought with it (a 3MF's) win over the part's one colour. Asked of the
+    // loaded scene, not of the merged geometry: the stress map writes its own colours there.
+    const meshColors = useMemo(() => {
+        let found = false
+        gltfScene?.traverse((child) => {
+            if ((child as THREE.Mesh).geometry?.attributes?.color) found = true
+        })
+        return found
+    }, [gltfScene])
+
     // highlightMode: 'normal' | 'highlight' | 'ghost' | 'hidden' | 'preview'
     if (highlightMode === 'hidden') return null
     // The stress map takes the place of the part's own surface, whatever that is.
@@ -225,44 +242,44 @@ const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGe
     }
     if (!geom) return null
 
-    const isGhost = highlightMode === 'ghost'
+    const clear = look === 'clear'
+    // A clear part shows what is behind it already, so ghosting leaves it as it is.
+    const isGhost = highlightMode === 'ghost' && !clear
     const isHighlight = highlightMode === 'highlight'
     const isPreview = highlightMode === 'preview'
     const emissive = isHighlight ? color : isPreview ? '#f59e0b' : '#000000'
     const emissiveIntensity = isHighlight ? 0.15 : isPreview ? 0.25 : 0
 
-    // Glass material: physically-based transparent rendering
-    if (glass) {
-        const glassOpacity = wireframe ? 0.1 : 0.35
+    // A clear part's outline is its own colour: a dark one would read as a solid frame around it.
+    const edgeColor = clear ? color : isDark ? "#ffffff" : "#18181b"
+
+    if (look !== 'plain' && !wireframe && !isGhost && !stressData) {
         return (
             <CompileGate signature={geom.uuid}>
             <mesh geometry={geom}>
-                <meshPhysicalMaterial
-                    key={`glass-${wireframe}`}
+                <PartMaterial
+                    look={look}
+                    grain={grain}
+                    geometry={geom}
                     color={color}
-                    roughness={0.05}
-                    metalness={0.0}
-                    transmission={0.9}
-                    transparent={true}
-                    opacity={glassOpacity}
-                    ior={1.5}
-                    thickness={2}
-                    depthWrite={false}
+                    vertexColors={meshColors}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
                 />
-                <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={color} />
+                <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={edgeColor} />
             </mesh>
             </CompileGate>
         )
     }
 
-    const opacity = wireframe ? 0.2 : isGhost ? 0.15 : 1
+    const opacity = wireframe ? (clear ? 0.1 : 0.2) : isGhost ? 0.15 : 1
 
     // If it's a native GLTF scene and we have no material overrides (like wireframe/ghost), render the rich scene!
-    if (gltfScene && !wireframe && !isGhost && !glass) {
+    if (gltfScene && !wireframe && !isGhost) {
         return (
             <CompileGate signature={geom.uuid}>
                 <primitive object={gltfScene} />
-                {!isGhost && <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={isDark ? "#ffffff" : "#18181b"} />}
+                {!isGhost && <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={edgeColor} />}
             </CompileGate>
         )
     }
@@ -281,7 +298,7 @@ const Model = ({ url, isGlb, partType, color, wireframe, glass, onGeometry, onGe
                 emissiveIntensity={emissiveIntensity}
                 depthWrite={!isGhost}
             />
-            {!isGhost && <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={isDark ? "#ffffff" : "#18181b"} />}
+            {!isGhost && <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={edgeColor} />}
         </mesh>
         </CompileGate>
     )
@@ -387,6 +404,8 @@ export interface ViewerHandle {
 interface ViewerProps {
     parts?: PartData[]
     colors: Record<string, string>
+    /** What each part's surface is drawn as; a part left out is drawn plain. */
+    looks?: Record<string, MaterialLook>
     wireframe: boolean
     boundingBox: boolean
     loading: boolean
@@ -439,7 +458,7 @@ interface ViewerProps {
     sweepFrameIndex?: number
 }
 
-const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedPreviewUrl = null, onPrerenderedPreviewError, colors, wireframe, boundingBox, loading, progress, progressPhase, animating, setAnimating, mode, params, onGeometryStats, assemblyActive, highlightedParts = [], visibleParts = [], headDiffMode = false, headParts = [], hoveredParam = null, cachedVariants = null, orthoCamera = false, setOrthoCamera, clippingEnabled = false, clippingAxis = 'z', clippingPosition = 0.5, measureMode = false, onMeasure, measurements = [], explodeFactor = 0, lightIntensity = 1.0, environmentPreset = 'city', thicknessData = null, overhangData = null, formatDimension = null, unit = 'mm', stressData = null, sweepFrames = null, sweepFrameIndex = 0 }, ref) => {
+const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedPreviewUrl = null, onPrerenderedPreviewError, colors, looks = NO_LOOKS, wireframe, boundingBox, loading, progress, progressPhase, animating, setAnimating, mode, params, onGeometryStats, assemblyActive, highlightedParts = [], visibleParts = [], headDiffMode = false, headParts = [], hoveredParam = null, cachedVariants = null, orthoCamera = false, setOrthoCamera, clippingEnabled = false, clippingAxis = 'z', clippingPosition = 0.5, measureMode = false, onMeasure, measurements = [], explodeFactor = 0, lightIntensity = 1.0, environmentPreset = 'city', thicknessData = null, overhangData = null, formatDimension = null, unit = 'mm', stressData = null, sweepFrames = null, sweepFrameIndex = 0 }, ref) => {
     const geometriesRef = React.useRef<Record<string, THREE.BufferGeometry>>({})
     /** What the camera was last framed on, so that a re-render of the same size leaves it alone. */
     const framedBoxRef = React.useRef<THREE.Box3 | null>(null)
@@ -566,7 +585,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
 
     const { language, t } = useLanguage()
     const { theme } = useTheme()
-    const { getCameraViews, getViewerConfig, getLabel, getMode, manifest } = useManifest()
+    const { getCameraViews, getViewerConfig, getLabel, getMode, manifest, projectSlug } = useManifest()
 
     // Helper: get the precomputed initial bounding box for the current mode from the manifest
     const getModeBbox = useCallback((modeId: string): { center_mm: number[]; max_dim_mm: number } | null => {
@@ -581,6 +600,11 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
     const cameraViews = getCameraViews()
     const viewerConfig = getViewerConfig()
     const defaultColor = (viewerConfig.default_color as string) || "#e5e7eb"
+    // The preview is one mesh of the first mode's parts, and nothing says which triangles are
+    // whose. So it wears a look only when all of them share it, and a colour only when there is one.
+    const previewParts = manifest?.modes?.[0]?.parts ?? []
+    const previewLook = previewParts.every(id => looks[id] === looks[previewParts[0]]) ? looks[previewParts[0]] ?? 'plain' : 'plain'
+    const previewColor = previewParts.length === 1 && previewLook !== 'plain' ? colors[previewParts[0]] : undefined
     const sweepActive = Array.isArray(sweepFrames) && sweepFrames.length > 0
     const isoView = cameraViews.find(v => v.id === 'iso') || cameraViews[0]
     const initialCameraPos: [number, number, number] = (isoView?.position || [50, 50, 50]) as [number, number, number]
@@ -850,7 +874,8 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                 partType={`sweep-${i}-${part.part}`}
                                                 color={colors[part.part] || defaultColor}
                                                 wireframe={wireframe}
-                                                glass={manifest?.parts?.find(p => p.id === part.part)?.glass === true}
+                                                look={looks[part.part] ?? 'plain'}
+                                                grain={partGrain(projectSlug, part.part)}
                                                 highlightMode="normal"
                                                 isDark={isDark}
                                             />
@@ -877,7 +902,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                     partType={`head-${part.type}`}
                                                     color="#ef4444" // red
                                                     wireframe={false}
-                                                    glass={false}
+                                                    look="plain"
                                                     onGeometry={handleGeometry}
                                                     onGeometryRemove={handleGeometryRemove}
                                                     highlightMode="ghost"
@@ -892,7 +917,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                     partType={`diff-${part.type}`}
                                                     color="#22c55e" // green
                                                     wireframe={false}
-                                                    glass={false}
+                                                    look="plain"
                                                     onGeometry={handleGeometry}
                                                     onGeometryRemove={handleGeometryRemove}
                                                     highlightMode="ghost"
@@ -906,7 +931,6 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                             <group>
                                                 {/* eslint-disable-next-line react-hooks/refs -- R3F geometry ref for explode displacement */}
                                                 {parts.filter(p => structuralPartIds.includes(p.type)).map((part) => {
-                                                    const partDef = manifest?.parts?.find(p => p.id === part.type)
                                                     const geom = geometriesRef.current[part.type]
                                                     const centroid = geom ? centroidOf(geom) : null
                                                     const centroidVec = centroid ? new Vector3(centroid.x, centroid.y, centroid.z) : null
@@ -937,7 +961,8 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                             partType={part.type}
                                                             color={colors[part.type] || defaultColor}
                                                             wireframe={wireframe}
-                                                            glass={partDef?.glass === true}
+                                                            look={looks[part.type] ?? 'plain'}
+                                                            grain={partGrain(projectSlug, part.type)}
                                                             onGeometry={handleGeometry}
                                                             onGeometryRemove={handleGeometryRemove}
                                                             highlightMode={getHighlightMode(part.type)}
@@ -968,7 +993,6 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                             <group visible={!(animating && mode === 'grid' && animReady)}>
                                                 {/* eslint-disable-next-line react-hooks/refs -- R3F geometry ref for explode displacement */}
                                                 {parts.filter(p => !structuralPartIds.includes(p.type)).map((part) => {
-                                                    const partDef = manifest?.parts?.find(p => p.id === part.type)
                                                     const geom = geometriesRef.current[part.type]
                                                     const centroid = geom ? centroidOf(geom) : null
                                                     const centroidVec = centroid ? new Vector3(centroid.x, centroid.y, centroid.z) : null
@@ -999,7 +1023,8 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                             partType={part.type}
                                                             color={colors[part.type] || defaultColor}
                                                             wireframe={wireframe}
-                                                            glass={partDef?.glass === true}
+                                                            look={looks[part.type] ?? 'plain'}
+                                                            grain={partGrain(projectSlug, part.type)}
                                                             onGeometry={handleGeometry}
                                                             onGeometryRemove={handleGeometryRemove}
                                                             highlightMode={getHighlightMode(part.type)}
@@ -1035,6 +1060,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                         <AnimatedGrid
                                             params={params}
                                             colors={colors}
+                                            looks={looks}
                                             wireframe={wireframe}
                                             onReady={() => setAnimReady(true)}
                                             onError={() => { setAnimError(true); setAnimAborted(true); setAnimating(false) }}
@@ -1055,9 +1081,9 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                     meshopt
                                     creaseAngleDeg={PREVIEW_CREASE_ANGLE_DEG}
                                     partType={PRERENDERED_PREVIEW_PART}
-                                    color={defaultColor}
+                                    color={previewColor || defaultColor}
                                     wireframe={wireframe}
-                                    glass={false}
+                                    look={previewLook}
                                     onGeometry={handleGeometry}
                                     onGeometryRemove={handleGeometryRemove}
                                     onLoadError={() => onPrerenderedPreviewError?.(prerenderedPreviewUrl)}

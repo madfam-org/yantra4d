@@ -55,6 +55,35 @@ describe('SliderControl', () => {
     expect(screen.queryByText('Width desc')).not.toBeInTheDocument()
   })
 
+  describe('without a step in the manifest', () => {
+    const { step: _step, ...param } = baseParam
+
+    it('shows the value, the slider and a mark per whole number', () => {
+      const { container } = renderSlider({ param })
+      expect(screen.getByText('5')).toBeInTheDocument()
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '5')
+      // 1 to 10, less the default, which has the star.
+      expect(container.querySelectorAll('.w-px')).toHaveLength(9)
+    })
+
+    it('moves by one with the arrow keys', () => {
+      const onSliderChange = vi.fn()
+      renderSlider({ param, onSliderChange })
+      fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' })
+      expect(onSliderChange).toHaveBeenCalledWith('width', [6], false)
+    })
+
+    it('rounds a typed value to a whole number', () => {
+      const onSliderChange = vi.fn()
+      renderSlider({ param, onSliderChange })
+      fireEvent.click(screen.getByRole('button', { name: /Width: 5/ }))
+      const input = screen.getByRole('spinbutton')
+      fireEvent.change(input, { target: { value: '7.4' } })
+      fireEvent.blur(input)
+      expect(onSliderChange).toHaveBeenCalledWith('width', [7])
+    })
+  })
+
   it('value display has correct aria attributes', () => {
     renderSlider()
     const valueBtn = screen.getByRole('button', { name: /Width: 5/ })

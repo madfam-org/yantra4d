@@ -104,7 +104,8 @@ The project manifest (`projects/{slug}/project.json`) is the single source of tr
                                                       // Only the direction counts: the Studio centres the
                                                       // part and stands where it fits. A view with the id
                                                       // "detail" is a close-up: used exactly, looking at
-                                                      // the origin.
+                                                      // the origin. The project opens from the side of its
+                                                      // "iso" view, or of its first view if it has no "iso".
     }
     // ... more views
   ],

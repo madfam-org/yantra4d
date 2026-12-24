@@ -45,10 +45,12 @@ export interface YantraProjectMetadata {
 }
 
 export interface YantraConstraint {
-    rule: string;                          // Expression like "width > height"
-    message?: Record<string, string>;      // i18n messages, e.g. { en: "Width must exceed height" }
-    severity?: 'error' | 'warning';        // default 'error'
-    affects?: string[];                    // parameter IDs affected
+    expression?: string;                   // Formula like "width > height"; true means valid
+    rule?: string;                         // Older name for `expression`
+    message?: string | Record<string, string>;  // Text, or i18n messages like { en: "Too wide" }
+    severity?: 'error' | 'warning';        // Only 'error' stops a render in the Studio
+    applies_to?: string[];                 // Parameter IDs to report on; default: those in the formula
+    affects?: string[];                    // Older name for `applies_to`
 }
 
 export interface YantraManifest {

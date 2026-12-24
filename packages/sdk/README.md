@@ -28,7 +28,10 @@ const defaults = engine.getDefaultParams(cartridge)
 
 // Validate parameters against constraints
 const violations = engine.evaluateConstraints(cartridge, { grid_x: 100 })
-// { grid_x: ['Value must be <= 10'] }
+// {
+//   grid_x: ['Value must be <= 6', 'Large grids (>24 cells) may be slow to render'],
+//   grid_y: ['Large grids (>24 cells) may be slow to render'],
+// }
 
 // Render a model
 const result = await engine.render(cartridge, {
@@ -51,17 +54,22 @@ Create an engine instance pointing at a Yantra4D API backend.
 
 Extract default values from all parameters in the manifest.
 
-#### `evaluateConstraints(cartridge, params): Record<string, string[]>`
+#### `evaluateConstraints(cartridge, params, options?): Record<string, string[]>`
 
-Validate parameters against manifest constraints. Supports:
+Validate parameters against the manifest, as the Studio does. Returns a map of parameter ID to violation messages (an empty object if everything passes). It checks:
 
-- **Min/max bounds**: Checks `min`/`max` fields on each parameter definition
-- **Rule-based constraints**: Arbitrary boolean expressions in `constraints[].rule` (e.g. `grid_x * grid_y <= 100`)
-- **Math functions**: Rules can use `sin`, `cos`, `tan`, `abs`, `sqrt`, `pow`, `min`, `max`, `floor`, `ceil`, `round`, `PI`, `E`
+- **Min/max bounds**: the `min`/`max` of each parameter you pass
+- **Constraints**: the formula in `constraints[].expression` (or `rule`, its older name), e.g. `grid_x * grid_y <= 24`. A formula that is false is a violation, reported on the parameters in `applies_to`, or on those the formula names
 
-All expressions are evaluated in a sandboxed `Function` constructor with an identifier allowlist — only math function names and boolean literals are permitted. Unknown identifiers (e.g. `require`, `console`) are rejected.
+Parameters you leave out count with their default value, so constraints that name them are still checked.
 
-Returns a map of parameter ID to violation messages (empty object if all constraints pass).
+**Errors and warnings.** A constraint with `"severity": "error"` stops a render in the Studio; any other is only a warning. Both are reported by default. To get only the errors, plus the min/max checks:
+
+```typescript
+const errors = engine.evaluateConstraints(cartridge, params, { errorsOnly: true })
+```
+
+**Formulas** can use `+ - * / %`, `< <= > >= == != === !==`, `&& || !`, `c ? a : b` and parentheses, over numbers and parameter IDs. The SDK also accepts `sin`, `cos`, `tan`, `abs`, `sqrt`, `pow`, `min`, `max`, `floor`, `ceil`, `round`, `PI`, `E`, `true` and `false`; the Studio does not, so don't use them in a manifest you publish. Formulas are parsed, never run as code. One that can't be evaluated (an unknown name, a division by zero, more than 256 characters or 128 tokens) is skipped, as in the Studio.
 
 #### `render(cartridge, options): Promise<RenderResult>`
 

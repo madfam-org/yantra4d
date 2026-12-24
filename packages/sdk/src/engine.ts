@@ -1,7 +1,16 @@
+import { evaluateFormula } from './formula';
 import { YantraCartridge, RenderOptions, RenderResult, YantraParameter } from './types';
 
 export interface YantraEngineOptions {
     apiBase: string; // The URL of the Yantra API backend (e.g. http://localhost:5000)
+}
+
+export interface EvaluateConstraintsOptions {
+    /**
+     * Leave out constraints that are only warnings. What remains is what stops a
+     * render in the Studio, plus the min/max checks. Default false.
+     */
+    errorsOnly?: boolean;
 }
 
 /**
@@ -15,10 +24,17 @@ export class YantraEngine {
     }
 
     /**
-     * Evaluates the constraints of a cartridge and returns violations if any.
-     * This logic is extracted from the React components for headless testing.
+     * Evaluates the constraints of a cartridge and returns violations if any, as
+     * messages by parameter id. Agrees with the Studio's useConstraints hook.
+     *
+     * Parameters missing from `params` count with their default value. Otherwise a
+     * constraint that also names one of them could not be checked.
      */
-    public evaluateConstraints(cartridge: YantraCartridge, params: Record<string, any>): Record<string, string[]> {
+    public evaluateConstraints(
+        cartridge: YantraCartridge,
+        params: Record<string, any>,
+        options: EvaluateConstraintsOptions = {}
+    ): Record<string, string[]> {
         const violations: Record<string, string[]> = {};
         const manifest = cartridge.manifest;
 
@@ -33,79 +49,38 @@ export class YantraEngine {
             }
         }
 
-        if (manifest.constraints) {
-            for (const constraint of manifest.constraints) {
-                try {
-                    const result = this._evaluateRule(constraint.rule, params);
-                    if (result === false) {
-                        const affected = constraint.affects || this._extractParamIds(constraint.rule, manifest.parameters);
-                        const msg = constraint.message?.en || constraint.rule;
-                        for (const paramId of affected) {
-                            violations[paramId] = violations[paramId] || [];
-                            violations[paramId].push(msg);
-                        }
-                    }
-                } catch {
-                    // Skip malformed constraint expressions
-                }
+        const values = this.getDefaultParams(cartridge);
+        for (const [id, value] of Object.entries(params)) {
+            if (value !== undefined) values[id] = value;
+        }
+
+        for (const constraint of manifest.constraints || []) {
+            const formula = constraint.expression ?? constraint.rule;
+            if (!formula || (options.errorsOnly && constraint.severity !== 'error')) continue;
+
+            let holds: boolean;
+            try {
+                holds = Boolean(evaluateFormula(formula, values));
+            } catch {
+                continue; // Not a formula we can evaluate. The Studio skips it too.
+            }
+            if (holds) continue;
+
+            const declared = [constraint.applies_to, constraint.affects].find(ids => ids?.length);
+            const { message } = constraint;
+            const text = (typeof message === 'string' ? message : message?.en) || formula;
+            for (const paramId of declared || this._extractParamIds(formula, manifest.parameters)) {
+                violations[paramId] = violations[paramId] || [];
+                violations[paramId].push(text);
             }
         }
 
         return violations;
     }
 
-    private static readonly MATH_FUNC_NAMES = [
-        'sin', 'cos', 'tan', 'abs', 'sqrt', 'pow', 'min', 'max',
-        'floor', 'ceil', 'round', 'PI', 'E',
-    ];
-
-    /** A whole name in a rule: a parameter, a math function or a literal. */
-    private static readonly NAME_PATTERN = /\b[A-Za-z_]\w*/g;
-
-    private _evaluateRule(rule: string, params: Record<string, any>): boolean {
-        // Swap whole names only, in one pass. Replacing plain text also hits a name
-        // inside a longer word: with a parameter `a`, `max(a, 3) <= 4` turned into
-        // `m5x(5, 3) <= 4`, which _safeEval refuses, so the rule was never checked.
-        // Skip names that collide with math function names
-        const mathNames = new Set(YantraEngine.MATH_FUNC_NAMES);
-        const expr = rule.replace(YantraEngine.NAME_PATTERN, (name) => {
-            if (mathNames.has(name) || !Object.prototype.hasOwnProperty.call(params, name)) return name;
-            const val = params[name];
-            return typeof val === 'string' ? `"${val}"` : String(val);
-        });
-
-        return this._safeEval(expr);
-    }
-
-    private _safeEval(expr: string): boolean {
-        const cleaned = expr.trim();
-        // Allow digits, whitespace, decimal points, arithmetic, comparisons,
-        // boolean logic, quotes, parens, word chars (for math functions), and commas
-        if (!/^[\w\s.+\-*/<>=!&|"'(),]+$/.test(cleaned)) {
-            throw new Error('Unsafe expression');
-        }
-        // Reject any identifiers that aren't known math functions or boolean literals
-        const allowedWords = new Set([...YantraEngine.MATH_FUNC_NAMES, 'true', 'false']);
-        const words = cleaned.match(/[a-zA-Z_]\w*/g) || [];
-        for (const word of words) {
-            if (!allowedWords.has(word)) {
-                throw new Error('Unsafe expression');
-            }
-        }
-        const fn = new Function(
-            'sin', 'cos', 'tan', 'abs', 'sqrt', 'pow', 'min', 'max',
-            'floor', 'ceil', 'round', 'PI', 'E',
-            `"use strict"; return (${cleaned});`
-        );
-        return Boolean(fn(
-            Math.sin, Math.cos, Math.tan, Math.abs, Math.sqrt, Math.pow,
-            Math.min, Math.max, Math.floor, Math.ceil, Math.round,
-            Math.PI, Math.E
-        ));
-    }
-
-    private _extractParamIds(rule: string, parameters: YantraParameter[]): string[] {
-        const names = new Set(rule.match(YantraEngine.NAME_PATTERN) || []);
+    private _extractParamIds(formula: string, parameters: YantraParameter[]): string[] {
+        // Whole names only: a rule about `wall_count` says nothing about `wall`.
+        const names = new Set(formula.match(/[A-Za-z_$][\w$]*/g) || []);
         return parameters
             .filter(p => names.has(p.id))
             .map(p => p.id);

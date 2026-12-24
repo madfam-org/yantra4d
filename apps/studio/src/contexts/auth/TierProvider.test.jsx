@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor, act } from '@testing-library/react'
 import React from 'react'
 
 // Mock dependencies
@@ -131,6 +131,47 @@ describe('TierProvider tests', () => {
       const { result } = renderHook(() => useTier(), { wrapper })
       await waitFor(() => expect(result.current.loading).toBe(false))
       expect(result.current.tier).toBe('guest')
+    })
+  })
+
+  describe('limitsState', () => {
+    const GUEST = { backend_renders_per_hour: 10 }
+    const answers = { me: undefined, tiers: undefined }
+
+    /** `answers.me` / `answers.tiers`: a body, an Error, or undefined for "no answer yet". */
+    async function open(auth, next) {
+      Object.assign(mockAuth, auth)
+      Object.assign(answers, { me: undefined, tiers: undefined }, next)
+      const { apiFetch } = await import('../../services/core/apiClient')
+      apiFetch.mockImplementation(async url => {
+        const answer = url.endsWith('/api/me') ? answers.me : answers.tiers
+        if (answer === undefined) return new Promise(() => {})
+        if (answer instanceof Error) throw answer
+        return { ok: true, json: async () => answer }
+      })
+      return renderHook(() => useTier(), { wrapper })
+    }
+    const signedOut = { isAuthEnabled: true, isAuthenticated: false }
+    const down = new Error('network error')
+
+    it.each([
+      ['nothing has answered', {}, 'pending'],
+      ['only /api/tiers has answered', { tiers: { guest: GUEST } }, 'pending'],
+      ['/api/me failed and /api/tiers has not answered', { me: down }, 'pending'],
+      ['/api/me answered with limits', { me: { tier: 'guest', limits: GUEST } }, 'ready'],
+      ['/api/me failed and /api/tiers answered', { me: down, tiers: { guest: GUEST } }, 'ready'],
+      ['both failed', { me: down, tiers: down }, 'unavailable'],
+    ])('auth enabled, %s', async (_name, next, expected) => {
+      const { result } = await open(signedOut, next)
+      expect(result.current.limitsState).toBe('pending')
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(result.current.limitsState).toBe(expected)
+    })
+
+    it('auth disabled holds nothing back, whatever has answered', async () => {
+      const { result } = await open({ isAuthEnabled: false, isAuthenticated: false }, {})
+      expect(result.current.limits).toBeNull()
+      expect(result.current.limitsState).toBe('ready')
     })
   })
 

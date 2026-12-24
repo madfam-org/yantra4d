@@ -78,6 +78,18 @@ describe('Viewer stress map', () => {
     expect(mesh.material.color.equals(new Color('#ff0000'))).toBe(true)
   })
 
+  it('gives a plain GLB part the surface of an STL one, not the bare metal glTF assumes', () => {
+    const { geometry, mesh } = load()
+    Object.assign(mesh.material, { metalness: 1, roughness: 1 }) // GLTFLoader's material when the file has none
+    render(stage(null, { body: 'plain' }))
+    expect(mesh.material).toMatchObject({ metalness: 0.1, roughness: 0.5 })
+
+    loaded.current = { geometry, scene: null } // the same part from an STL
+    const { container } = render(stage(null, { body: 'plain' }))
+    const stl = container.querySelector('meshstandardmaterial')
+    expect([stl.getAttribute('metalness'), stl.getAttribute('roughness')]).toEqual(['0.1', '0.5'])
+  })
+
   it('takes the place of the part\'s look, which is back once the map is hidden', () => {
     load()
     const view = render(stage(null, { body: 'wood' }))

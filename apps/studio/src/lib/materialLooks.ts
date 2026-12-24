@@ -9,6 +9,9 @@
 export const MATERIAL_LOOKS = ['plain', 'print', 'metal', 'wood', 'clear', 'fabric'] as const
 export type MaterialLook = (typeof MATERIAL_LOOKS)[number]
 
+/** How the plain surface takes light, whichever file format a part arrives in. */
+export const PLAIN_SURFACE = { roughness: 0.5, metalness: 0.1 } as const
+
 export function isMaterialLook(value: unknown): value is MaterialLook {
   return MATERIAL_LOOKS.includes(value as MaterialLook)
 }

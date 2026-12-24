@@ -820,6 +820,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **An Untextured Part Is No Longer Drawn Nearly Black** — the server sends the viewer its
+  parts as GLB files that name no material, and glTF reads that as bare metal. The same part
+  arriving as an STL was drawn as light plastic, so a project changed colour with the format
+  it came in. Both now share one surface. It showed on every part set to "No texture" and on
+  the opening preview of projects whose parts have different finishes.
+- **The Selected Card in the 3D Projects View Has a Back** — the card turns all the way round,
+  but its picture was a single plane, so it was gone for half of every turn.
 - **Choosing a Material No Longer Opens Panels That Say Nothing About the Part** — with the
   material list back in production, choosing one opened "Semantic Ontology (ISO/EMMO)" and
   "Topological Data Analysis (TDA)", fixed values from the material's own card, in English in

@@ -291,6 +291,7 @@ src/
 │   ├── viewer/
 │   │   ├── AnimatedGrid.jsx       # Animated grid preview (Z-rotation per cube)
 │   │   ├── SceneController.jsx    # Camera view switching (data-driven from manifest)
+│   │   ├── ModelOrigin.tsx        # Stands the axes and the floor at the model's low corner (all of it at positive x, y, z)
 │   │   ├── NumberedAxes.jsx       # Labeled XYZ axis lines with tick marks
 │   │   ├── ClippingPlane.jsx      # Cross-section clipping plane with visual indicator
 │   │   ├── MeasureTool.jsx        # Point-to-point raycaster measurement tool

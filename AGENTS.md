@@ -246,6 +246,7 @@ packages/
 | `apps/studio/src/contexts/auth/TierProvider.tsx` | User tier context + feature flags | RARELY |
 | `apps/studio/src/components/ai/AiChatPanel.tsx` | AI chat UI (configurator + code-editor modes) | RARELY |
 | `apps/studio/src/components/editor/GitPanel.tsx` | Git status, diff, commit, push/pull, version history UI | RARELY |
+| `apps/studio/src/components/viewer/ModelOrigin.tsx` | Stands the axes and the floor at the model's low corner, so every model shows at positive x, y and z | RARELY |
 | `apps/studio/src/components/viewer/ClippingPlane.tsx` | Cross-section clipping plane overlay | RARELY |
 | `apps/studio/src/components/viewer/MeasureTool.tsx` | Point-to-point raycaster measurement | RARELY |
 | `apps/studio/src/components/viewer/ThicknessOverlay.tsx` | Wall thickness heatmap point cloud | RARELY |

@@ -61,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     moves, and only then does this change go green on `spec-conformance`.
 
 ### Changed
+- **Every model shows at positive x, y and z in the Studio** (2026-12-24). The axes and the floor now
+  start at the model's lowest corner, and move with it when a parameter changes its size, parts are
+  pulled apart or swung open, the grid animation turns, or a parameter sweep plays. Before, they
+  stood at the cartridge's own zero, and 619 of 626 published models reached below it. The axis
+  numbers moved to the outer side of each axis, where the model does not cover them. Only the
+  display changes: downloads, saved cameras and analysis results keep the cartridge's coordinates.
 - **`relief` renders on the server by default** (2026-12-24). In the browser, the plaque's opening
   text could take longer than the 120 s limit on a busy computer. Its manifest now sets
   `render.browser_max_estimate_seconds: 10`, so fast devices use the server too. A visitor can

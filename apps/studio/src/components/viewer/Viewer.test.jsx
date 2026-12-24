@@ -56,7 +56,7 @@ vi.mock('@react-three/fiber', () => ({
 vi.mock('@react-three/drei', () => ({
   OrbitControls: (props) => { mockSceneProps.orbit = props; return null },
   OrthographicCamera: (props) => { mockSceneProps.ortho = props; return null },
-  Grid: () => null,
+  Grid: () => <div data-testid="floor-grid" />,
   Environment: () => null,
   Edges: () => null,
   Bounds: ({ children }) => <>{children}</>,
@@ -121,6 +121,13 @@ vi.mock('./SceneController', () => {
   ForwardedSceneController.displayName = 'SceneController'
   return { default: ForwardedSceneController }
 })
+
+vi.mock('./ModelOrigin', () => ({
+  default: ({ bounds, children }) => {
+    mockSceneProps.origin = { bounds }
+    return <div data-testid="model-origin">{children}</div>
+  },
+}))
 
 vi.mock('./NumberedAxes', () => ({
   default: () => <div data-testid="numbered-axes" />,
@@ -1544,6 +1551,23 @@ describe('Viewer with several parts', () => {
     return [...targets]
   }
 
+  it('puts the axes and the floor at the low corner of all of them, again after a re-render of another size', () => {
+    const box = (...size) => makeFakeGeometry(size.map((side) => -side / 2), size.map((side) => side / 2))
+    const [left, right] = partsOf(1)
+    Object.assign(loaded, { [left.url]: box(20, 30, 4), [right.url]: box(60, 10, 4) })
+    const view = (parts) => <Viewer {...props} parts={parts} onGeometryStats={vi.fn()} />
+    const { rerender } = render(view([left, right]))
+    const origin = screen.getByTestId('model-origin')
+    expect(origin).toContainElement(screen.getByTestId('floor-grid'))
+    expect(origin).toContainElement(screen.getByTestId('numbered-axes'))
+    expect(mockSceneProps.origin.bounds.min.toArray()).toEqual([-30, -15, -2])
+
+    const next = partsOf(2)
+    Object.assign(loaded, { [next[0].url]: box(20, 80, 4), [next[1].url]: box(100, 10, 4) })
+    rerender(view(next))
+    expect(mockSceneProps.origin.bounds.min.toArray()).toEqual([-50, -40, -2])
+  })
+
   it('leaves the camera alone through a re-render of the same size', () => {
     expect(reRender([cube(0), cube(40)])).toEqual(['30,10,10'])
     expect(mockAnimateTo).not.toHaveBeenCalled()
@@ -1603,6 +1627,13 @@ describe('Viewer parameter sweep frames', () => {
   it('keeps the configuration mounted underneath, so it is still there when the sweep ends', () => {
     render(<Viewer {...props} sweepFrames={FRAMES} sweepFrameIndex={0} />)
     expect(mockUseWorkerLoader.mock.calls.map(call => call[0])).toContain('/static/bin.glb')
+  })
+
+  it('measures each frame by itself for where zero is, not the configuration underneath', () => {
+    const { rerender } = render(<Viewer {...props} sweepFrames={null} />)
+    expect(mockSceneProps.origin.bounds).not.toBeNull()
+    rerender(<Viewer {...props} sweepFrames={FRAMES} sweepFrameIndex={0} />)
+    expect(mockSceneProps.origin.bounds).toBeNull()
   })
 
   it('reports no sweep frame when none is shown', () => {

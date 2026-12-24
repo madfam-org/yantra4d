@@ -834,6 +834,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - On every project, a click no longer goes to the new mode, back, and there again. That
     detour also overwrote values: a size the visitor had changed when the new mode needed another
     preset (`custom-msh`), and the grid preset of `portacosas`.
+  - Presets named by a `slug` instead of an `id` (202 presets in 14 projects) now count as
+    presets everywhere: the address names them and the storefront marks only the active one.
+    On those projects a shared link, or a reload, lost its values to the first preset.
+  - On a phone, one tap on a mode took two presses of Back to undo.
 - **A Project Opens from the Side It Asks For** (2026-12-24) — the Studio framed every part from
   the same corner and ignored the project's own opening view, though its "Isometric" button was
   shown as pressed. 45 of the 626 cartridges opened from another side than their authors chose:

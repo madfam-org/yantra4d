@@ -147,6 +147,17 @@ The project manifest (`projects/{slug}/project.json`) is the single source of tr
     ]
   },
 
+  "presets": [                               // Optional: named sets of parameter values
+    {
+      "id": "small_bin",                     // Identity: in the address, and how the Studio knows the active preset.
+                                             // `slug` is accepted in its place. Give one, and keep it unique
+      "label": { "en": "Small Bin", "es": "Contenedor Chico" },
+      "mode": "cup",                         // Optional: mode this preset switches to
+      "visible_in_modes": ["cup"],           // Optional: modes that offer it. Default: all
+      "values": { "width_units": 1, "depth_units": 1 }
+    }
+  ],
+
   "grid_presets": {                          // Optional: rendering/manufacturing quality presets
     "rendering": {
       "emoji": "🪽",

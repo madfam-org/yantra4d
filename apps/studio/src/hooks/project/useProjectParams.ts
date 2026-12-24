@@ -256,8 +256,10 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
 
     if (modeChanged) setModeState(newMode)
 
-    const newPresetId = parsed.preset ? parsed.preset.id : activePresetId
-    const presetChanged = parsed.preset ? parsed.preset.id !== activePresetId : false
+    // A preset with no `id` cannot be told from the one already applied, so it is
+    // never a change: taking it for one put its values over those of a ?p= link.
+    const newPresetId = parsed.preset?.id || activePresetId
+    const presetChanged = newPresetId !== activePresetId
 
     if (presetChanged) setActivePresetId(newPresetId)
 
@@ -288,7 +290,14 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     return m?.estimate?.formula === 'grid'
   }
 
+  // The mode last asked for. The phone's tab bar reports one tap twice, before the
+  // page has drawn the first: the second must not add another step to Back.
+  const requestedMode = useRef(mode)
+  useEffect(() => { requestedMode.current = mode }, [mode])
+
   const setMode = (newMode: string) => {
+    const repeated = newMode === requestedMode.current
+    requestedMode.current = newMode
     setModeState(newMode)
     setAnimating(false)
     setPrintEstimate(null)
@@ -339,7 +348,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
 
     // The path must name the new mode even when no preset has an `id` to put
     // after it: it is what a reload, Back and a copied address go by.
-    navigate(buildHash(projectSlug, newMode, validPresetId || presets[0]?.id))
+    if (!repeated) navigate(buildHash(projectSlug, newMode, validPresetId || presets[0]?.id))
   }
 
   // Persistence

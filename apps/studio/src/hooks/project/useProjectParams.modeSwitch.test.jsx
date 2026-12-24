@@ -77,14 +77,17 @@ function open({ presets, path = '', params = parameters, more = {} }) {
 /** The modes drawn, without repeats: `a, a, b, b` is `a, b`. */
 const steps = drawn => drawn.filter((mode, i) => mode !== drawn[i - 1])
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  window.history.replaceState(null, '', '/')
+})
 
 describe('switching mode with the real router and URL listener', () => {
   const VALUES = { width: 25 }
   const shapes = [
     ['no presets at all', undefined],
     ['an empty preset list', []],
-    ['presets that carry a slug and no id', [{ slug: 'first', values: VALUES }, { slug: 'second', values: { width: 40 } }]],
+    ['presets with no id', [{ values: VALUES }, { values: { width: 40 } }]],
     ['presets with ids', [{ id: 'first', values: VALUES }, { id: 'second', values: { width: 40 } }]],
   ]
 
@@ -170,6 +173,25 @@ describe('switching mode with the real router and URL listener', () => {
     expect(result.current.params).toMatchObject({ width: 77, lid_angle: 45 })
   })
 
+  it.each(shapes)('one tap reported twice is one step for Back: %s', (_, presets) => {
+    const { result } = open({ presets })
+    act(() => { result.current.setMode('lid'); result.current.setMode('lid') })
+    expect(result.current.mode).toBe('lid')
+
+    act(() => { mocks.navigate(-1) })
+    expect(result.current.mode).toBe('device')
+
+    act(() => { result.current.setMode('lid') })
+    expect(result.current.mode).toBe('lid')
+  })
+
+  it.each(shapes)('a shared link keeps its values over the first preset: %s', (_, presets) => {
+    const shared = `?p=${btoa(JSON.stringify({ width: 88 }))}`
+    window.history.replaceState(null, '', `/project/demo/device${shared}`)
+    const { result } = open({ presets, path: `/device${shared}` })
+    expect(result.current.params.width).toBe(88)
+  })
+
   it('opens a grid mode with its grid preset, not with the defaults', () => {
     const { result } = open({
       params: [{ id: 'cols', type: 'slider', default: 1, visible_in_modes: ['grid'] }],
@@ -184,10 +206,10 @@ describe('switching mode with the real router and URL listener', () => {
 
   it.each([
     ['with an id', { id: 'open_lid' }],
-    ['with a slug and no id', { slug: 'open_lid' }],
+    ['with no id', {}],
   ])('a preset that names another mode goes there once and applies its values: %s', (_, identity) => {
     const presets = [
-      { ...('id' in identity ? { id: 'first' } : { slug: 'first' }), values: { width: 25 } },
+      { ...(identity.id && { id: 'first' }), values: { width: 25 } },
       { ...identity, mode: 'lid', values: { width: 40, lid_angle: 60 } },
     ]
     const { result, drawn } = open({ presets })

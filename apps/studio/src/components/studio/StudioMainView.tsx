@@ -55,16 +55,25 @@ function RenderStatusChip({ loading, progress, progressPhase, parts, t }: Render
 interface PrerenderedPreviewBadgeProps {
   commonsPin: string | null
   changed: boolean
+  /** The viewer shows its play button, which sits on this row at the left edge. */
+  belowPlayButton: boolean
   t: (key: string, params?: Record<string, string | number>) => string
 }
 
-/** Says what the stage shows while nothing has rendered: the defaults, prerendered. */
-function PrerenderedPreviewBadge({ commonsPin, changed, t }: PrerenderedPreviewBadgeProps) {
+/**
+ * Says what the stage shows while nothing has rendered: the defaults, prerendered.
+ *
+ * It has a row of its own under the viewer's top controls. On their row it
+ * covered the camera buttons, whose width depends on the project's own labels
+ * and the language. On a phone it spans the stage, so there it also goes below
+ * the play button.
+ */
+function PrerenderedPreviewBadge({ commonsPin, changed, belowPlayButton, t }: PrerenderedPreviewBadgeProps) {
   return (
     <div
       data-testid="prerendered-preview-badge"
       role="status"
-      className="absolute top-14 sm:top-2 left-1/2 -translate-x-1/2 z-10 w-max sm:w-auto max-w-[calc(100%-1rem)] sm:max-w-[calc(100%-2rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none"
+      className={`absolute ${belowPlayButton ? 'top-28' : 'top-14'} sm:top-16 left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-1rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none`}
     >
       <div className="font-medium">{t('preview.prerendered_label')}</div>
       {commonsPin && (
@@ -269,7 +278,12 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         sweepFrameIndex={sweep?.index ?? 0}
       />
       {previewUrl && !loading && !(sweep && sweep.status !== 'idle') && (
-        <PrerenderedPreviewBadge commonsPin={prerendered.current?.commonsPin ?? null} changed={previewChanged} t={t} />
+        <PrerenderedPreviewBadge
+          commonsPin={prerendered.current?.commonsPin ?? null}
+          changed={previewChanged}
+          belowPlayButton={mode === 'grid'}
+          t={t}
+        />
       )}
       {sweep && <SweepStatusChip player={sweep} label={sweepLabel} />}
       <RenderStatusChip loading={loading} progress={progress} progressPhase={progressPhase} parts={parts} t={t} />

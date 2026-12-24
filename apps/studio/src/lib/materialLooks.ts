@@ -13,41 +13,31 @@ export function isMaterialLook(value: unknown): value is MaterialLook {
   return MATERIAL_LOOKS.includes(value as MaterialLook)
 }
 
-/**
- * Parts whose real-world material somebody has chosen. That choice belongs to the
- * cartridge, so this table is meant to move to the manifests (`parts[].look`,
- * docs/architecture/material-looks.md) and not to grow here.
- */
-const CHOSEN_LOOKS = new Map<string, Readonly<Record<string, MaterialLook>>>([
-  ['framing-hyperobject', { frame_assembly: 'wood', back_panel: 'wood', glazing: 'clear' }],
-  // Its description: "Steel rails, aluminum frames, and modular polymers".
-  ['extrusion-hyperobject', { rail: 'metal', frame: 'metal', module_track: 'print' }],
-  ['tpu-pleat-panel', { panel: 'fabric', swatch: 'fabric', pleat: 'fabric' }],
-])
-
-/**
- * The looks a cartridge opens with: the real-world material where somebody has chosen
- * one, and printed plastic everywhere else, because every cartridge is made to be printed.
- */
-export function defaultLooks(
-  slug: string | null | undefined,
-  parts: ReadonlyArray<{ id: string; glass?: unknown }> | null | undefined,
-): Record<string, MaterialLook> {
-  const chosen = new Map(Object.entries(CHOSEN_LOOKS.get(slug ?? '') ?? {}))
-  const looks: Record<string, MaterialLook> = {}
-  for (const part of parts ?? []) {
-    // `glass: true` is the manifest's older way to say the same thing.
-    looks[part.id] = chosen.get(part.id) ?? (part.glass === true ? 'clear' : 'print')
-  }
-  return looks
-}
-
 /** Which way grain and brushing run: along the part's longest side, or along each side of a frame lying flat. */
 export type LookGrain = 'longest' | 'frame'
 
+/** What a cartridge's manifest says about how a part is drawn (`parts[]`, hyperobjects-spec). */
+export interface LookPart {
+  id: string
+  look?: unknown
+  look_grain?: unknown
+  /** The older way to say `look: "clear"`. */
+  glass?: unknown
+}
+
+/**
+ * The looks a cartridge opens with: the real-world material where its manifest names one,
+ * and printed plastic everywhere else, because every cartridge is made to be printed.
+ * A name this build does not know is printed plastic too, so the Commons can add one first.
+ */
+export function defaultLooks(parts: ReadonlyArray<LookPart> | null | undefined): Record<string, MaterialLook> {
+  return Object.fromEntries((parts ?? []).map(({ id, look, glass }) =>
+    [id, isMaterialLook(look) ? look : look === undefined && glass === true ? 'clear' : 'print']))
+}
+
 /** A picture frame is four boards that meet at the corners, not one board with a hole in it. */
-export function partGrain(slug: string | null | undefined, partId: string): LookGrain {
-  return slug === 'framing-hyperobject' && partId === 'frame_assembly' ? 'frame' : 'longest'
+export function partGrain(parts: ReadonlyArray<LookPart> | null | undefined, partId: string): LookGrain {
+  return parts?.find(part => part.id === partId)?.look_grain === 'frame' ? 'frame' : 'longest'
 }
 
 /** Saved looks with anything this build does not know dropped. */

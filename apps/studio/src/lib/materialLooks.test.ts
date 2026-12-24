@@ -2,20 +2,23 @@ import { describe, it, expect } from 'vitest'
 import { defaultLooks, isMaterialLook, parseSavedLooks, partGrain } from './materialLooks'
 
 describe('defaultLooks', () => {
-  it('shows the real-world material where somebody chose one, for the parts the manifest has', () => {
-    const parts = [{ id: 'frame_assembly' }, { id: 'glazing' }]
-    expect(defaultLooks('framing-hyperobject', parts)).toEqual({ frame_assembly: 'wood', glazing: 'clear' })
+  it('shows the real-world material the manifest names', () => {
+    expect(defaultLooks([{ id: 'frame_assembly', look: 'wood' }, { id: 'glazing', look: 'clear' }]))
+      .toEqual({ frame_assembly: 'wood', glazing: 'clear' })
   })
 
   it('shows printed plastic wherever nobody has chosen', () => {
-    expect(defaultLooks('some-other-cartridge', [{ id: 'frame_assembly' }, { id: 'constructor' }]))
-      .toEqual({ frame_assembly: 'print', constructor: 'print' })
-    expect(defaultLooks('framing-hyperobject', [{ id: 'new_part' }])).toEqual({ new_part: 'print' })
-    expect(defaultLooks(null, null)).toEqual({})
+    expect(defaultLooks([{ id: 'plate' }, { id: 'constructor' }])).toEqual({ plate: 'print', constructor: 'print' })
+    expect(defaultLooks(null)).toEqual({})
   })
 
-  it('reads the manifest\'s glass flag as the clear look', () => {
-    expect(defaultLooks('custom-msh', [{ id: 'slides', glass: true }, { id: 'rack', glass: 'yes' }])).toEqual({ slides: 'clear', rack: 'print' })
+  it.each(['lava', 'toString', '', 3, null])('shows printed plastic for a look it does not know (%j)', (look) => {
+    expect(defaultLooks([{ id: 'plate', look }])).toEqual({ plate: 'print' })
+  })
+
+  it('reads the older glass flag as the clear look, unless the part names a look', () => {
+    expect(defaultLooks([{ id: 'slides', glass: true }, { id: 'rack', glass: 'yes' }, { id: 'jar', glass: true, look: 'metal' }]))
+      .toEqual({ slides: 'clear', rack: 'print', jar: 'metal' })
   })
 })
 
@@ -34,8 +37,10 @@ it('knows its own looks', () => {
   expect(isMaterialLook('toString')).toBe(false)
 })
 
-it('turns the grain only for the picture frame', () => {
-  expect(partGrain('framing-hyperobject', 'frame_assembly')).toBe('frame')
-  expect(partGrain('framing-hyperobject', 'back_panel')).toBe('longest')
+it('turns the grain only for a part that says it is a frame', () => {
+  const parts = [{ id: 'frame_assembly', look: 'wood', look_grain: 'frame' }, { id: 'back_panel', look: 'wood' }, { id: 'odd', look_grain: 'spiral' }]
+  expect(partGrain(parts, 'frame_assembly')).toBe('frame')
+  expect(partGrain(parts, 'back_panel')).toBe('longest')
+  expect(partGrain(parts, 'odd')).toBe('longest')
   expect(partGrain(undefined, 'frame_assembly')).toBe('longest')
 })

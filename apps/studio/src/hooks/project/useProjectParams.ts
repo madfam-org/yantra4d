@@ -176,8 +176,8 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   const [chosenLooks, setLooks] = useState<Record<string, MaterialLook>>(() =>
     isHardReload ? {} : parseSavedLooks(safeParse<unknown>(`${projectSlug}-looks`, {})))
   const looks = useMemo(
-    () => ({ ...defaultLooks(projectSlug, manifest.parts), ...chosenLooks }),
-    [projectSlug, manifest.parts, chosenLooks],
+    () => ({ ...defaultLooks(manifest.parts), ...chosenLooks }),
+    [manifest.parts, chosenLooks],
   )
   const [activePresetId, setActivePresetId] = useState<string | null>(() => (initialHash.preset as Preset)?.id || presets[0]?.id || null)
   const [gridPresetId, setGridPresetId] = useState<string | undefined>(

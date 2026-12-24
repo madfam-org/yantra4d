@@ -7,6 +7,22 @@ from skimage.measure import marching_cubes
 
 logger = logging.getLogger(__name__)
 
+ROOM_TEMPERATURE_C = 25.0
+
+
+def softening_temperature(params: dict) -> float:
+    """The temperature (°C) from which the material sags under its own weight.
+
+    That is its glass transition, except for a material that is already above it at
+    room temperature: TPU's is -40 °C, and it is a solid rubber up to near its
+    melting point.
+    """
+    glass_transition = float(params.get("thermo_glass_transition_temp", 999.0))
+    if glass_transition > ROOM_TEMPERATURE_C:
+        return glass_transition
+    return float(params.get("thermo_melting_temp", 999.0))
+
+
 def evaluate_tpms_field(topology, X, Y, Z, frequency):
     """Evaluates the mathematical scalar field for a given TPMS topology."""
     if topology == "gyroid":
@@ -63,7 +79,7 @@ def run_render(output_path: str, config: dict, params: dict):
 
         # Extract Thermodynamic parameters
         sim_energy = float(params.get("simulated_energy", 0.0))
-        t_g = float(params.get("thermo_glass_transition_temp", 999.0)) # Default high
+        softens_at = softening_temperature(params)
 
         # Create localized bounds applying material shrinkage
         domain_size = size * float(mat_shrink)
@@ -76,15 +92,15 @@ def run_render(output_path: str, config: dict, params: dict):
         z = np.linspace(-domain_size, domain_size, resolution)
         
         # 4. Thermodynamic Collapse (Digital Twin Phase Shift)
-        # If simulated energy (e.g. Temperature) exceeds the Glass Transition limit,
+        # If simulated energy (e.g. Temperature) reaches the material's softening point,
         # the material begins to fail structurally under its own weight (sag along Z).
-        if sim_energy >= t_g:
+        if sim_energy >= softens_at:
             # Calculate degradation: 1.0 (normal) down to 0.1 (pancaked)
-            # as energy scales past Tg.
-            overage = sim_energy - t_g
+            # as energy scales past that point.
+            overage = sim_energy - softens_at
             degradation_factor = max(0.1, 1.0 - (overage * 0.05))
             
-            logger.info(f"Target Material exceeded Tg! ({sim_energy} >= {t_g}) -> Structural scaling Z by {degradation_factor:.2f}")
+            logger.info(f"Target Material reached its softening point! ({sim_energy} >= {softens_at}) -> Structural scaling Z by {degradation_factor:.2f}")
             z = z * degradation_factor
             
         X, Y, Z = np.meshgrid(x, y, z, indexing='ij')

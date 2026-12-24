@@ -846,6 +846,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     renders made in the browser.
   - The Studio renders again when a material is picked. It used to show the model it already
     had, because its cache ignored a setting the project's manifest does not declare.
+- **Choosing TPU No Longer Distorts the Lattice** — `implicit-lattice-hyperobject` came out stretched
+  tenfold along its height with TPU chosen, without anybody asking for heat. The implicit engine
+  compared 0 °C with TPU's glass transition, -40 °C, and took the part for molten. A material that is
+  rubbery at room temperature now softens at its melting point; the other nine are unchanged.
 - **The Lattice Project Names Its Own Engine** — the Studio said the implicit lattice project ran
   on the "CadQuery engine" and held its renders back as if they counted against the free daily
   CadQuery renders. It read the project's engine from a field the API does not send; it now

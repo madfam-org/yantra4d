@@ -130,4 +130,12 @@ describe('useAssemblyGuide', () => {
     expect(result.current.visibleParts).toEqual([])
     expect(result.current.highlightedParts).toEqual([])
   })
+
+  it('leaves the model as it is on a step that names no parts', () => {
+    const { result } = renderGuide()
+    act(() => result.current.handleAssemblyStepChange({ visible_parts: ['body'] }))
+    expect(result.current.assemblyActive).toBe(true)
+    act(() => result.current.handleAssemblyStepChange({}))
+    expect(result.current.assemblyActive).toBe(false)
+  })
 })

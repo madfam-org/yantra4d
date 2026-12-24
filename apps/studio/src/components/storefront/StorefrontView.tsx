@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useMemo } from 'react'
 import { Download, Share2, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
@@ -6,6 +6,7 @@ import { useManifest } from '../../contexts/project/ManifestProvider'
 import { useProject } from '../../contexts/project/ProjectProvider'
 import { apiFetch } from '../../services/core/apiClient'
 import { getApiBase } from '../../services/core/backendDetection'
+import { hardwareRows } from '../../lib/hardwareRows'
 import PresetGallery from './PresetGallery'
 
 interface StorefrontViewProps {
@@ -15,7 +16,7 @@ interface StorefrontViewProps {
 export default function StorefrontView({ onExitStorefront }: StorefrontViewProps) {
     const { t, language } = useLanguage()
     const { manifest } = useManifest()
-    const { setParams, handleGenerate, projectSlug } = useProject()
+    const { params, setParams, handleGenerate, projectSlug } = useProject()
 
     const [activePreset, setActivePreset] = useState<string | null>(null)
     const [, setShareUrl] = useState<string | null>(null)
@@ -36,7 +37,7 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
             .filter(param => param.group === firstGroupId && typeof param.id === 'string')
             .map(param => param.id as string)
         : []
-    const bom = (manifest as Record<string, unknown>)?.bom as Array<Record<string, unknown>> ?? []
+    const bom = useMemo(() => hardwareRows(manifest, params ?? {}), [manifest, params])
     const modes = manifest?.modes ?? []
     const firstMode = modes[0]?.id ?? ''
 
@@ -141,10 +142,10 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                                 {bom.map((item, i) => (
                                     <tr key={i}>
                                         <td className="py-2 pr-4 border-b border-border/50">{(typeof item.label === 'object' ? (item.label?.[language] ?? item.label?.en) : item.label) || item.id}</td>
-                                        <td className="py-2 pr-4 border-b border-border/50">{(item.qty as number) ?? 1}</td>
+                                        <td className="py-2 pr-4 border-b border-border/50">{item.quantity}</td>
                                         <td className="py-2 pr-4 border-b border-border/50">
-                                            {item.url
-                                                ? <a href={item.url as string} target="_blank" rel="noopener noreferrer">
+                                            {(item.url ?? item.supplier_url)
+                                                ? <a href={(item.url ?? item.supplier_url) as string} target="_blank" rel="noopener noreferrer">
                                                     {(item.supplier as string) || t('bom.buy', 'Buy')}
                                                 </a>
                                                 : ((item.supplier as string) || '—')}

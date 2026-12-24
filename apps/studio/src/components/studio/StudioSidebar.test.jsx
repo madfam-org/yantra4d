@@ -240,6 +240,16 @@ describe('StudioSidebar', () => {
     expect(screen.queryByTestId('assembly-view')).not.toBeInTheDocument()
   })
 
+  it('renders assembly view in every mode when the steps name no parts', () => {
+    useProject.mockReturnValue({
+      ...baseContext,
+      mode: 'unit',
+      manifest: { ...baseContext.manifest, assembly_steps: [{ en: 'Print it' }, { en: 'Close it' }] },
+    })
+    render(<StudioSidebar />)
+    expect(screen.getAllByTestId('assembly-view').length).toBeGreaterThan(0)
+  })
+
   it('shows assembly editor toggle when assembly steps exist', () => {
     useProject.mockReturnValue({
       ...baseContext,

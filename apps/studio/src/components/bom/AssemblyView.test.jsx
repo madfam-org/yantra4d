@@ -80,4 +80,12 @@ describe('AssemblyView', () => {
     render(<AssemblyView onStepChange={vi.fn()} />)
     expect(screen.getByText('Start here')).toBeInTheDocument()
   })
+
+  it('shows older steps that are only their text', () => {
+    mockManifest = { assembly_steps: [{ en: 'Print it', es: 'Imprime' }, { en: 'Close it', es: 'Cierra' }] }
+    render(<AssemblyView onStepChange={vi.fn()} />)
+    expect(screen.getByText('Print it')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('assembly.next'))
+    expect(screen.getByText('Close it')).toBeInTheDocument()
+  })
 })

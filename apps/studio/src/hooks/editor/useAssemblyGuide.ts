@@ -47,7 +47,8 @@ export function useAssemblyGuide(viewerRef: RefObject<ViewerRef | null>): Assemb
       setVisibleParts([])
       return
     }
-    setAssemblyActive(true)
+    // A step that names no parts is about the whole model, so leave it as it is.
+    setAssemblyActive(Boolean(step.visible_parts))
     setVisibleParts(step.visible_parts || [])
     setHighlightedParts(step.highlight_parts || [])
     if (step.camera) {

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { evaluateSafeFormula } from '../../lib/safeFormula'
+import { evaluateQuantity, hardwareRows as readHardwareRows } from '../../lib/hardwareRows'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useManifest } from '../../contexts/project/ManifestProvider'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -7,16 +7,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Copy, ExternalLink, Printer, Settings, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
-
-function evaluateQuantity(formula: string | number, params: Record<string, unknown>): number | string {
-  if (typeof formula === 'number') return formula
-  try {
-    const result = evaluateSafeFormula(formula, params)
-    return typeof result === 'number' ? result : Number(result)
-  } catch {
-    return formula
-  }
-}
 
 interface BomPanelProps {
   params: Record<string, unknown>
@@ -27,19 +17,10 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
   const { language, t } = useLanguage()
   const { manifest, getLabel } = useManifest()
 
-  const hardware = (manifest as Record<string, unknown>)?.bom ? ((manifest as Record<string, unknown>).bom as Record<string, unknown>).hardware as Array<Record<string, unknown>> | undefined : undefined
   const activeMode = manifest?.modes?.find((m: Record<string, unknown>) => m.id === mode)
 
   // Evaluate dynamic hardware quantities from manifest formulas
-  const hardwareRows = useMemo(() => {
-    if (!hardware) return []
-    return hardware
-      .map(item => ({
-        ...item,
-        quantity: evaluateQuantity(item.quantity_formula as string | number, params),
-      }))
-      .filter(item => (item.quantity as number) > 0)
-  }, [hardware, params])
+  const hardwareRows = useMemo(() => readHardwareRows(manifest, params), [manifest, params])
 
   // Get active printed parts based on the selected mode
   const printedRows = useMemo(() => {
@@ -79,7 +60,7 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
     if (hasHardware) {
       bomText += `## External Hardware\n`
       hardwareRows.forEach(row => {
-        bomText += `- ${row.quantity}x ${getLabel(row as never, 'label', language)} (${row.unit})\n`
+        bomText += `- ${row.quantity}x ${getLabel(row as never, 'label', language)} (${row.unit || t('bom.pieces')})\n`
       })
     }
 
@@ -155,7 +136,7 @@ export default function BomPanel({ params, mode }: BomPanelProps) {
                 </TableHeader>
                 <TableBody>
                   {hardwareRows.map(row => (
-                    <TableRow key={row.id as string}>
+                    <TableRow key={row.id}>
                       <TableCell className="py-2.5 font-medium text-xs">
                         {row.supplier_url ? (
                           <a href={row.supplier_url as string} target="_blank" rel="noopener noreferrer" className="text-primary-readable hover:underline inline-flex items-center gap-1 group">

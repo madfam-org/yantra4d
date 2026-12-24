@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { YantraEngine } from '../engine'
+import { evaluateFormula } from '../formula'
 import type { YantraCartridge, YantraManifest } from '../types'
 
 function createTestCartridge(overrides: Partial<YantraManifest> = {}): YantraCartridge {
@@ -207,6 +209,93 @@ describe('YantraEngine', () => {
         // Should be skipped (caught by try/catch), not evaluated
         const violations = engine.evaluateConstraints(cartridge, { width: 50, height: 25 })
         expect(violations.width).toBeUndefined()
+      })
+    })
+
+    describe('constraints as published manifests write them', () => {
+      const tooWide = {
+        expression: 'width <= height * 2',
+        severity: 'error',
+        message: { en: 'Too wide', es: 'Demasiado ancho' },
+      } as const
+
+      it('reads `expression`, on the parameters it names', () => {
+        const cartridge = createTestCartridge({ constraints: [tooWide] })
+        expect(engine.evaluateConstraints(cartridge, { width: 41, height: 20 })).toEqual({
+          width: ['Too wide'],
+          height: ['Too wide'],
+        })
+        expect(engine.evaluateConstraints(cartridge, { width: 40, height: 20 })).toEqual({})
+      })
+
+      it('prefers `expression` when an older `rule` is there too', () => {
+        const cartridge = createTestCartridge({ constraints: [{ ...tooWide, rule: 'width > 1000' }] })
+        expect(engine.evaluateConstraints(cartridge, { width: 40, height: 20 })).toEqual({})
+      })
+
+      it('reports on `applies_to`, and ignores an empty one', () => {
+        const params = { width: 41, height: 20 }
+        const listed = createTestCartridge({ constraints: [{ ...tooWide, applies_to: ['height'] }] })
+        expect(Object.keys(engine.evaluateConstraints(listed, params))).toEqual(['height'])
+        const empty = createTestCartridge({ constraints: [{ ...tooWide, applies_to: [] }] })
+        expect(Object.keys(engine.evaluateConstraints(empty, params))).toEqual(['width', 'height'])
+      })
+
+      it('accepts a message that is plain text', () => {
+        const cartridge = createTestCartridge({ constraints: [{ ...tooWide, message: 'Too wide' }] })
+        expect(engine.evaluateConstraints(cartridge, { width: 41, height: 20 }).width).toEqual(['Too wide'])
+      })
+
+      it('checks a rule about a parameter that was not passed, using its default', () => {
+        const cartridge = createTestCartridge({ constraints: [tooWide] })
+        // height defaults to 20
+        expect(engine.evaluateConstraints(cartridge, { width: 41 }).width).toEqual(['Too wide'])
+        expect(engine.evaluateConstraints(cartridge, { width: 41, height: undefined }).width).toEqual(['Too wide'])
+        expect(engine.evaluateConstraints(cartridge, { width: 40 })).toEqual({})
+      })
+
+      it('checks a subtraction whose value is negative', () => {
+        const cartridge = createTestCartridge({
+          parameters: [{ id: 'gap', type: 'slider' }, { id: 'offset', type: 'slider' }],
+          constraints: [{ expression: 'gap-offset <= 4', message: { en: 'Too far' } }],
+        })
+        // Written into the text, this was `2--3`, which does not parse, so the rule was skipped.
+        expect(engine.evaluateConstraints(cartridge, { gap: 2, offset: -3 }).gap).toEqual(['Too far'])
+      })
+
+      it('reports warnings too, unless only errors are asked for', () => {
+        const cartridge = createTestCartridge({
+          constraints: [
+            tooWide,
+            { expression: 'width < 30', severity: 'warning', message: { en: 'May sag' } },
+            { expression: 'width < 35', message: { en: 'No severity' } },
+          ],
+        })
+        const params = { width: 60, height: 20 }
+        expect(engine.evaluateConstraints(cartridge, params).width).toEqual(['Too wide', 'May sag', 'No severity'])
+        expect(engine.evaluateConstraints(cartridge, params, { errorsOnly: true }).width).toEqual(['Too wide'])
+        expect(engine.evaluateConstraints(cartridge, { width: 101 }, { errorsOnly: true }).width)
+          .toEqual(['Value must be <= 100', 'Too wide'])
+      })
+
+      // The manifest the Studio ships with, generated from the published design. A constraint
+      // the SDK cannot read is skipped without a message, so check each one is really read.
+      it('reads every constraint of a published design', () => {
+        const file = new URL('../../../../apps/studio/src/config/fallback-manifest.json', import.meta.url)
+        const cartridge: YantraCartridge = { manifest: JSON.parse(readFileSync(file, 'utf8')) }
+        const constraints = cartridge.manifest.constraints || []
+        expect(constraints.length).toBeGreaterThan(0)
+        const defaults = engine.getDefaultParams(cartridge)
+        for (const constraint of constraints) {
+          const formula = constraint.expression ?? constraint.rule ?? ''
+          // Make a rule the default values break: this one or its opposite. It has to be reported.
+          const holds = evaluateFormula(formula, defaults)
+          const broken = { ...constraint, expression: holds ? `!(${formula})` : formula }
+          const violations = engine.evaluateConstraints(
+            { manifest: { ...cartridge.manifest, constraints: [broken] } }, defaults
+          )
+          expect(Object.values(violations).flat(), formula).toContain((constraint.message as Record<string, string>).en)
+        }
       })
     })
   })

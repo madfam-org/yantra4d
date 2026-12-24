@@ -360,6 +360,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     handleCancelGenerate,
     handleConfirmRender,
     handleCancelRender,
+    automaticRenderHeld,
   } = useRender({ mode, params, manifest: manifest as Parameters<typeof useRender>[0]['manifest'], t, getCacheKey, project: projectSlug, exportFormat, renderRevision })
 
   // Auto-scroll console
@@ -430,6 +431,9 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     const cacheKey = getCacheKey(mode, params)
     const cached = checkCache(cacheKey)
     if (cached) {
+      // Already on the stage: this effect also re-runs when the tier limits
+      // arrive, and nothing was loaded then.
+      if (cached === parts) return
       setParts(cached)
       toast.info(t('toast.cache_hit'), { duration: 1500 })
       return
@@ -441,7 +445,9 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
       handleGenerate(false, null, { automatic: true })
     }, RENDER_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [params, mode, getCacheKey, manifest]) // eslint-disable-line react-hooks/exhaustive-deps
+    // automaticRenderHeld: this timer's handleGenerate knows only the tier limits
+    // of the render it was set in, so ask again once they are known.
+  }, [params, mode, getCacheKey, manifest, automaticRenderHeld]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wrapper that clears data when disabling overhang
   const handleSetOverhangEnabled = useCallback((val: boolean) => {

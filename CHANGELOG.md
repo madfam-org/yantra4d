@@ -811,6 +811,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Opening a Project No Longer Spends a Free Render** — the Studio renders by itself when a
+  project opens, except with an engine that counts against a free plan's daily renders. It
+  decided that before it knew the plan: when the plan's limits answered slowly, the render
+  went out and used one of a guest's three for the day. It now waits for the limits when
+  the engine depends on the plan, and leaves the render to Generate if they cannot be read.
+  A plan that includes the engine renders by itself as soon as the limits arrive, and other
+  engines do not wait. Pressing Generate works at any time and is not restarted by them.
 - **The View Buttons Move In on Small Parts** — a view button never stood closer than the
   distance written in the manifest, so in 81 of the 626 cartridges a small part was shown
   at less than half the size that fits, in the worst case at a sixth. A button now takes

@@ -7,7 +7,7 @@ import { renderHook, act } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({
   triggerUpgradePrompt: vi.fn(),
-  tier: { tier: 'guest', limits: null },
+  tier: { tier: 'guest', limits: null, limitsState: 'ready' },
   preview: undefined,
 }))
 
@@ -59,7 +59,7 @@ function setup({ mode = 'bin', manifest = dualEngine } = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.tier = { tier: 'guest', limits: GUEST }
+  mocks.tier = { tier: 'guest', limits: GUEST, limitsState: 'ready' }
   mocks.preview = { slug: 'gridfinity', candidates: [], commonsPin: null, generated: null }
 })
 
@@ -108,7 +108,7 @@ describe('engine gate before the render estimate', () => {
   })
 
   it('a tier with CadQuery reaches the estimate dialog', async () => {
-    mocks.tier = { tier: 'pro', limits: PRO }
+    mocks.tier = { tier: 'pro', limits: PRO, limitsState: 'ready' }
     const { result } = setup()
     await act(async () => { await result.current.handleGenerate() })
     expect(mocks.triggerUpgradePrompt).not.toHaveBeenCalled()
@@ -116,7 +116,7 @@ describe('engine gate before the render estimate', () => {
   })
 
   it('unknown limits fall through to the server, which stays the authority', async () => {
-    mocks.tier = { tier: 'guest', limits: null }
+    mocks.tier = { tier: 'guest', limits: null, limitsState: 'unavailable' }
     const { result } = setup()
     await act(async () => { await result.current.handleGenerate(true) })
     expect(mocks.triggerUpgradePrompt).not.toHaveBeenCalled()
@@ -131,7 +131,7 @@ describe('engine gate before the render estimate', () => {
   })
 
   it('a signed-in tier without CadQuery gets its own quota in the alternative', async () => {
-    mocks.tier = { tier: 'essentials', limits: ESSENTIALS }
+    mocks.tier = { tier: 'essentials', limits: ESSENTIALS, limitsState: 'ready' }
     const { result } = setup()
     await act(async () => { await result.current.handleGenerate() })
     expect(mocks.triggerUpgradePrompt).toHaveBeenCalledWith('tier.engine_cadquery', {
@@ -140,7 +140,7 @@ describe('engine gate before the render estimate', () => {
   })
 
   it('a server 403 that still happens is logged without the error prefix', async () => {
-    mocks.tier = { tier: 'guest', limits: null }
+    mocks.tier = { tier: 'guest', limits: null, limitsState: 'unavailable' }
     renderParts.mockRejectedValueOnce(new Error('HTTP 403 Forbidden'))
     const { result } = setup()
     await act(async () => { await result.current.handleGenerate(true) })
@@ -161,7 +161,7 @@ describe('the free Commons quota (metered engine)', () => {
   }
 
   beforeEach(() => {
-    mocks.tier = { tier: 'guest', limits: GUEST_Q }
+    mocks.tier = { tier: 'guest', limits: GUEST_Q, limitsState: 'ready' }
   })
 
   it('an explicit Generate goes to the estimate and renders, no upgrade prompt', async () => {
@@ -194,7 +194,7 @@ describe('the free Commons quota (metered engine)', () => {
   })
 
   it('a signed-in visitor is not told to make an account', async () => {
-    mocks.tier = { tier: 'essentials', limits: { ...ESSENTIALS, commons_brep_renders_per_day: 10 } }
+    mocks.tier = { tier: 'essentials', limits: { ...ESSENTIALS, commons_brep_renders_per_day: 10 }, limitsState: 'ready' }
     mocks.preview = null
     renderParts.mockRejectedValueOnce(quotaError('commons_render_quota_exhausted', { limit: 10 }))
     const { result } = setup()

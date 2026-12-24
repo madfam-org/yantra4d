@@ -25,6 +25,7 @@ export function renderWithProviders(ui, { language = 'en', theme = 'light', tier
     tier,
     tierConfig: null,
     limits: null,
+    limitsState: 'ready',
     allTiers: null,
     loading: false,
     canAccess: (required) => tierAtLeast(tier, required),

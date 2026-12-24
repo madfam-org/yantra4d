@@ -7,7 +7,8 @@
  * The server stays the authority (`render_orchestrator.resolve_engine_config`
  * answers 403 exactly as before). This only decides what to show first, so an
  * unknown answer (limits not loaded, a key the tier config does not carry) is
- * "allowed": the request goes out and the server decides.
+ * "allowed": the request goes out and the server decides. That answer is for a
+ * render the visitor asked for; useRender does not start one by itself on it.
  */
 import { effectiveModeEngine, type ModeEngineManifest } from '../services/engine/renderPlacement'
 

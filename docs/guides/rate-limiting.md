@@ -224,7 +224,10 @@ the later of it and the route's own hourly window, so the body's
 
 The Studio (`src/lib/engineGate.ts`, `src/lib/commonsQuota.ts`,
 `useRender`) lets a metered mode through to an explicit Generate, never spends
-the quota on an automatic render (it says "press Generate" instead). Confirming
+the quota on an automatic render (it says "press Generate" instead). Until
+`/api/me` or `/api/tiers` has said what the tier holds, an automatic render of a
+tier-gated engine waits; if both fail it does not go out at all
+(`limitsState` in `TierProvider`). An explicit Generate never waits. Confirming
 the long-render dialog skips only the estimate and keeps the caches; only an
 explicit Force regenerate sends `ignore_cache`. A 429 opens the upgrade dialog with a notice that says the quota is spent and
 when more are available. A 503 is a notice only.

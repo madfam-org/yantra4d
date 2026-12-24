@@ -69,7 +69,9 @@ export interface GenerateOptions {
    * True when nothing the user did asked for THIS render — the debounced
    * on-load / param-change effect in useProjectParams. An automatic render that
    * is estimated over the cartridge's warning threshold is skipped with a
-   * toast rather than confirmed with a modal; see handleGenerate.
+   * toast rather than confirmed with a modal; see handleGenerate. It also never
+   * goes out for a tier-gated engine while the tier's limits are unknown: it
+   * could spend one of a free tier's few daily renders.
    */
   automatic?: boolean
   /**
@@ -99,6 +101,11 @@ interface UseRenderResult {
   handleCancelGenerate: () => Promise<void>
   handleConfirmRender: () => void
   handleCancelRender: () => void
+  /**
+   * True while automatic renders of this mode wait for the tier's limits. The
+   * auto-render effect re-runs when it turns false, and asks again then.
+   */
+  automaticRenderHeld: boolean
 }
 
 /**
@@ -111,7 +118,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
   const [progress, setProgress] = useState(0)
   const [progressPhase, setProgressPhase] = useState('')
   const { triggerUpgradePrompt } = useUpgradePrompt()
-  const { tier, limits } = useTier()
+  const { tier, limits, limitsState } = useTier()
 
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
   const [pendingEstimate, setPendingEstimate] = useState(0)
@@ -120,6 +127,9 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
   const partsCacheRef = useRef<Record<string, RenderPart[]>>({})
 
   const abortControllerRef = useRef<AbortController | null>(null)
+
+  /** Cache key of the render in flight, null when there is none. */
+  const activeKeyRef = useRef<string | null>(null)
 
   /**
    * The cancellable identity of the backend render this hook has in flight,
@@ -141,6 +151,10 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
   const handleGenerate = useCallback(async (forceRender: boolean = false, overridePayload: Record<string, unknown> | null = null, { automatic = false, confirmed = false }: GenerateOptions = {}) => {
     const payload = overridePayload || { ...params, mode }
     const cacheKey = getCacheKey(mode, params)
+
+    // Already on its way: the visitor pressed Generate while the automatic
+    // render waited for the tier limits. Starting over would abort their render.
+    if (automatic && activeKeyRef.current === cacheKey) return
 
     // L1: In-memory cache (instant)
     if (!forceRender && partsCacheRef.current[cacheKey]) {
@@ -203,6 +217,13 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     // and then get an HTTP 403 with an empty stage. Ask first, from the limits
     // /api/me already returned; unknown limits fall through to the server.
     const gate = engineGateFor(manifest as unknown as ModeEngineManifest, mode, limits)
+    // Unknown limits are "allowed" to the gate, which is right for a render the
+    // visitor asked for (the server decides) and wrong for one nobody asked for:
+    // it could spend a free tier's daily quota. While they are pending, the
+    // auto-render effect asks again when they arrive (automaticRenderHeld); when
+    // neither request gave them, the render waits for Generate. Checked after
+    // the caches, which cost nothing.
+    if (automatic && gate.feature && limitsState !== 'ready') return
     // A free tier may re-render a Commons cartridge with this engine only a
     // few times a day. Never spend that on a render the visitor did not ask
     // for: the debounced on-load / param-change render waits for Generate.
@@ -275,6 +296,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
 
     const controller = new AbortController()
     abortControllerRef.current = controller
+    activeKeyRef.current = cacheKey
 
     try {
       const result = await renderParts(mode, params, manifest as unknown as Parameters<typeof renderParts>[2], {
@@ -342,6 +364,8 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
       }
     } finally {
       abortControllerRef.current = null
+      // A superseded render ends after its successor started: leave that one's key.
+      if (activeKeyRef.current === cacheKey) activeKeyRef.current = null
       // The stream is over either way, so the target is spent: holding it would
       // let a later unload fire a cancel at a render that already finished.
       activeTargetRef.current = null
@@ -351,7 +375,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         setProgress(0)
       }, LOADING_RESET_DELAY_MS)
     }
-  }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits])
+  }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits, limitsState])
 
   const handleCancelGenerate = useCallback(async () => {
     if (abortControllerRef.current) {
@@ -404,6 +428,9 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     setPendingPayload(null)
   }, [])
 
+  const automaticRenderHeld = limitsState === 'pending'
+    && engineGateFor(manifest as unknown as ModeEngineManifest, mode, limits).feature !== null
+
   return {
     parts,
     setParts,
@@ -422,5 +449,6 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     handleCancelGenerate,
     handleConfirmRender,
     handleCancelRender,
+    automaticRenderHeld,
   }
 }

@@ -28,18 +28,6 @@ interface MaterialData {
         melting_temp?: number
         [key: string]: unknown
     }
-    tda?: {
-        euler_characteristic: number
-        persistent_homology: {
-            betti_0: number
-            betti_1: number
-            betti_2: number
-        }
-    }
-    semantic_ontology?: {
-        iso_52900_category: string
-        emmo_class: string
-    }
     [key: string]: unknown
 }
 
@@ -87,6 +75,11 @@ interface ManifestParam {
 // ---------------------------------------------------------------------------
 // MaterialPickerWidget
 // ---------------------------------------------------------------------------
+/** The card's name, with its vendor in front unless the name already starts with it. */
+function materialName({ vendor, name }: MaterialData['material']) {
+    return name.toLowerCase().startsWith(`${vendor.toLowerCase()} `) ? name : `${vendor} ${name}`
+}
+
 interface MaterialPickerWidgetProps {
     params: Record<string, unknown>
     setParams: (updater: (prev: Record<string, unknown>) => Record<string, unknown>, options?: { history?: boolean }) => void
@@ -118,8 +111,6 @@ function MaterialPickerWidget({ params, setParams, materials, setMaterials }: Ma
         setParams(prev => ({ ...prev, target_material: val || undefined }))
     }, [setParams])
 
-    const activeMaterialData = materials.find(m => m.material.slug === selected)
-
     return (
         <div className="space-y-4 pb-4 border-b border-border">
             <div className="space-y-2">
@@ -138,43 +129,12 @@ function MaterialPickerWidget({ params, setParams, materials, setMaterials }: Ma
                         const m = mat.material
                         return (
                             <option key={m.slug} value={m.slug}>
-                                {m.am_technology} | {m.vendor} {m.name}
+                                {m.am_technology} | {materialName(m)}
                             </option>
                         )
                     })}
                 </select>
             </div>
-
-            {/* Cognitive Visualization Array (Phase 10) */}
-            {activeMaterialData?.tda && activeMaterialData?.semantic_ontology && (
-                <div className="bg-muted/30 rounded-lg border border-border p-3 space-y-3 text-xs">
-                    <div>
-                        <span className="font-semibold block mb-1">Semantic Ontology (ISO/EMMO)</span>
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-muted-foreground">
-                            <span>Category:</span>
-                            <span className="text-foreground text-right">{activeMaterialData.semantic_ontology.iso_52900_category}</span>
-                            <span>Class URI:</span>
-                            <Tooltip content={activeMaterialData.semantic_ontology.emmo_class}>
-                                <span className="text-foreground text-right truncate cursor-help">Hover to view</span>
-                            </Tooltip>
-                        </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-border/50">
-                        <span className="font-semibold block mb-1">Topological Data Analysis (TDA)</span>
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-muted-foreground">
-                            <span>Euler Characteristic:</span>
-                            <span className="text-foreground text-right font-mono">{activeMaterialData.tda.euler_characteristic}</span>
-                            <span>Betti 0 (Components):</span>
-                            <span className="text-foreground text-right font-mono">{activeMaterialData.tda.persistent_homology.betti_0}</span>
-                            <span>Betti 1 (Holes):</span>
-                            <span className="text-foreground text-right font-mono">{activeMaterialData.tda.persistent_homology.betti_1}</span>
-                            <span>Betti 2 (Voids):</span>
-                            <span className="text-foreground text-right font-mono">{activeMaterialData.tda.persistent_homology.betti_2}</span>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     )
 }
@@ -312,7 +272,14 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
     const isTopology = (p: ManifestParam) => p.widget?.type === 'tpms-topology'
         || (p.id === 'topology_type' && manifest.project.engine === 'implicit')
     const hasOwnWidget = (p: ManifestParam) => isTopology(p) || DRAWN_WIDGETS.has(p.widget?.type ?? '')
-    const sliders = parametersForMode.filter(p => p.type === 'slider' && !hasOwnWidget(p))
+    const isMaterialAware = !!(manifest?.hyperobject as Record<string, unknown> | undefined)?.material_awareness
+    const activeMaterialData = materials.find(m => m.material.slug === params.target_material)
+    // The API drops a parameter the manifest does not declare, so on any other
+    // project this slider would change nothing.
+    const showsEnergy = isMaterialAware && !!activeMaterialData?.thermodynamics
+        && parametersForMode.some(p => p.id === 'simulated_energy')
+    const sliders = parametersForMode.filter(p => p.type === 'slider' && !hasOwnWidget(p)
+        && !(showsEnergy && p.id === 'simulated_energy'))
     const textInputs = parametersForMode.filter(p => p.type === 'text' && !hasOwnWidget(p))
     const checkboxes = parametersForMode.filter(p => p.type === 'checkbox')
     const selectParams = parametersForMode.filter(p => p.type === 'select')
@@ -359,21 +326,19 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
         Object.entries(p.values).every(([k, v]) => params[k] === v)
     )?.id || null
 
-    const isMaterialAware = !!(manifest?.hyperobject as Record<string, unknown> | undefined)?.material_awareness
-    const activeMaterialData = materials.find(m => m.material.slug === params.target_material)
-
     return (
         <div className="flex flex-col gap-6">
             {isMaterialAware && (
                 <>
                     <MaterialPickerWidget params={params} setParams={setParams} materials={materials} setMaterials={setMaterials} />
-                    {/* The Energy Slider automatically pulls from the lifted materials state */}
-                    <EnergySliderControl
-                        value={params.simulated_energy as number | undefined}
-                        onChange={handleSliderChange as unknown as (name: string, value: number) => void}
-                        thermodynamics={activeMaterialData?.thermodynamics || null}
-                        language={language}
-                    />
+                    {showsEnergy && (
+                        <EnergySliderControl
+                            value={params.simulated_energy as number | undefined}
+                            onChange={(name, value) => handleSliderChange(name, [value])}
+                            thermodynamics={activeMaterialData?.thermodynamics || null}
+                            language={language}
+                        />
+                    )}
                 </>
             )}
 

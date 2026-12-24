@@ -21,6 +21,7 @@ server's own directory shape::
     /projects/<slug>/…      <cartridge root>/<slug>     (the cartridge)
     /libs/…                 Config.LIBS_DIR             (BOSL2, dotSCAD, …)
     /fonts/…                Config.FONTS_DIR            (shared typefaces)
+    /fonts/system/…         Config.BROWSER_FONTS_DIR    (what the server's OS has)
 
 Mirroring the server is the whole point: a cartridge that says
 ``include <../../libs/BOSL2/std.scad>`` from ``/projects/din-rail-clip/din_clip.scad``
@@ -66,6 +67,10 @@ LIBS_ROOT = "libs"
 
 #: Virtual root of the shared font directory.
 FONTS_ROOT = "fonts"
+
+#: Virtual root of the typefaces a native render takes from its operating
+#: system. The browser has none, so they travel with the bundle.
+SYSTEM_FONTS_ROOT = f"{FONTS_ROOT}/system"
 
 #: The search path the worker must set for OPENSCADPATH-style includes — the
 #: virtual mirror of what ``config.py`` composes for the native binary
@@ -116,6 +121,11 @@ UNSUPPORTED_SURFACE = "surface"
 #: At least one `include`/`use` could not be resolved, so the browser would
 #: render a different model than the server does — see ``unresolved``.
 UNSUPPORTED_MISSING_INCLUDE = "unresolved_includes"
+
+#: A source calls `text(…)` and there is no typeface to send. The browser kernel
+#: then leaves the lettering out and still exits 0, so the visitor would get a
+#: blank part with no error.
+UNSUPPORTED_NO_FONTS = "fonts"
 
 _IMPORT_RE = re.compile(r"(?<![A-Za-z0-9_$])import\s*\(")
 _SURFACE_RE = re.compile(r"(?<![A-Za-z0-9_$])surface\s*\(")
@@ -369,8 +379,8 @@ def collect_fonts(project_dir: Path, files: dict[str, str]) -> tuple[dict[str, s
 
     The cartridge's own ``fonts/`` always travels with it — it is part of the
     cartridge, and a cartridge that ships a typeface means to use it. The shared
-    directory only travels when some source actually calls ``text(``, because it
-    is the single largest thing a bundle can carry for nothing.
+    directory and the system typefaces only travel when some source actually calls
+    ``text(``, because they are the largest thing a bundle can carry for nothing.
 
     Returns ``(fonts, raw_bytes, sources)``: *raw_bytes* is the pre-base64 size
     that counts against the bundle limit, and *sources* carries mtimes for the
@@ -402,8 +412,9 @@ def collect_fonts(project_dir: Path, files: dict[str, str]) -> tuple[dict[str, s
                 sources[virtual] = 0
 
     _add(project_dir / "fonts", f"{PROJECTS_ROOT}/{project_dir.name}/fonts")
-    if uses_text(files) and Config.FONTS_DIR:
+    if uses_text(files):
         _add(Path(Config.FONTS_DIR), FONTS_ROOT)
+        _add(Path(Config.BROWSER_FONTS_DIR), SYSTEM_FONTS_ROOT)
 
     if fonts:
         from services.engine.openscad import fontconfig_xml
@@ -546,6 +557,10 @@ def build_bundle(manifest, slug: str) -> Bundle:
     if len(files) + len(fonts) > MAX_BUNDLE_FILES or total_bytes > MAX_BUNDLE_BYTES:
         raise BundleTooLarge(len(files) + len(fonts), total_bytes)
 
+    unsupported = detect_unsupported(files, unresolved)
+    if uses_text(files) and not fonts:
+        unsupported.append(UNSUPPORTED_NO_FONTS)
+
     prefix = f"{PROJECTS_ROOT}/{project_dir.name}/"
     bundle = Bundle(
         slug=slug,
@@ -556,7 +571,7 @@ def build_bundle(manifest, slug: str) -> Bundle:
         entry_files=[name for name in entry_names if prefix + name in files],
         files=files,
         fonts=fonts,
-        unsupported=detect_unsupported(files, unresolved),
+        unsupported=unsupported,
         unresolved=unresolved,
         bytes=total_bytes,
         sources={**sources, **font_sources},
@@ -607,7 +622,9 @@ def _real_path(virtual: str, roots: list[tuple[str, Path]]) -> Path | None:
     for prefix, root in roots:
         if virtual == prefix or virtual.startswith(prefix + "/"):
             return safe_join_path(str(root), virtual[len(prefix):].lstrip("/"))
-    if virtual.startswith(FONTS_ROOT + "/") and Config.FONTS_DIR:
+    if virtual.startswith(SYSTEM_FONTS_ROOT + "/"):
+        return safe_join_path(str(Config.BROWSER_FONTS_DIR), virtual[len(SYSTEM_FONTS_ROOT) + 1:])
+    if virtual.startswith(FONTS_ROOT + "/"):
         return safe_join_path(str(Config.FONTS_DIR), virtual[len(FONTS_ROOT) + 1:])
     return None
 

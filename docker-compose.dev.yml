@@ -98,6 +98,8 @@ services:
       OPENSCAD_PATH: /usr/local/bin/openscad
       PROJECTS_DIR: /app/projects
       USER_PROJECTS_DIR: /app/user-projects
+      LIBS_DIR: /app/libs
+      FONTS_DIR: /app/libs/yantra4d/fonts
       MATERIALS_DIR: /app/materials
       OPENSCADPATH: /app/libs:/app/libs/dotSCAD/src:/app/projects
       VERIFY_SCRIPT: /app/backend/tests/scripts/verify_design.py

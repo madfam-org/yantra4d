@@ -63,6 +63,7 @@ from routes.projects.projects import projects_bp
 from routes.users.admin import admin_bp
 from routes.users.onboard import onboard_bp
 from routes.users.user import user_bp
+from services.core.material_service import discover_materials
 from services.core.mqtt_telemetry import telemetry_service
 from services.storage.serving import send_static_artifact
 
@@ -139,6 +140,20 @@ def _check_capabilities():
     capabilities["static_dir"] = {"status": static_status, "path": str(static_path)}
     if static_error:
         capabilities["static_dir"]["error"] = static_error
+
+    # Material hyperobjects. They ship with the release, so an empty list is a
+    # packaging fault: /api/materials answers 200 with [] and a render naming a
+    # material goes out uncompensated, neither of which looks like an error.
+    try:
+        materials_count = len(discover_materials())
+    except OSError as exc:
+        logger.warning("Could not read the materials directory: %s", exc)
+        materials_count = 0
+    capabilities["materials"] = {
+        "status": "ok" if materials_count else "missing",
+        "path": str(Config.MATERIALS_DIR),
+        "count": materials_count,
+    }
 
     # Render artifact store. Reachability is enforced separately and fatally in
     # create_app; this entry is the observability half — which backend actually

@@ -821,6 +821,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   other plans see a lock and the upgrade prompt, and a refusal or error shows a message. The
   stress endpoint accepts `mesh_files`, the renders to read. CI's type check now covers the project
   contexts, where it would have found the missing function. See docs/guides/physics-simulation.md.
+- **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
+  offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
+  and the API looked for it one folder too high there. The folder is now in the image and its
+  place is a setting, `MATERIALS_DIR`; a change to a material rebuilds the image, and the API
+  logs a warning at startup when it finds no materials.
+  - A material now changes a server render that reads it: `microscope-slide-hyperobject` is
+    scaled by the material's shrinkage (PolyLite PLA: 76.000 to 76.152 mm long), and the slots
+    of `microscope-slide-holder`'s OpenSCAD box and drawer widen by its sliding clearance
+    (PolyLite PLA: 0.3 mm each, so the 20-slot box goes from 67.8 to 73.8 mm).
+    `implicit-lattice-hyperobject` declares PolyLite PLA as its default, so its usual render
+    grows by 0.2%. The other projects of the pinned commons keep their geometry, and so do
+    renders made in the browser.
+  - The Studio renders again when a material is picked. It used to show the model it already
+    had, because its cache ignored a setting the project's manifest does not declare.
+- **The Lattice Project Names Its Own Engine** — the Studio said the implicit lattice project ran
+  on the "CadQuery engine" and held its renders back as if they counted against the free daily
+  CadQuery renders. It read the project's engine from a field the API does not send; it now
+  reads `project.engine` too, as the server does.
 - **Previews No Longer Show Their Triangles** — a project opens on a ready-made preview, with
   every piece of an assembly in one mesh. Where two pieces share a face, the outline drew
   every triangle in it as white lines across flat faces: 81% of the outline of

@@ -1,4 +1,5 @@
 """Exercise the installed CAD kernel and converters, without mocked exports."""
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +38,14 @@ def test_boolean_geometry_survives_runner_export(tmp_path, file_format):
         assert (bounds.xlen, bounds.ylen, bounds.zlen) == pytest.approx((5, 10, 10))
     else:
         import trimesh
+
+        if file_format == "GLB":
+            # The Studio tells a GLB in meters by this name (scaleToMillimetres in
+            # apps/studio/src/lib/viewerResources.ts). If it changes, change both.
+            header = output.read_bytes()
+            length = int.from_bytes(header[12:16], "little")
+            asset = json.loads(header[20:20 + length])["asset"]
+            assert asset["generator"].startswith("Open CASCADE")
 
         mesh = trimesh.load(output, force="mesh")
         # glTF uses meters; the CAD and STL paths use millimeters. Vertex

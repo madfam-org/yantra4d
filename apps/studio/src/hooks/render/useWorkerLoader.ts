@@ -3,7 +3,7 @@ import { BufferGeometry, Scene } from 'three'
 // @ts-expect-error three.js examples lack type declarations in this project's TS config
 import { GLTFLoader, GLTF } from 'three/examples/jsm/loaders/GLTFLoader'
 import { STLPayloadCache, type STLPayload } from '../../lib/stlPayloadCache'
-import { addCreaseNormals, createSTLGeometry, mergeGLTFGeometry, disposeGLTF } from '../../lib/viewerResources'
+import { addCreaseNormals, createSTLGeometry, mergeGLTFGeometry, disposeGLTF, scaleToMillimetres } from '../../lib/viewerResources'
 import { RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
 import { computeCreaseNormalsOffThread } from '../../lib/creaseNormalsWorker'
 import { bearerHeaderForSameOrigin } from '../../lib/januaSso'
@@ -176,6 +176,7 @@ export function useWorkerLoader(url: string | null | undefined, isGLTF: boolean 
                 if (!active) { disposeGLTF(data); return }
                 let geometry: BufferGeometry | null = null
                 try {
+                    scaleToMillimetres(data)
                     // Before the merge, so the analysis geometry carries the same normals.
                     await addCreaseNormals(data.scene, request.creaseAngleDeg, computeCreaseNormalsOffThread)
                     if (!active) { disposeGLTF(data); return }

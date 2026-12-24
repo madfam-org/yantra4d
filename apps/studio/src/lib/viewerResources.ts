@@ -43,6 +43,21 @@ export function toFloatAttributes(geometry: BufferGeometry): BufferGeometry {
     return geometry
 }
 
+/**
+ * Bring a loaded GLB to millimetres, the unit of everything else in the viewer.
+ *
+ * glTF is in metres and the server's CAD kernel keeps to that: `cascadio` writes a 200 mm part as
+ * 0.2 long. Every other GLB here (the previews, and what the API converts from an STL) carries the
+ * STL's millimetres unchanged. The file says which it is by naming its writer; the API test
+ * `test_cadquery_runtime.py` holds that name in place. Only the scene is scaled: the file a person
+ * downloads stays in metres, as glTF asks.
+ */
+export function scaleToMillimetres(data: { scene: Object3D; asset?: { generator?: string } }): void {
+    if (!data.asset?.generator?.startsWith('Open CASCADE')) return
+    data.scene.scale.multiplyScalar(1000)
+    data.scene.updateMatrixWorld(true)
+}
+
 type CreaseNormalsCompute = (worldPositions: Float32Array, creaseAngleDeg: number) => Float32Array | Promise<Float32Array>
 
 /**

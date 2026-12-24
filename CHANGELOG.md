@@ -824,6 +824,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Parts generated with CadQuery show at their real size in the Studio** (2026-12-24). The server
+  writes those GLBs in metres, as glTF asks, and the viewer read them as millimetres. After
+  Generate, a 201 mm paint roller was listed as 0.2 mm with no volume, the floor grid was gone, and
+  the print and brushed-metal textures, which are drawn by the millimetre, did not show. The
+  viewer now converts them on load. Downloaded files are unchanged.
 - **Switching Modes No Longer Crashes or Loops on 41 Projects** (2026-12-24) — on a project with
   no presets, or whose presets have a `slug` and no `id`, clicking a mode tab swapped the old and
   the new mode without end. `gamepad`, `disc-media`, `flange-plate` and

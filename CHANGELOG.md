@@ -824,6 +824,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Switching Modes No Longer Crashes or Loops on 41 Projects** (2026-12-24) — on a project with
+  no presets, or whose presets have a `slug` and no `id`, clicking a mode tab swapped the old and
+  the new mode without end. `gamepad`, `disc-media`, `flange-plate` and
+  `clamshell-dual-screen-handheld` ended on the error screen (React error #185); others, such as
+  `jewel-case`, kept swapping tens of times a second. The address never named the new mode, and
+  the page followed the address after every render instead of only after a navigation. Now the
+  address always names the mode, so a reload, Back and a copied address work there too.
+  - On every project, a click no longer goes to the new mode, back, and there again. That
+    detour also overwrote values: a size the visitor had changed when the new mode needed another
+    preset (`custom-msh`), and the grid preset of `portacosas`.
 - **A Project Opens from the Side It Asks For** (2026-12-24) — the Studio framed every part from
   the same corner and ignored the project's own opening view, though its "Isometric" button was
   shown as pressed. 45 of the 626 cartridges opened from another side than their authors chose:

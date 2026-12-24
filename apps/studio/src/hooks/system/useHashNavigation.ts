@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useEffectEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 interface ModeConfig {
@@ -165,14 +165,26 @@ export function useHashNavigation({
     const presetId = parsed.preset?.id || presets[0]?.id
     const modeId = parsed.mode?.id || modes[0]?.id
 
-    // Only replace if the path doesn't already have these set
+    // Only replace if the path doesn't already have these set. A project with no
+    // presets, or whose presets have no `id`, still gets its mode in the path.
     const expectedPath = buildHash(projectSlug, modeId!, presetId)
-    if (presetId && modeId && location.pathname !== expectedPath && !location.pathname.includes(expectedPath)) {
+    if (modeId && location.pathname !== expectedPath && !location.pathname.includes(expectedPath)) {
       navigate(expectedPath + location.search, { replace: true })
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Listen for navigation changes
+  // The page follows the path. This reads the newest mode, preset and stored
+  // defaults, but only a navigation or a new manifest may call it (see below).
+  const followPath = useEffectEvent((pathname: string) => {
+    if (!modes || modes.length === 0) return
+    onHashChange?.(parseHash(pathname, presets, modes, defaultModeId, defaultPresetId))
+  })
+
+  // Listen for navigation changes. `onHashChange` and the stored defaults must
+  // stay out of the dependencies: they change on every render, and between a
+  // click on a mode tab and the router's own update the path still names the OLD
+  // mode. Following the path at that moment undid the click, and on a project
+  // whose path named no mode it did so for ever (React error #185).
   useEffect(() => {
     if (isDemoView(location.pathname)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -190,10 +202,8 @@ export function useHashNavigation({
       return
     }
     setCurrentView('studio')
-    if (!modes || modes.length === 0) return
-    const parsed = parseHash(location.pathname, presets, modes, defaultModeId, defaultPresetId)
-    onHashChange?.(parsed)
-  }, [location.pathname, presets, modes, onHashChange, defaultModeId, defaultPresetId])
+    followPath(location.pathname)
+  }, [location.pathname, presets, modes])
 
   return { currentView, isDemo }
 }

@@ -234,6 +234,18 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   // Shareable URL
   const { copyShareUrl } = useShareableUrl({ params, mode, projectSlug, defaultParams })
 
+  // Parameters that belong to other modes go back to their defaults, so they do
+  // not leak into the mode the page is switching to.
+  const resetForeignParams = (values: Record<string, unknown>, newMode: string): Record<string, unknown> => {
+    const next = { ...values }
+    manifest.parameters?.forEach((p: ParamDef) => {
+      if (!isParameterInMode(p, newMode)) {
+        next[p.id] = p.default !== undefined ? p.default : 0
+      }
+    })
+    return next
+  }
+
   // Hash navigation — only re-apply preset values when the preset actually
   // changes.  During auto-redirect (e.g. /project/test -> /project/test/small/cup),
   // the preset stays the same as the one already applied during initialisation,
@@ -251,18 +263,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
 
     if (modeChanged || presetChanged) {
       setParams((prev: Record<string, unknown>) => {
-        const next = { ...prev }
-
-        // 1. Clean up parameters that shouldn't leak into the new mode
-        if (manifest?.parameters) {
-          manifest.parameters.forEach((p: ParamDef) => {
-            if (!isParameterInMode(p, newMode)) {
-              next[p.id] = p.default !== undefined ? p.default : 0
-            }
-          })
-        }
-
-        // 2. Apply new preset values
+        const next = resetForeignParams(prev, newMode)
         if (presetChanged && parsed.preset) {
           Object.assign(next, parsed.preset.values)
         }
@@ -292,51 +293,53 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     setAnimating(false)
     setPrintEstimate(null)
     setParts([])
+
+    let gridValues: Record<string, unknown> | undefined
     if (isGridMode(newMode)) {
       const defaultGridPreset = (manifest.grid_presets?.default as string | undefined) || 'rendering'
-      const presetValues = (manifest.grid_presets?.[defaultGridPreset] as { values?: Record<string, unknown> } | undefined)?.values
-      if (presetValues) {
-        setParams((prev: Record<string, unknown>) => ({ ...prev, ...presetValues }))
-        setGridPresetId(defaultGridPreset)
-      }
+      gridValues = (manifest.grid_presets?.[defaultGridPreset] as { values?: Record<string, unknown> } | undefined)?.values
+      if (gridValues) setGridPresetId(defaultGridPreset)
     }
 
     // Ensure active preset is valid for the new mode
     let validPresetId = activePresetId
+    let fallbackPreset: Preset | undefined
     const currentPreset = presets.find((p: Preset) => p.id === activePresetId)
 
     if (currentPreset && currentPreset.visible_in_modes && !currentPreset.visible_in_modes.includes(newMode)) {
       // Preset is not valid for this mode, find the first one that is
-      const fallbackPreset = presets.find((p: Preset) => !p.visible_in_modes || p.visible_in_modes.includes(newMode))
+      fallbackPreset = presets.find((p: Preset) => !p.visible_in_modes || p.visible_in_modes.includes(newMode))
       if (fallbackPreset) {
         validPresetId = fallbackPreset.id
         setActivePresetId(validPresetId)
+      }
+    }
 
+    // One update, so one switch is one undo step.
+    setParams((prev: Record<string, unknown>) => {
+      const start = newMode !== mode ? resetForeignParams(prev, newMode) : prev
+      const next = { ...start, ...gridValues }
+      if (fallbackPreset) {
         // Build a set of system-group param ids
         const systemParamIds = new Set(
           (manifest.parameters || [])
             .filter((p: ParamDef) => p.group === 'system')
             .map((p: ParamDef) => p.id)
         )
-
-        setParams((prev: Record<string, unknown>) => {
-          const next = { ...prev }
-          for (const [key, val] of Object.entries(fallbackPreset.values)) {
-            const isSystem = systemParamIds.has(key)
-            const isUserModified = key in defaultParams && prev[key] !== defaultParams[key]
-            if (isSystem || !isUserModified) {
-              next[key] = val
-            }
+        for (const [key, val] of Object.entries(fallbackPreset.values)) {
+          const isSystem = systemParamIds.has(key)
+          const isUserModified = key in defaultParams && next[key] !== defaultParams[key]
+          if (isSystem || !isUserModified) {
+            next[key] = val
           }
-          return next
-        })
+        }
       }
-    }
+      return next
+    })
 
-    const presetIdToHash = validPresetId || presets[0]?.id
-    if (presetIdToHash) {
-      navigate(buildHash(projectSlug, newMode, presetIdToHash))
-    }
+    // The path must name the new mode even when no preset has an `id` to put
+    // after it: it is what a reload, Back and a copied address go by.
+    navigate(buildHash(projectSlug, newMode, validPresetId || presets[0]?.id))
   }
 
   // Persistence
@@ -424,7 +427,8 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     const defaultGridPreset = (manifest.grid_presets?.default as string | undefined) || 'rendering'
     setParams((prev: Record<string, unknown>) => {
       const gridValues = (manifest.grid_presets?.[defaultGridPreset] as { values?: Record<string, unknown> } | undefined)?.values || {}
-      return { ...prev, ...preset.values, ...gridValues }
+      const start = targetMode !== mode ? resetForeignParams(prev, targetMode) : prev
+      return { ...start, ...preset.values, ...gridValues }
     })
     setActivePresetId(preset.id)
     setGridPresetId(defaultGridPreset)

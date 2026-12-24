@@ -552,6 +552,23 @@ describe('Controls', () => {
     expect(updater({})).toMatchObject({ target_material: 'pa12' })
   })
 
+  it('a picked material does not show its file’s topology and ontology figures', async () => {
+    // They are fixed per material, but next to the model they read as its own:
+    // "Betti 1 (Holes): 43" beside a plain slab.
+    manifestOverride.manifest = { hyperobject: { material_awareness: true } }
+    const { container } = renderControls({ params: { target_material: 'pa12' } }, {
+      '/api/materials': [{
+        material: { slug: 'pa12', name: 'PA12', vendor: 'EOS', am_technology: 'SLS' },
+        tda: { euler_characteristic: -42, persistent_homology: { betti_0: 1, betti_1: 43, betti_2: 0 } },
+        semantic_ontology: { iso_52900_category: 'Powder Bed Fusion', emmo_class: 'http://emmo.info/emmo#pa12' },
+      }],
+    })
+
+    expect(await screen.findByRole('option', { name: /PA12/ })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Material Target/i)).toHaveValue('pa12')
+    expect(container).not.toHaveTextContent(/Betti|Euler|Topological|Ontology|Powder Bed Fusion|43/)
+  })
+
   it('component picker applies a component’s parameter mappings on click', async () => {
     const setParams = vi.fn()
     manifestOverride.params = [{

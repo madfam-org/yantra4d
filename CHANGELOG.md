@@ -811,6 +811,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **A Material's Lab Figures No Longer Pass for the Model's** — picking a material opened a
+  "Semantic Ontology" and "Topological Data Analysis" panel that nobody could reach while the
+  material list was empty. Its figures are fixed per material, but next to the model they read
+  as its own: "Betti 1 (Holes): 43" beside a plain slab. The panel is gone from the Studio;
+  the API still sends the figures, and the implicit engine still uses them.
 - **Browser Renders Get Their Libraries and Their Letters** — in the API image the shared
   libraries and typefaces were looked for one folder too high, so 18 of the 28 projects with
   an OpenSCAD mode reached the browser without a library they include, and no project

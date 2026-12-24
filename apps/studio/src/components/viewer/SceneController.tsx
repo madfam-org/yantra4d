@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { boxOfPartsOnScreen } from '../../lib/partsOnScreen'
 
 interface CameraView {
   id: string
@@ -161,16 +162,21 @@ const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(
     setCameraView: (viewId: string) => {
       const position = cameraViews.find(v => v.id === viewId)?.position
       const closeUp = viewId === CLOSE_UP_VIEW && !isOrthographic(camera)
+      const box = closeUp ? null : boxOfPartsOnScreen(scene) ?? bounds
+      const extent = diagonalOf(box)
       const centre = new THREE.Vector3(...(closeUp ? ORIGIN : orbitTarget))
-      if (!closeUp && diagonal) bounds?.getCenter(centre)
-      // Views are written as positions around the origin. The part may be anywhere and any
-      // size: keep the side they look from, and their distance unless the part needs more.
+      // A view is written as a position around the origin, at a distance that suits one size
+      // of part. Keep the side it looks from, and stand where the part on screen fits.
       const offset = position ? new THREE.Vector3(...position) : camera.position.clone().sub(centre)
+      if (box && extent) {
+        box.getCenter(centre)
+        offset.normalize()
+      }
       // A move still running would carry the camera off the view just chosen.
       animationRef.current = null
       if (position) camera.up.set(0, 0, 1)
-      standAt(camera, centre, offset, closeUp ? 0 : diagonal)
-      if (isOrthographic(camera)) fitZoom(camera, centre, diagonal, shorterSide)
+      standAt(camera, centre, offset, extent)
+      if (isOrthographic(camera)) fitZoom(camera, centre, extent, shorterSide)
       if (controls?.target) {
         controls.target.copy(centre)
         controls.update()

@@ -1,13 +1,18 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render } from '@testing-library/react'
+import { PerspectiveCamera } from 'three'
 
 // Mock R3F dependencies before import
+const frames = []
+vi.mock('@react-three/fiber', () => ({ useFrame: (callback) => { frames.push(callback) } }))
 vi.mock('@react-three/drei', () => ({
   Text: ({ children, ...props }) => <span data-testid="drei-text" {...props}>{children}</span>,
   Line: ({ color }) => <div data-testid="drei-line" data-color={color} />,
 }))
 
 import NumberedAxes from './NumberedAxes'
+
+beforeEach(() => { frames.length = 0 })
 
 describe('NumberedAxes', () => {
   it('renders three axis groups (X, Y, Z)', () => {
@@ -56,5 +61,23 @@ describe('NumberedAxes', () => {
     expect(colors).toContain('#111111')
     expect(colors).toContain('#222222')
     expect(colors).not.toContain('#ef4444')
+  })
+
+  it.each([
+    ['the top', [0, 0, 200], ['X', 'Y']],
+    ['a front view a little above the part', [0, -200, 30], ['X', 'Z']],
+    ['a corner', [120, 120, 100], ['X', 'Y', 'Z']],
+  ])('seen from %s, only axes that are not end-on keep their numbers', (_name, position, expected) => {
+    const { container } = render(<NumberedAxes />)
+    const camera = new PerspectiveCamera()
+    camera.up.set(0, 0, 1)
+    camera.position.set(...position)
+    camera.lookAt(0, 0, 0)
+    for (const frame of frames) frame({ camera })
+    // In jsdom a <group> is an element, so what the scene would hide is a plain property on it.
+    const shown = Array.from(container.querySelectorAll('[data-testid="drei-text"]'))
+      .filter((text) => text.parentElement.visible)
+    expect(shown.map((text) => text.textContent).filter((text) => /[XYZ]/.test(text))).toEqual(expected)
+    expect(shown.filter((text) => text.textContent === '10')).toHaveLength(expected.length)
   })
 })

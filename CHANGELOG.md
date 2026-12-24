@@ -811,6 +811,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The View Buttons Move In on Small Parts** — a view button never stood closer than the
+  distance written in the manifest, so in 81 of the 626 cartridges a small part was shown
+  at less than half the size that fits, in the worst case at a sixth. A button now takes
+  only the direction from the manifest and stands where the part fits. It measures the
+  parts where they are on screen, so an exploded view or a turning grid is whole too. An
+  axis seen end-on hides its numbers, which would otherwise cover the part.
 - **The View Buttons Show the Whole Part** — Isometric, Top, Front and the other view
   buttons stood the Studio's camera at a fixed point and aimed it at the origin, whatever
   the part's size or place. In the normal (perspective) view they cut the part off in 103

@@ -451,6 +451,7 @@ Access: http://localhost:3000 (frontend) / http://localhost:5000 (backend)
 | `OPENSCAD_PATH` | `/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD` | Path to OpenSCAD binary |
 | `LIBS_DIR` | `libs/` (at repo root) | Directory containing global OpenSCAD libraries (BOSL2, NopSCADlib, etc.); `/app/libs` in the API image |
 | `FONTS_DIR` | `libs/yantra4d/fonts` (at repo root) | Shared typefaces for `text()`; `/app/libs/yantra4d/fonts` in the API image |
+| `MATERIALS_DIR` | `materials/` (at repo root; image: `/app/materials`) | Material hyperobjects served by `/api/materials` and used by the material compensation of a render |
 | `OPENSCADPATH` | value of `LIBS_DIR` | OpenSCAD library search path, injected into render subprocesses |
 | `VERIFY_SCRIPT` | `apps/api/tests/scripts/verify_design.py` | Path to verification script |
 | `FLASK_DEBUG` | `false` | Enable Flask debug mode |

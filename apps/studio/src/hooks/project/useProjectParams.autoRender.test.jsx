@@ -230,6 +230,28 @@ describe('opening a project whose engine is not metered', () => {
   })
 })
 
+describe('picking a material the manifest does not declare', () => {
+  it('renders for it, and going back shows the first model without a render', async () => {
+    renderParts.mockImplementation(async (mode, params) => [{ type: mode, url: `/static/${params.target_material ?? 'none'}.glb` }])
+    const { result } = open(openscad)
+    const pick = material => settle(() => result.current.setParams(prev => ({ ...prev, target_material: material })))
+    await advance(4000)
+    expect(result.current.parts[0].url).toBe('/static/none.glb')
+
+    await pick('polymaker-polylite-pla')
+    await advance(4000)
+    expect(renderParts).toHaveBeenCalledTimes(2)
+    expect(renderParts.mock.calls[1][1]).toEqual({ size: 20, target_material: 'polymaker-polylite-pla' })
+    expect(result.current.parts[0].url).toBe('/static/polymaker-polylite-pla.glb')
+
+    // What the picker sends for "Theoretical (No Compensations)".
+    await pick(undefined)
+    await advance(4000)
+    expect(renderParts).toHaveBeenCalledTimes(2)
+    expect(result.current.parts[0].url).toBe('/static/none.glb')
+  })
+})
+
 describe('an explicit Generate', () => {
   it.each([
     ['while the limits are pending', () => {}],

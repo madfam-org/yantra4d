@@ -7,6 +7,8 @@ import json
 import logging
 from pathlib import Path
 
+from config import Config
+
 logger = logging.getLogger(__name__)
 
 # Cache of all discovered material dictionaries
@@ -14,13 +16,8 @@ _materials_cache = None
 
 
 def get_materials_dir() -> Path:
-    """Get the absolute path to the materials directory."""
-    # Assuming config defines ROOT_DIR or PROJECTS_DIR.
-    # We will derive the materials dir similarly based on the project structure.
-    # yantra4d/apps/api is the CWD, materials is ../../materials
-    base = Path(__file__).parent.parent.parent.parent.parent
-    mat_dir = base / "materials"
-    return mat_dir.resolve()
+    """Get the absolute path to the materials directory (``Config.MATERIALS_DIR``)."""
+    return Path(Config.MATERIALS_DIR).resolve()
 
 
 def discover_materials(force_refresh=False):
@@ -40,7 +37,7 @@ def discover_materials(force_refresh=False):
         logger.warning(f"Materials directory not found at {mat_dir}")
         return materials
 
-    for child in mat_dir.iterdir():
+    for child in sorted(mat_dir.iterdir()):
         if not child.is_dir():
             continue
             

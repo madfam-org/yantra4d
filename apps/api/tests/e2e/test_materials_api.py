@@ -97,3 +97,20 @@ class TestGetMaterialBySlug:
         res = client.get("/api/materials/pla")
         cache_header = res.headers.get("Cache-Control", "")
         assert "max-age" in cache_header
+
+
+# ---------------------------------------------------------------------------
+# The repository's own materials, nothing patched
+# ---------------------------------------------------------------------------
+class TestShippedMaterials:
+    def test_the_picker_gets_every_material(self, client):
+        """Each entry has the fields the Studio's material picker prints."""
+        data = client.get("/api/materials").get_json()
+        assert "polymaker-polylite-pla" in {m["material"]["slug"] for m in data}
+        for entry in data:
+            assert all(entry["material"].get(k) for k in ("slug", "name", "vendor", "am_technology"))
+
+    def test_a_shipped_material_answers_by_slug(self, client):
+        res = client.get("/api/materials/polymaker-polylite-pla")
+        assert res.status_code == 200
+        assert res.get_json()["am_compensations"]["shrinkage"]["x"] == 1.002

@@ -35,6 +35,7 @@ class AppConfig:
     USER_PROJECTS_DIR: Path = field(init=False)
     CARTRIDGES_DIRS: list[Path] = field(init=False)
     LIBS_DIR: Path = field(init=False)
+    MATERIALS_DIR: Path = field(init=False)
     REDIS_URL: str = field(default_factory=lambda: os.getenv("REDIS_URL", "redis://localhost:6379"))
     OPENSCADPATH: str = field(init=False)
     MULTI_PROJECT: bool = field(init=False)
@@ -246,6 +247,13 @@ class AppConfig:
             "OPENSCADPATH",
             os.pathsep.join([str(self.LIBS_DIR), str(dotscad_src), str(self.PROJECTS_DIR)])
         )
+
+        # Material hyperobjects (materials/<slug>/material.json), served by
+        # /api/materials. The default is right in a checkout only: in the image
+        # this file is /app/backend/config.py, two levels up is `/`, and the
+        # Dockerfile sets MATERIALS_DIR, as it does PROJECTS_DIR.
+        default_materials = parent / "materials"
+        self.MATERIALS_DIR = Path(os.getenv("MATERIALS_DIR", default_materials))
 
         self.MULTI_PROJECT = os.getenv("PROJECTS_DIR") is not None or default_projects.is_dir()
 

@@ -59,8 +59,8 @@ class TestDiscoverMaterials:
         _write_material(materials_dir, "petg")
         _write_material(materials_dir, "abs")
         result = mat_mod.discover_materials()
-        slugs = {m["material"]["slug"] for m in result}
-        assert slugs == {"pla", "petg", "abs"}
+        # By folder name, not in the order the filesystem lists them.
+        assert [m["material"]["slug"] for m in result] == ["abs", "petg", "pla"]
 
     def test_skips_invalid_json(self, materials_dir):
         """Skips subdirectories with malformed material.json."""

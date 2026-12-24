@@ -106,6 +106,8 @@ COPY projects/ ./projects/
 # disk. An empty directory is fine: a build without them simply serves none.
 COPY private-projects/ ./private-projects/
 COPY libs/ ./libs/
+# Served by /api/materials and read by the material compensation of a render.
+COPY materials/ ./materials/
 COPY apps/api/tests/ ./tests/
 COPY apps/api/ ./backend/
 # Served as /api/openapi.json (routes/core/api_docs.py): the same document the
@@ -134,6 +136,7 @@ ENV PORT=5000
 ENV HOST=0.0.0.0
 ENV PROJECTS_DIR=/app/projects
 ENV PRIVATE_PROJECTS_DIR=/app/private-projects
+ENV MATERIALS_DIR=/app/materials
 # User-authored cartridges (forks, imports, onboarding). Mount a persistent
 # volume here; without one, writes land in the container layer and are lost
 # with it. See docs/operations/user-projects-storage.md.

@@ -172,6 +172,32 @@ describe('YantraEngine', () => {
         expect(passing.width).toBeUndefined()
       })
 
+      it('checks a rule whose parameter name also appears inside a function name', () => {
+        const cartridge = createTestCartridge({
+          parameters: [{ id: 'a', type: 'slider', default: 1 }],
+          constraints: [
+            { rule: 'max(a, 3) <= 4', message: { en: 'a is too large' }, affects: ['a'] }
+          ]
+        })
+        expect(engine.evaluateConstraints(cartridge, { a: 5 }).a).toEqual(['a is too large'])
+        expect(engine.evaluateConstraints(cartridge, { a: 2 })).toEqual({})
+      })
+
+      it('does not blame a parameter whose name is only part of the one in the rule', () => {
+        const cartridge = createTestCartridge({
+          parameters: [
+            { id: 'wall', type: 'slider', default: 2 },
+            { id: 'wall_count', type: 'slider', default: 3 },
+          ],
+          constraints: [
+            { rule: 'wall_count < 5', message: { en: 'Too many walls' } }
+          ]
+        })
+        expect(engine.evaluateConstraints(cartridge, { wall: 2, wall_count: 6 })).toEqual({
+          wall_count: ['Too many walls'],
+        })
+      })
+
       it('still rejects unsafe expressions like require()', () => {
         const cartridge = createTestCartridge({
           constraints: [

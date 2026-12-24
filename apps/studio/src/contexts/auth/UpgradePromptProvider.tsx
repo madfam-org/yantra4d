@@ -25,8 +25,10 @@ export function UpgradePromptProvider({ children }: UpgradePromptProviderProps) 
     }, []);
 
     const closeUpgradePrompt = useCallback(() => {
+        // Leave the text alone: it stays readable while the dialog fades out,
+        // and the next trigger replaces all of it. Clearing it on a timer
+        // blanked a message opened within 300 ms of closing the last one.
         setIsOpen(false);
-        setTimeout(() => { setFeature(''); setAlternatives([]); setNotice('') }, 300); // Clear after animation
     }, []);
 
     return (

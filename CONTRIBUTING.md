@@ -117,7 +117,7 @@ See `docs/reference/manifest.md` for the full manifest schema.
   file `deploy.yml` rewrites when it pins the digests it just built, which no
   job in `ci.yml` reads.
 - **Docs-only PR** — the ten-shard Playwright browser matrix, the studio,
-  landing and admin builds, the backend test suite and the geometric parity
+  landing, admin and SDK builds, the backend test suite and the geometric parity
   check are all skipped. The manifest, spec-conformance, metadata/licence,
   OpenAPI, i18n and `ci-scripts` checks still run, because those are what a
   documentation change can actually break — and `ci-scripts` guards the deploy

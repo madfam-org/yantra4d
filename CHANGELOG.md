@@ -624,6 +624,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and nothing else; the path is still logged at ERROR, which is the useful half.
 
 ### Changed
+- **CI Builds, Type-Checks and Tests the SDK** — no job touched `packages/sdk`, so a pull
+  request that changed it was green without being tested. The new `sdk` job runs the type
+  check, the tests and the build, then loads the CommonJS and ES module files by package
+  name and checks the type declarations. `ci-success` requires it.
 - **Dependabot's Pull Requests Can Pass CI** — GitHub gives Dependabot's runs no
   repository secrets, so seven jobs stopped at checkout with an empty token whatever
   the update changed. Those checkouts now fall back to the run's own token; the
@@ -807,6 +811,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The SDK Builds Again** — `packages/sdk` calls `String.replaceAll`, which the ES2020 type
+  library in its `tsconfig.json` does not declare, so the type check failed and the build
+  stopped while writing the type declarations. The library is now ES2021; the syntax
+  target and the shipped code are unchanged.
 - **Admin Panel Sign-In** — `admin.yantra4d.com` could not sign anyone in: its Google,
   GitHub and Janua buttons opened a path Janua does not serve, its client id was unknown
   to Janua, and its API calls looked for the token where nothing stores it. The page now

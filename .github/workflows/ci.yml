@@ -499,6 +499,58 @@ jobs:
           echo "Production auth endpoint present in built bundle."
       - run: npm run test:coverage
 
+  # packages/sdk had no job until 2026-12-23: every pull request that touched it
+  # was green without being tested, and its build was broken on main.
+  sdk:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04' || (vars.ARC_BOOTSTRAP_COMPLETE == 'true' && 'madfam-runners-blue' || 'ubuntu-24.04') }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: packages/sdk/package-lock.json
+      - run: npm ci
+      # Blocking for anything the package makes its users install (nothing
+      # today), advisory for build tooling, as in the app jobs.
+      - name: Audit runtime dependencies
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/npm_audit_gate.sh" --audit-level=high --omit=dev
+      - name: Audit build tooling (advisory)
+        run: npm audit --audit-level=high || true
+      # Its own step because the build is not a type check: tsup 9 builds
+      # through type errors that stop tsup 8.
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - run: npm test
+      - run: npm run build
+      # By package name, so Node goes through the `exports` map as it does for
+      # a consumer. The paths are asserted so each format loads its own file.
+      - name: Load the CommonJS and ES module builds
+        run: |
+          node --input-type=commonjs <<'JS'
+          const assert = require('node:assert');
+          assert.match(require.resolve('@yantra4d/sdk'), /dist\/index\.js$/);
+          assert.equal(typeof require('@yantra4d/sdk').YantraEngine, 'function');
+          JS
+          node --input-type=module <<'JS'
+          import assert from 'node:assert';
+          import { YantraEngine } from '@yantra4d/sdk';
+          assert.match(import.meta.resolve('@yantra4d/sdk'), /dist\/index\.mjs$/);
+          assert.equal(typeof YantraEngine, 'function');
+          JS
+      - name: Check the type declarations
+        run: |
+          if ! grep -q "YantraEngine" dist/index.d.ts; then
+            echo "::error::dist/index.d.ts is missing, empty or does not declare YantraEngine"
+            exit 1
+          fi
+
   backend:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -1292,6 +1344,7 @@ jobs:
       - landing
       - landing-lighthouse
       - admin
+      - sdk
       - backend
       - e2e
       - test-geometric-parity

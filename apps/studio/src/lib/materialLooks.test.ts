@@ -2,18 +2,20 @@ import { describe, it, expect } from 'vitest'
 import { defaultLooks, isMaterialLook, parseSavedLooks, partGrain } from './materialLooks'
 
 describe('defaultLooks', () => {
-  it('gives the pilots their looks, for the parts the manifest has', () => {
+  it('shows the real-world material where somebody chose one, for the parts the manifest has', () => {
     const parts = [{ id: 'frame_assembly' }, { id: 'glazing' }]
     expect(defaultLooks('framing-hyperobject', parts)).toEqual({ frame_assembly: 'wood', glazing: 'clear' })
   })
 
-  it('says nothing about a cartridge nobody has chosen for', () => {
-    expect(defaultLooks('some-other-cartridge', [{ id: 'frame_assembly' }, { id: 'constructor' }])).toEqual({})
+  it('shows printed plastic wherever nobody has chosen', () => {
+    expect(defaultLooks('some-other-cartridge', [{ id: 'frame_assembly' }, { id: 'constructor' }]))
+      .toEqual({ frame_assembly: 'print', constructor: 'print' })
+    expect(defaultLooks('framing-hyperobject', [{ id: 'new_part' }])).toEqual({ new_part: 'print' })
     expect(defaultLooks(null, null)).toEqual({})
   })
 
   it('reads the manifest\'s glass flag as the clear look', () => {
-    expect(defaultLooks('custom-msh', [{ id: 'slides', glass: true }, { id: 'rack', glass: 'yes' }])).toEqual({ slides: 'clear' })
+    expect(defaultLooks('custom-msh', [{ id: 'slides', glass: true }, { id: 'rack', glass: 'yes' }])).toEqual({ slides: 'clear', rack: 'print' })
   })
 })
 

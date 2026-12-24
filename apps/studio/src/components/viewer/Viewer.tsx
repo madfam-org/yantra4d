@@ -612,10 +612,11 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
     const cameraViews = getCameraViews()
     const viewerConfig = getViewerConfig()
     const defaultColor = (viewerConfig.default_color as string) || "#e5e7eb"
-    // The preview is one mesh of the first mode's parts. With a single part in it, it can wear that
-    // part's look; with several, nothing says which triangles are whose, so it stays plain.
+    // The preview is one mesh of the first mode's parts, and nothing says which triangles are
+    // whose. So it wears a look only when all of them share it, and a colour only when there is one.
     const previewParts = manifest?.modes?.[0]?.parts ?? []
-    const previewPart = previewParts.length === 1 && looks[previewParts[0]] ? previewParts[0] : null
+    const previewLook = previewParts.every(id => looks[id] === looks[previewParts[0]]) ? looks[previewParts[0]] ?? 'plain' : 'plain'
+    const previewColor = previewParts.length === 1 && previewLook !== 'plain' ? colors[previewParts[0]] : undefined
     const sweepActive = Array.isArray(sweepFrames) && sweepFrames.length > 0
     const isoView = cameraViews.find(v => v.id === 'iso') || cameraViews[0]
     const initialCameraPos: [number, number, number] = (isoView?.position || [50, 50, 50]) as [number, number, number]
@@ -1092,9 +1093,9 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                     meshopt
                                     creaseAngleDeg={PREVIEW_CREASE_ANGLE_DEG}
                                     partType={PRERENDERED_PREVIEW_PART}
-                                    color={(previewPart && colors[previewPart]) || defaultColor}
+                                    color={previewColor || defaultColor}
                                     wireframe={wireframe}
-                                    look={previewPart ? looks[previewPart] : 'plain'}
+                                    look={previewLook}
                                     onGeometry={handleGeometry}
                                     onGeometryRemove={handleGeometryRemove}
                                     onLoadError={() => onPrerenderedPreviewError?.(prerenderedPreviewUrl)}

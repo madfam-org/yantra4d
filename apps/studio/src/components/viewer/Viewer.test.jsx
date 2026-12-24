@@ -805,11 +805,13 @@ describe('Viewer', () => {
     })
 
     it.each([
-      ['one part: it wears that part\'s look', ['cover'], { look: 'wood', color: '#88ccff' }],
-      ['several parts in one mesh: it stays plain', ['cover', 'body'], undefined],
+      ['one part: it wears that part\'s look and colour', ['cover'], { look: 'wood', color: '#88ccff' }],
+      ['several parts that share a look: it wears the look, in no part\'s colour', ['cover', 'body'], { look: 'wood', color: '#e5e7eb' }],
+      ['several parts with different looks: it stays plain', ['cover', 'lens'], undefined],
+      ['a part with no look: it stays plain', ['unknown'], undefined],
     ])('prerendered preview of %s', (_, firstModeParts, expected) => {
       mockUseManifest.mockReturnValue({ ...defaultManifestMock, manifest: { modes: [{ id: 'm', parts: firstModeParts }] } })
-      show({ parts: [], prerenderedPreviewUrl: 'https://example.com/a.glb' })
+      show({ parts: [], looks: { cover: 'wood', body: 'wood', lens: 'clear' }, prerenderedPreviewUrl: 'https://example.com/a.glb' })
       if (expected) expect(worn()).toMatchObject(expected)
       else expect(mockPartMaterial).not.toHaveBeenCalled()
     })

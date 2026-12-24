@@ -149,16 +149,16 @@ describe('AppearancePanel', () => {
         const select = screen.getByRole('combobox', { name: /^Finish: .*bin/i })
         expect(select).toHaveValue('plain')
         expect([...select.options].map(o => o.textContent)).toEqual([
-            'No texture', 'Printed, matte', 'Printed, glossy', 'Brushed metal', 'Wood', 'Glass or acrylic', 'Fabric',
+            'No texture', 'Printed plastic', 'Brushed metal', 'Wood', 'Glass or acrylic', 'Fabric',
         ])
         expect(select).toHaveAccessibleDescription(/model and the print stay the same/)
     })
 
     it('shows the look a part is wearing and records a new choice for that part only', () => {
         const setLooks = vi.fn()
-        renderAppearancePanel({ looks: { bin: 'print-matte' }, setLooks })
+        renderAppearancePanel({ looks: { bin: 'print' }, setLooks })
         const select = screen.getByRole('combobox', { name: /^Finish: / })
-        expect(select).toHaveValue('print-matte')
+        expect(select).toHaveValue('print')
         fireEvent.change(select, { target: { value: 'wood' } })
         expect(setLooks.mock.calls[0][0]({ lid: 'metal' })).toEqual({ lid: 'metal', bin: 'wood' })
     })

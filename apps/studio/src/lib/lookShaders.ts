@@ -21,8 +21,7 @@ interface LookSurface {
 }
 
 const LOOKS: Record<TexturedLook, LookSurface> = {
-  'print-matte': { roughness: 0.72, metalness: 0, body: 'lookPrint(p, n, 0.5, color, rough, bump);' },
-  'print-gloss': { roughness: 0.24, metalness: 0, body: 'lookPrint(p, n, 0.32, color, rough, bump);' },
+  print: { roughness: 0.72, metalness: 0, body: 'lookPrint(p, n, color, rough, bump);' },
   // Not fully metallic: the reflections come from a lighting file that arrives late, and
   // without it a pure metal is black.
   metal: { roughness: 0.42, metalness: 0.66, body: 'lookMetal(p, n, color, rough, bump);' },
@@ -66,9 +65,9 @@ const PATTERNS: Partial<Record<TexturedLook, string>> = {}
 // 0.2 mm layers, as a printer lays them, seen from up close. From further away they are drawn
 // in groups of 2, 4, 8 and 16, so the print direction still shows and nothing shimmers. A
 // surface facing up or down shows the diagonal passes that filled it instead of layer edges.
-const PRINT = /* glsl */ `
+PATTERNS.print = /* glsl */ `
 float lookBead(float mm, float pitch) { return fract(mm / pitch) * 2.0 - 1.0; }
-void lookPrint(vec3 p, vec3 n, float strength, inout vec3 color, inout float rough, inout vec3 bump) {
+void lookPrint(vec3 p, vec3 n, inout vec3 color, inout float rough, inout vec3 bump) {
   bool flatFace = abs(n.z) > 0.985;
   vec3 dir = flatFace ? vec3(0.70710678, 0.70710678, 0.0) : vec3(0.0, 0.0, 1.0);
   float pitch = flatFace ? 0.42 : 0.2;
@@ -78,15 +77,13 @@ void lookPrint(vec3 p, vec3 n, float strength, inout vec3 color, inout float rou
   float near = pitch * exp2(floor(level));
   float bead = mix(lookBead(mm, near), lookBead(mm, near * 2.0), fract(level));
   float seen = lookFade(pitch * 16.0, mmPerPixel) / (1.0 + 0.55 * level);
-  bump += dir * bead * strength * seen;
+  bump += dir * bead * 0.5 * seen;
   // No two layers come out alike.
   float layer = lookNoise(vec3(mm * 1.1, 3.5, flatFace ? 9.5 : 1.5)) * 0.6 + lookNoise(vec3(mm * 0.23, 7.5, 2.5)) * 0.4;
   color *= 1.0 - 0.10 * abs(bead) * seen + 0.09 * (layer - 0.5);
   rough += 0.10 * (layer - 0.5);
 }
 `
-PATTERNS['print-matte'] = PRINT
-PATTERNS['print-gloss'] = PRINT
 
 // Brushed lines 0.2 mm wide from up close, and wider in step with the distance, so that they
 // always take about three pixels. An end face is brushed too, across the part's grain.

@@ -6,7 +6,7 @@
  */
 
 /** 'plain' is the untextured surface every part had before looks existed. */
-export const MATERIAL_LOOKS = ['plain', 'print-matte', 'print-gloss', 'metal', 'wood', 'clear', 'fabric'] as const
+export const MATERIAL_LOOKS = ['plain', 'print', 'metal', 'wood', 'clear', 'fabric'] as const
 export type MaterialLook = (typeof MATERIAL_LOOKS)[number]
 
 export function isMaterialLook(value: unknown): value is MaterialLook {
@@ -14,35 +14,30 @@ export function isMaterialLook(value: unknown): value is MaterialLook {
 }
 
 /**
- * Default looks per cartridge and part, for the first version only: four pilots,
- * chosen to show different looks. A default belongs to the cartridge, so it moves
- * to its manifest (`parts[].look`, docs/architecture/material-looks.md) before it
- * reaches the rest of the Commons.
+ * Parts whose real-world material somebody has chosen. That choice belongs to the
+ * cartridge, so this table is meant to move to the manifests (`parts[].look`,
+ * docs/architecture/material-looks.md) and not to grow here.
  */
-const PILOT_LOOKS = new Map<string, Readonly<Record<string, MaterialLook>>>([
+const CHOSEN_LOOKS = new Map<string, Readonly<Record<string, MaterialLook>>>([
   ['framing-hyperobject', { frame_assembly: 'wood', back_panel: 'wood', glazing: 'clear' }],
   // Its description: "Steel rails, aluminum frames, and modular polymers".
-  ['extrusion-hyperobject', { rail: 'metal', frame: 'metal', module_track: 'print-matte' }],
+  ['extrusion-hyperobject', { rail: 'metal', frame: 'metal', module_track: 'print' }],
   ['tpu-pleat-panel', { panel: 'fabric', swatch: 'fabric', pleat: 'fabric' }],
-  ['gridfinity', {
-    bin: 'print-matte', baseplate: 'print-matte', cup: 'print-matte', baseplate_scad: 'print-matte', lid: 'print-matte',
-  }],
 ])
 
 /**
- * The looks a cartridge opens with. A part that declares none is absent, not
- * 'plain', so callers can tell "nobody chose" from "someone chose no texture".
+ * The looks a cartridge opens with: the real-world material where somebody has chosen
+ * one, and printed plastic everywhere else, because every cartridge is made to be printed.
  */
 export function defaultLooks(
   slug: string | null | undefined,
   parts: ReadonlyArray<{ id: string; glass?: unknown }> | null | undefined,
 ): Record<string, MaterialLook> {
-  const pilot = new Map(Object.entries(PILOT_LOOKS.get(slug ?? '') ?? {}))
+  const chosen = new Map(Object.entries(CHOSEN_LOOKS.get(slug ?? '') ?? {}))
   const looks: Record<string, MaterialLook> = {}
   for (const part of parts ?? []) {
     // `glass: true` is the manifest's older way to say the same thing.
-    const look = pilot.get(part.id) ?? (part.glass === true ? 'clear' : undefined)
-    if (look) looks[part.id] = look
+    looks[part.id] = chosen.get(part.id) ?? (part.glass === true ? 'clear' : 'print')
   }
   return looks
 }

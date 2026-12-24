@@ -197,6 +197,20 @@ describe('StudioSidebar', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('tells when the phone sheet opens and closes, also when it goes away while open', async () => {
+    const onSheetOpenChange = vi.fn()
+    const { unmount } = render(<StudioSidebar variant="mobile" onSheetOpenChange={onSheetOpenChange} />)
+    expect(onSheetOpenChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'btn.open_controls' }))
+    expect(onSheetOpenChange).toHaveBeenLastCalledWith(true)
+    fireEvent.click(await screen.findByRole('button', { name: 'btn.close_controls' }))
+    expect(onSheetOpenChange).toHaveBeenLastCalledWith(false)
+    fireEvent.click(await screen.findByRole('button', { name: 'btn.open_controls' }))
+    expect(onSheetOpenChange).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(onSheetOpenChange).toHaveBeenLastCalledWith(false)
+  })
+
   it('calls handleGenerate when clicking generate button', () => {
     render(<StudioSidebar />)
     const genBtns = screen.getAllByText('btn.gen')

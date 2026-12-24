@@ -824,6 +824,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **On a phone, notices no longer cover the mode tabs** (2026-12-24). They appeared over the top of the
+  page and took the taps meant for the project list, sign-in, the menu, the settings button and the
+  first mode tabs, for up to six seconds. They now stand low, above the console or the AI chat's message
+  box. While the settings or the code editor is open they stand at the top instead, left of the
+  close button, so that Generate stays free. On a tablet they no longer cover the console strip.
 - **Switching Modes No Longer Crashes or Loops on 41 Projects** (2026-12-24) — on a project with
   no presets, or whose presets have a `slug` and no `id`, clicking a mode tab swapped the old and
   the new mode without end. `gamepad`, `disc-media`, `flange-plate` and

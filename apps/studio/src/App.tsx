@@ -2,7 +2,6 @@ import { lazy, Suspense, useState, useCallback, useEffect } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Button } from "@/components/ui/button"
 import { PanelLeft, Lock, SearchX, CloudOff } from 'lucide-react'
-import { Toaster } from "@/components/ui/sonner"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable"
 import { useProject } from './contexts/project/ProjectProvider'
@@ -14,6 +13,7 @@ import StudioHeader from './components/studio/StudioHeader'
 import SiteHeader from './components/studio/SiteHeader'
 import StudioSidebar from './components/studio/StudioSidebar'
 import StudioMainView from './components/studio/StudioMainView'
+import StudioNotices from './components/studio/StudioNotices'
 import type { ComparisonSlot } from './components/project/ComparisonView'
 import ConfirmRenderDialog from './components/feedback/ConfirmRenderDialog'
 import AuthButton from './components/auth/AuthButton'
@@ -63,6 +63,7 @@ function App() {
   // useIsMobile is `max-width: 767px`, which would leave tablets (768–1023px)
   // on the desktop tree while the CSS hides it, so it cannot be reused here.
   const isDesktop = useIsDesktop()
+  const [controlsOpen, setControlsOpen] = useState(false)
   const { layout, setSidebarSize, toggleSidebar, setConsoleSize, toggleConsole } = usePanelLayout()
   const { manifestError, manifestAuthRequired } = useManifest()
 
@@ -366,6 +367,7 @@ function App() {
             variant="mobile"
             compareMode={compareMode}
             onToggleCompare={() => setCompareMode(prev => !prev)}
+            onSheetOpenChange={setControlsOpen}
           />
         )}
 
@@ -436,7 +438,7 @@ function App() {
         onSynthesisComplete={handleSynthesisComplete}
       />
 
-      <Toaster richColors position={isMobile ? "top-center" : "bottom-right"} />
+      <StudioNotices isPhone={isMobile} isDesktop={isDesktop} sheetOpen={controlsOpen || editorSheet} />
     </div>
   )
 }

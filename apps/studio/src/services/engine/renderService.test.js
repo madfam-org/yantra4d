@@ -1890,6 +1890,80 @@ describe('server to browser fallback', () => {
     expect(logs.some(l => l.includes('Server unavailable, rendering in your browser'))).toBe(true)
   })
 
+  // The sidebar says where a render runs. It works that out from the settings,
+  // so a render that changed sides left it naming the wrong one.
+  describe('what the sidebar is told', () => {
+    const shown = (svc, m = scadManifest) => svc.displayedPlacement(m, 'unit', {})
+    const refuse = message => vi.spyOn(globalThis, 'fetch')
+      .mockImplementation(failExceptBundle(new Error(message)))
+
+    it('names the browser, and why, once the server limit is reached', async () => {
+      const svc = await loadWithBackendUp()
+      refuse('HTTP 429 rate limited')
+      const seen = []
+      const stop = svc.subscribeRenderPlacement(() => seen.push(shown(svc).placement))
+      expect(shown(svc).placement).toBe('server')
+
+      await svc.renderParts('unit', {}, scadManifest, {})
+      expect(seen.at(-1)).toBe('browser')
+      expect(shown(svc)).toMatchObject({ placement: 'browser', hard: false })
+      expect(shown(svc).reasons[0]).toBe('server_limit_reached')
+      // The estimate reads this one: the next render does ask the server again.
+      expect(svc.previewPlacement(scadManifest, 'unit', {}).placement).toBe('server')
+
+      stop()
+      const heard = seen.length
+      await svc.renderParts('unit', {}, scadManifest, {})
+      expect(seen).toHaveLength(heard)
+    })
+
+    it('says the server is unreachable when that is the reason', async () => {
+      const svc = await loadWithBackendUp()
+      refuse('Render worker unavailable or not healthy')
+      await svc.renderParts('unit', {}, scadManifest, {})
+      expect(shown(svc).reasons[0]).toBe('backend_unavailable')
+    })
+
+    it('keeps to the rules for another mode, a new choice or a server-only project', async () => {
+      const svc = await loadWithBackendUp()
+      refuse('HTTP 429 rate limited')
+      await svc.renderParts('unit', {}, scadManifest, {})
+
+      const twoModes = { ...scadManifest, modes: [...scadManifest.modes, { ...scadManifest.modes[0], id: 'other' }] }
+      expect(svc.displayedPlacement(twoModes, 'other', {}).placement).toBe('server')
+      expect(shown(svc, { ...scadManifest, render: { server_only: true } }).placement).toBe('server')
+
+      const { setPlacementPreference } = await import('./renderCapability')
+      setPlacementPreference('server')
+      expect(shown(svc)).toMatchObject({ placement: 'server', reasons: ['preference_server'] })
+    })
+
+    it('names the server again when the next render runs there', async () => {
+      const svc = await loadWithBackendUp()
+      const fetchMock = refuse('HTTP 429 rate limited')
+      await svc.renderParts('unit', {}, scadManifest, {})
+      expect(shown(svc).placement).toBe('browser')
+
+      fetchMock.mockImplementation(async () => ({
+        ok: true,
+        body: createSSEStream([
+          'data: {"event":"complete","parts":[{"type":"main","url":"http://x/a.stl"}],"progress":100}', '',
+        ]),
+      }))
+      await svc.renderParts('unit', {}, scadManifest, {})
+      expect(shown(svc).placement).toBe('server')
+    })
+
+    it('ignores a replaced render that settles late', async () => {
+      const svc = await loadWithBackendUp()
+      refuse('HTTP 429 rate limited')
+      const controller = new AbortController()
+      controller.abort()
+      await svc.renderParts('unit', {}, scadManifest, { abortSignal: controller.signal }).catch(() => {})
+      expect(shown(svc).placement).toBe('server')
+    })
+  })
+
   it('does not fall back for a server_only cartridge, and explains why', async () => {
     const svc = await loadWithBackendUp()
     vi.spyOn(globalThis, 'fetch')

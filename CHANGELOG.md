@@ -844,6 +844,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clamshell-dual-screen-handheld` in a 1100 px window, and two buttons on `book-fold-phone` in
   Spanish even at 1440 px. It now has its own row below them. On a phone it also stays clear of the
   play button that `media-caddy` and `portacosas` show in their grid mode.
+- **The Sweep's Status Bar No Longer Blocks the Viewer's Buttons** (2026-12-24) — while a parameter
+  sweep rendered or played, its bar lay over the camera buttons and took their clicks: two of four on
+  `clamshell-dual-screen-handheld` in a 1100 px window, three at 700 px. It now has its own row below
+  them. On a phone it also stays clear of the play button in `portacosas`' grid mode, which the
+  "Ready" label no longer hides either, and the model's size panel steps aside while the frames
+  render.
 - **The Storefront's "Download STL" Downloads** (2026-12-24) — on a shared `?mode=storefront` page the
   button started a render, forced past the cache, and delivered no file. It now makes the file for
   the selected configuration and saves it, waits for a render already on its way instead of

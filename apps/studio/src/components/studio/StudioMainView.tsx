@@ -25,15 +25,18 @@ interface RenderStatusChipProps {
   progress: number
   progressPhase: string
   parts: unknown[]
+  /** The viewer shows its play button, where this label starts on a phone. */
+  besidePlayButton: boolean
   t: (key: string) => string
 }
 
-function RenderStatusChip({ loading, progress, progressPhase, parts, t }: RenderStatusChipProps) {
+function RenderStatusChip({ loading, progress, progressPhase, parts, besidePlayButton, t }: RenderStatusChipProps) {
+  const left = besidePlayButton ? 'left-14' : 'left-2'
   if (loading) {
     const percent = progress > 0 ? `${Math.round(progress)}%` : ''
     const phase = progressPhase || ''
     return (
-      <div className="absolute top-14 left-2 sm:top-2 sm:left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none">
+      <div className={`absolute top-14 ${left} sm:top-2 sm:left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none`}>
         <span className="h-2 w-2 rounded-full bg-warning motion-safe:animate-pulse" />
         {t('status.rendering')}{percent ? ` (${percent})` : ''}{phase ? ` — ${phase}` : ''}
       </div>
@@ -42,7 +45,7 @@ function RenderStatusChip({ loading, progress, progressPhase, parts, t }: Render
 
   if (parts.length > 0) {
     return (
-      <div className="absolute top-14 left-2 sm:top-2 sm:left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none">
+      <div className={`absolute top-14 ${left} sm:top-2 sm:left-28 z-10 px-3 py-1.5 bg-card border border-border rounded-lg text-xs font-medium flex items-center gap-2 pointer-events-none`}>
         <span className="h-2 w-2 rounded-full bg-success" />
         {t('status.ready')}
       </div>
@@ -129,6 +132,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
   const { t, language } = useLanguage()
   // A parameter sweep's frames replace the configuration on the stage while
   // one is shown (hooks/render/useSweepPlayer, held by ProjectProvider).
+  const sweepActive = !!sweep && sweep.status !== 'idle'
   const sweepShowing = !!sweep && (sweep.status === 'playing' || sweep.status === 'paused') && sweep.frames.length > 0
   const sweepLabel = sweep?.sweep ? (getLabel(sweep.sweep as never, 'label', language) || sweep.sweep.id) : ''
   // Prerendered default mesh from the landing (lib/prerenderedPreview.ts): shown
@@ -277,7 +281,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         sweepFrames={sweepShowing ? sweep!.frames : null}
         sweepFrameIndex={sweep?.index ?? 0}
       />
-      {previewUrl && !loading && !(sweep && sweep.status !== 'idle') && (
+      {previewUrl && !loading && !sweepActive && (
         <PrerenderedPreviewBadge
           commonsPin={prerendered.current?.commonsPin ?? null}
           changed={previewChanged}
@@ -285,8 +289,8 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
           t={t}
         />
       )}
-      {sweep && <SweepStatusChip player={sweep} label={sweepLabel} />}
-      <RenderStatusChip loading={loading} progress={progress} progressPhase={progressPhase} parts={parts} t={t} />
+      {sweep && <SweepStatusChip player={sweep} label={sweepLabel} belowPlayButton={mode === 'grid'} />}
+      <RenderStatusChip loading={loading} progress={progress} progressPhase={progressPhase} parts={parts} besidePlayButton={mode === 'grid'} t={t} />
       {/* Simulation tools. The stress map and the parameter search are
           estimates; physics is offered once the server has a solver. */}
       {mode && parts.length > 0 && !loading && (
@@ -320,9 +324,12 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         </div>
       )}
       {/* The figures describe the configuration; while a sweep frame is on
-          screen they would describe something not shown, so they step aside. */}
+          screen they would describe something not shown, so they step aside.
+          On a phone the sweep's bar takes their row from the start. */}
       {!loading && parts.length > 0 && !sweepShowing && (
-        <ModelInfoPanel printEstimate={printEstimate} partCount={parts.length} totalPieceCount={totalPieceCount} />
+        <div className={sweepActive ? 'hidden sm:block' : undefined}>
+          <ModelInfoPanel printEstimate={printEstimate} partCount={parts.length} totalPieceCount={totalPieceCount} />
+        </div>
       )}
       {/* Accessible live region for render status and model summary */}
       <div aria-live="polite" className="sr-only" role="status">

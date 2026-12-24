@@ -10,11 +10,13 @@ import type { SweepPlayer } from '../../hooks/render/useSweepPlayer'
 interface SweepStatusChipProps {
   player: SweepPlayer
   label: string
+  /** The viewer shows its play button, at the left edge of this row. */
+  belowPlayButton: boolean
 }
 
 const ICON_BUTTON = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-7 md:w-7'
 
-export default function SweepStatusChip({ player, label }: SweepStatusChipProps) {
+export default function SweepStatusChip({ player, label, belowPlayButton }: SweepStatusChipProps) {
   const { t } = useLanguage()
   if (player.status === 'idle') return null
 
@@ -32,10 +34,12 @@ export default function SweepStatusChip({ player, label }: SweepStatusChipProps)
       data-testid="sweep-status-chip"
       role="group"
       aria-label={t('sweep.feature_name')}
-      // Phones: a full-width row under the viewer's top controls, which fill
-      // the top edge at 390 px. Wider: centred on the top edge, where the
-      // prerendered-preview badge sits (hidden while a sweep is active).
-      className="absolute left-2 right-2 top-14 z-20 flex items-center gap-1 rounded-lg border border-border bg-card/95 py-0.5 pl-2.5 pr-0.5 text-xs sm:left-1/2 sm:right-auto sm:top-2 sm:max-w-[calc(100%-2rem)] sm:-translate-x-1/2"
+      // Its own row under the viewer's top controls, where the prerendered
+      // preview badge sits (hidden while a sweep is active). It takes clicks,
+      // so what it covers cannot be used: on a phone it spans the stage and
+      // goes below the play button too, and on wider screens the longest label
+      // still ends short of that button.
+      className={`absolute left-2 right-2 ${belowPlayButton ? 'top-28' : 'top-14'} z-20 flex items-center gap-1 rounded-lg border border-border bg-card/95 py-0.5 pl-2.5 pr-0.5 text-xs sm:left-1/2 sm:right-auto sm:top-16 sm:max-w-[calc(100%-8rem)] sm:-translate-x-1/2`}
     >
       <span className="sr-only" role="status">{announcement}</span>
       {player.status === 'error'

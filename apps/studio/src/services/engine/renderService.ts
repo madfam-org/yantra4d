@@ -161,6 +161,12 @@ interface BrowserTakeover {
   reason: 'server_limit_reached' | 'backend_unavailable'
 }
 const _browserTakeover = new Map<string, BrowserTakeover>()
+/**
+ * What the last health check a render made said. The rules send no soft render
+ * to a server that is down, so a surface that ignores this names a server the
+ * next render will not ask.
+ */
+let _serverReachable = true
 const _placementListeners = new Set<() => void>()
 
 /** Hear when a render settles where it runs, or moves to the other side. */
@@ -300,6 +306,7 @@ async function resolvePlacement(
     } catch {
       backendAvailable = false
     }
+    _serverReachable = backendAvailable
   }
 
   const cachedBundle = peekBundle(slug)
@@ -326,11 +333,7 @@ async function resolvePlacement(
 
   _placementBySlug.set(slug, decision.placement)
   _decisionBySlug.set(slug, decision)
-  if (decision.placement === 'browser' && decision.reasons[0] === 'backend_unavailable') {
-    recordBrowserTakeover(slug, mode, 'backend_unavailable')
-  } else {
-    _browserTakeover.delete(slug)
-  }
+  _browserTakeover.delete(slug)
   notifyPlacementListeners()
   return decision
 }
@@ -381,6 +384,17 @@ export function previewPlacement(
   project?: string,
   exportFormat?: string,
 ): PlacementDecision {
+  return decideFromSettings(manifestInput, mode, params, project, exportFormat, true)
+}
+
+function decideFromSettings(
+  manifestInput: Manifest | Record<string, unknown> | null,
+  mode: string,
+  params: Record<string, unknown>,
+  project: string | undefined,
+  exportFormat: string | undefined,
+  backendAvailable: boolean,
+): PlacementDecision {
   const manifest = manifestInput as Manifest | null
   const slug = manifestSlug(manifest, project)
   const cachedBundle = peekBundle(slug)
@@ -401,14 +415,15 @@ export function previewPlacement(
     forceBackendHint: Boolean(manifest?.project?.force_backend || manifest?.force_backend),
     estimateSeconds: manifest && mode ? estimateRenderTime(mode, params, manifest, 'browser') : null,
     browserMaxEstimateSeconds: manifest?.render?.browser_max_estimate_seconds ?? null,
-    backendAvailable: true,
+    backendAvailable,
     lastBrowserFailure: _lastBrowserFailure.get(slug) ?? null,
   })
 }
 
 /**
- * Where a render runs, as the sidebar should say it: the rules' answer, unless
- * the browser took the last render over from a server that could not take it.
+ * Where a render runs, as the sidebar should say it: the rules' answer, with
+ * what the last render learned about the server, unless the browser took that
+ * render over from a server that could not take it.
  *
  * Kept apart from `previewPlacement` because `estimateRenderTime` reads that one
  * to predict the next render, and the next render asks the server again.
@@ -420,7 +435,7 @@ export function displayedPlacement(
   project?: string,
   exportFormat?: string,
 ): PlacementDecision {
-  const decision = previewPlacement(manifestInput, mode, params, project, exportFormat)
+  const decision = decideFromSettings(manifestInput, mode, params, project, exportFormat, _serverReachable)
   const takeover = _browserTakeover.get(manifestSlug(manifestInput as Manifest | null, project))
   if (
     !takeover
@@ -1364,6 +1379,7 @@ export function resetPlacementState(): void {
   _decisionBySlug.clear()
   _lastBrowserFailure.clear()
   _browserTakeover.clear()
+  _serverReachable = true
 }
 
 /**

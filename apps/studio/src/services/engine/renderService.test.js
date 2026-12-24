@@ -1954,6 +1954,33 @@ describe('server to browser fallback', () => {
       expect(shown(svc).placement).toBe('server')
     })
 
+    it('names the browser while the server is down, even after a browser failure', async () => {
+      const svc = await loadWithBackendUp()
+      const { isBackendAvailable } = await import('../core/backendDetection')
+      isBackendAvailable.mockResolvedValue(false)
+      refuse('net::ERR_CONNECTION_REFUSED')
+      await svc.renderParts('unit', {}, scadManifest, {})
+      expect(shown(svc)).toMatchObject({ placement: 'browser' })
+      expect(shown(svc).reasons[0]).toBe('backend_unavailable')
+
+      // A quick project, which starts in the browser anyway, and an engine that
+      // will not start. The next render still goes to the browser, because there
+      // is no server to send it to.
+      vi.stubGlobal('Worker', class {
+        constructor() { this.listeners = {} }
+        postMessage() { setTimeout(() => this.listeners.message?.({ data: { type: 'init-error', error: 'no engine' } }), 0) }
+        addEventListener(evt, cb) { this.listeners[evt] = cb }
+        removeEventListener(evt, cb) { if (this.listeners[evt] === cb) delete this.listeners[evt] }
+        terminate() {}
+      })
+      const quick = { ...scadManifest, project: { slug: 'quick' }, estimate_constants: { base_time: 1, per_unit: 0, per_part: 0 } }
+      expect(svc.displayedPlacement(quick, 'unit', {}, 'quick').reasons).toEqual(['default_browser'])
+      await expect(svc.renderParts('unit', {}, quick, { project: 'quick' })).rejects.toThrow()
+      const after = svc.displayedPlacement(quick, 'unit', {}, 'quick')
+      expect(after.placement).toBe('browser')
+      expect(after.reasons).toEqual(['backend_unavailable', 'browser_failed:init-error'])
+    })
+
     it('ignores a replaced render that settles late', async () => {
       const svc = await loadWithBackendUp()
       refuse('HTTP 429 rate limited')

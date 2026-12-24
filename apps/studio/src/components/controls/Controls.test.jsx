@@ -552,6 +552,44 @@ describe('Controls', () => {
     expect(updater({})).toMatchObject({ target_material: 'pa12' })
   })
 
+  describe('with a material chosen', () => {
+    const pla = {
+      material: { slug: 'pla', name: 'PolyMaker PolyLite PLA', vendor: 'PolyMaker', am_technology: 'FDM' },
+      thermodynamics: { glass_transition_temp: 61, melting_temp: 210 },
+      semantic_ontology: { iso_52900_category: 'Material Extrusion', emmo_class: 'http://example.test/emmo' },
+      tda: { euler_characteristic: 12, persistent_homology: { betti_0: 1, betti_1: 0, betti_2: 11 } },
+    }
+    const pa12 = { material: { slug: 'pa12', name: 'PA12', vendor: 'EOS', am_technology: 'SLS' } }
+    const energy = { id: 'simulated_energy', type: 'slider', min: 0, max: 260, step: 1, default: 0, label: { en: 'Energy' } }
+    const open = async (declared = null, setParams = vi.fn()) => {
+      manifestOverride.manifest = { hyperobject: { material_awareness: true } }
+      manifestOverride.params = declared
+      renderControls({ setParams, params: { target_material: 'pla' } }, { '/api/materials': [pla, pa12] })
+      await screen.findByRole('option', { name: /PolyLite PLA/ })
+    }
+
+    it('names the vendor once', async () => {
+      await open()
+      expect(screen.getByRole('option', { name: 'FDM | PolyMaker PolyLite PLA' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'SLS | EOS PA12' })).toBeInTheDocument()
+    })
+
+    it('shows neither the material card’s raw data nor a heat slider the API would ignore', async () => {
+      await open()
+      expect(screen.queryByText(/Semantic Ontology|Topological Data|Betti|Euler/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Energy Simulation/)).not.toBeInTheDocument()
+    })
+
+    it('shows one heat slider, which keeps its value, where the manifest declares it', async () => {
+      const setParams = vi.fn()
+      await open([energy], setParams)
+      expect(screen.getByText(/Energy Simulation/)).toBeInTheDocument()
+      expect(screen.getAllByRole('slider')).toHaveLength(1)
+      fireEvent.change(screen.getByRole('slider'), { target: { value: '70' } })
+      expect(setParams.mock.calls.at(-1)[0]({})).toEqual({ simulated_energy: 70 })
+    })
+  })
+
   it('component picker applies a component’s parameter mappings on click', async () => {
     const setParams = vi.fn()
     manifestOverride.params = [{

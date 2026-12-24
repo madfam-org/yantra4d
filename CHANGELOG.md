@@ -820,6 +820,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Choosing a Material No Longer Opens Panels That Say Nothing About the Part** — with the
+  material list back in production, choosing one opened "Semantic Ontology (ISO/EMMO)" and
+  "Topological Data Analysis (TDA)", fixed values from the material's own card, in English in
+  every language, that read as if they described the model. Both are gone from the Studio;
+  the cards and `GET /api/materials` still carry the data.
+  - The "Energy Simulation (Digital Twin)" slider now shows only on a project whose manifest
+    declares `simulated_energy`, and none does: the API drops an undeclared parameter, so the
+    slider changed no render. It also could not keep the value it was moved to; it does now.
+  - The list names each vendor once ("PolyMaker PolyLite PLA").
 - **Browser Renders Get Their Libraries and Their Letters** — in the API image the shared
   libraries and typefaces were looked for one folder too high, so 18 of the 28 projects with
   an OpenSCAD mode reached the browser without a library they include, and no project

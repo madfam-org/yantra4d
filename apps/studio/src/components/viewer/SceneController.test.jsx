@@ -65,23 +65,22 @@ describe('SceneController', () => {
     expect(result).toBe('data:image/png;base64,mock')
   })
 
-  it('setCameraView sets camera position from matching view', () => {
+  it.each([
+    ['uses a view as written', 'top', [0, 0, 150]],
+    ['stays put for an unknown view', 'nonexistent', [30, 40, 0]],
+  ])('with no part loaded, setCameraView %s and looks at the origin', (_name, id, position) => {
+    const camera = new PerspectiveCamera(45, 4 / 3, 0.1, 10000)
+    camera.position.set(30, 40, 0)
+    const controls = { target: new Vector3(5, 5, 5), update: vi.fn() }
+    useThree.mockImplementation(() => ({ ...mockThree(), camera, controls }))
     const ref = createRef()
-    const views = [{ id: 'top', position: [0, 0, 150] }]
-    render(<SceneController ref={ref} cameraViews={views} />)
-    ref.current.setCameraView('top')
-    expect(mockCamera.up.set).toHaveBeenCalledWith(0, 0, 1)
-    expect(mockCamera.position.set).toHaveBeenCalledWith(0, 0, 150)
-    expect(mockCamera.lookAt).toHaveBeenCalledWith(0, 0, 0)
-    expect(mockCamera.updateProjectionMatrix).toHaveBeenCalled()
-  })
-
-  it('setCameraView with unknown id still calls lookAt', () => {
-    const ref = createRef()
-    render(<SceneController ref={ref} cameraViews={[]} />)
-    ref.current.setCameraView('nonexistent')
-    expect(mockCamera.lookAt).toHaveBeenCalledWith(0, 0, 0)
-    expect(mockCamera.updateProjectionMatrix).toHaveBeenCalled()
+    render(<SceneController ref={ref} cameraViews={[{ id: 'top', position: [0, 0, 150] }]} />)
+    ref.current.setCameraView(id)
+    expect(camera.position.distanceTo(new Vector3(...position))).toBeLessThan(1e-9)
+    const look = new Vector3(...position).normalize().negate()
+    expect(camera.getWorldDirection(new Vector3()).distanceTo(look)).toBeLessThan(1e-3)
+    expect(controls.target.toArray()).toEqual([0, 0, 0])
+    expect(controls.update).toHaveBeenCalled()
   })
 
   it('getCameraState returns position and target', () => {
@@ -132,6 +131,7 @@ describe('SceneController', () => {
   })
 
   it('requests frames while a camera move runs and stops when it ends (demand rendering)', () => {
+    useThree.mockImplementation(() => ({ ...mockThree(), camera: new PerspectiveCamera(), controls: null }))
     const ref = createRef()
     render(<SceneController ref={ref} cameraViews={[]} />)
     ref.current.animateTo([10, 0, 0], [0, 0, 0], 0.5)
@@ -153,11 +153,15 @@ describe('SceneController framing', () => {
   const SMALL = boxOf([-42, -21, 0], [84, 42, 30])
   const MEDIUM = boxOf([0, 0, 0], [400, 300, 60])
   const LARGE = boxOf([0, 0, 0], [800, 600, 60])
+  const FAR_OFF = boxOf([300, -900, 40], [120, 80, 60])
   const VIEWS = [
     { id: 'iso', position: [120, 120, 100] },
     { id: 'top', position: [0, 0, 200] },
     { id: 'front', position: [0, -200, 30] },
   ]
+  /** Views the author wrote from inside a large part, or from well clear of a small one. */
+  const AUTHORED = [...VIEWS, { id: 'back', position: [0, 900, 0] }]
+  const PROJECTIONS = ['perspective', 'orthographic']
   const centreOf = (box) => box.getCenter(new Vector3())
   const lookOf = (camera) => camera.getWorldDirection(new Vector3())
 
@@ -174,7 +178,7 @@ describe('SceneController framing', () => {
     const state = { camera: perspective, size }
     // The part of OrbitControls that shows: it turns the camera to its target.
     state.controls = { target: centreOf(box), update: () => state.camera.lookAt(state.controls.target) }
-    const props = { bounds: box, cameraViews: VIEWS }
+    const props = { bounds: box, cameraViews: AUTHORED }
     useThree.mockImplementation(() => ({ ...mockThree(), ...state }))
     const ref = createRef()
     const scene = () => <SceneController ref={ref} {...props} target={centreOf(props.bounds ?? box).toArray()} />
@@ -247,15 +251,44 @@ describe('SceneController framing', () => {
     expectWholePart(viewer.corners())
   })
 
-  it.each(VIEWS.flatMap(({ id, position }) => [[id, 'desktop', position, DESKTOP], [id, 'phone', position, PHONE]]))(
-    'the %s view keeps the whole part in orthographic on %s', (id, _screen, position, size) => {
-      const viewer = openViewer(LARGE, size)
-      viewer.update({ camera: viewer.orthographic })
-      viewer.controller().setCameraView(id)
-      expectWholePart(viewer.corners())
-      expect(lookOf(viewer.orthographic).distanceTo(new Vector3(...position).normalize().negate())).toBeLessThan(1e-3)
-      expect(viewer.controls.target.toArray()).toEqual(centreOf(LARGE).toArray())
-    })
+  it.each(PROJECTIONS.flatMap((projection) => VIEWS.flatMap(({ id, position }) => [
+    [id, 'a large part', projection, 'desktop', position, LARGE, DESKTOP],
+    [id, 'a large part', projection, 'phone', position, LARGE, PHONE],
+    [id, 'a part away from the origin', projection, 'desktop', position, FAR_OFF, DESKTOP],
+  ])))('the %s view shows the whole of %s in %s on %s', (id, _part, projection, _screen, position, box, size) => {
+    const viewer = openViewer(box, size)
+    viewer.update({ camera: viewer[projection] })
+    viewer.controller().setCameraView(id)
+    expectWholePart(viewer.corners())
+    expect(lookOf(viewer[projection]).distanceTo(new Vector3(...position).normalize().negate())).toBeLessThan(1e-3)
+    expect(viewer.controls.target.toArray()).toEqual(centreOf(box).toArray())
+  })
+
+  it('keeps the distance a view was written with when the part already fits', () => {
+    const viewer = openViewer(SMALL, DESKTOP)
+    viewer.controller().setCameraView('back')
+    expect(viewer.perspective.position.distanceTo(centreOf(SMALL))).toBeCloseTo(900)
+  })
+
+  it('leaves a close-up as it was written in perspective, and shows the whole part in orthographic', () => {
+    const viewer = openViewer(LARGE, DESKTOP)
+    viewer.update({ cameraViews: [{ id: 'detail', position: [40, -60, 20] }] })
+    viewer.controller().setCameraView('detail')
+    expect(viewer.perspective.position.distanceTo(new Vector3(40, -60, 20))).toBeLessThan(1e-9)
+    expect(viewer.controls.target.toArray()).toEqual([0, 0, 0])
+    viewer.update({ camera: viewer.orthographic })
+    viewer.controller().setCameraView('detail')
+    expectWholePart(viewer.corners())
+  })
+
+  it('a view chosen during a move is not undone by the rest of the move', () => {
+    const viewer = openViewer(MEDIUM, DESKTOP)
+    viewer.controller().animateTo([450, 400, 420], [50, 0, 20], 0.5, MEDIUM)
+    viewer.controller().setCameraView('front')
+    const position = viewer.perspective.position.clone()
+    frameCallback(null, 1)
+    expect(viewer.perspective.position.equals(position)).toBe(true)
+  })
 
   it.each([
     ['larger', LARGE],
@@ -310,11 +343,8 @@ describe('SceneController framing', () => {
     expect(viewer.orthographic.position.equals(position)).toBe(true)
   })
 
-  it('leaves the perspective views and moves as they were', () => {
+  it('leaves the perspective moves as they were', () => {
     const viewer = openViewer(LARGE, DESKTOP)
-    viewer.controller().setCameraView('top')
-    expect(viewer.perspective.position.toArray()).toEqual([0, 0, 200])
-    expect(viewer.controls.target.toArray()).toEqual([0, 0, 0])
     viewer.controller().animateTo([450, 400, 420], [50, 0, 20], 0.5, LARGE)
     frameCallback(null, 1)
     expect(viewer.perspective.position.toArray()).toEqual([450, 400, 420])

@@ -36,6 +36,8 @@ interface SceneControllerProps {
 /** How much of the canvas's shorter side a framed part may take, clear of the controls around it. */
 const FILL = 0.85
 const ORIGIN = [0, 0, 0]
+/** A manifest view with this id is a close-up on purpose, so it is used exactly as written. */
+const CLOSE_UP_VIEW = 'detail'
 
 const isOrthographic = (camera: THREE.Camera): camera is THREE.OrthographicCamera =>
   (camera as THREE.OrthographicCamera).isOrthographicCamera === true
@@ -157,23 +159,20 @@ const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(
       return gl.domElement.toDataURL('image/png')
     },
     setCameraView: (viewId: string) => {
-      const viewConfig = cameraViews.find(v => v.id === viewId)
-      // Views are positions around the origin. Orthographic keeps their direction and looks at the part.
-      const target = isOrthographic(camera) ? orbitTarget : ORIGIN
-      if (viewConfig?.position) {
-        camera.up.set(0, 0, 1)
-        camera.position.set(...viewConfig.position)
-      }
-      if (isOrthographic(camera)) {
-        const centre = new THREE.Vector3(...target)
-        const offset = viewConfig?.position ? camera.position.clone() : camera.position.clone().sub(centre)
-        standAt(camera, centre, offset, diagonal)
-        fitZoom(camera, centre, diagonal, shorterSide)
-      } else {
-        camera.lookAt(0, 0, 0)
-      }
+      const position = cameraViews.find(v => v.id === viewId)?.position
+      const closeUp = viewId === CLOSE_UP_VIEW && !isOrthographic(camera)
+      const centre = new THREE.Vector3(...(closeUp ? ORIGIN : orbitTarget))
+      if (!closeUp && diagonal) bounds?.getCenter(centre)
+      // Views are written as positions around the origin. The part may be anywhere and any
+      // size: keep the side they look from, and their distance unless the part needs more.
+      const offset = position ? new THREE.Vector3(...position) : camera.position.clone().sub(centre)
+      // A move still running would carry the camera off the view just chosen.
+      animationRef.current = null
+      if (position) camera.up.set(0, 0, 1)
+      standAt(camera, centre, offset, closeUp ? 0 : diagonal)
+      if (isOrthographic(camera)) fitZoom(camera, centre, diagonal, shorterSide)
       if (controls?.target) {
-        controls.target.set(target[0], target[1], target[2])
+        controls.target.copy(centre)
         controls.update()
       }
       camera.updateProjectionMatrix()

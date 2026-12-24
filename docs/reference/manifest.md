@@ -99,7 +99,10 @@ The project manifest (`projects/{slug}/project.json`) is the single source of tr
     {
       "id": "iso",                                    // View identifier
       "label": { "en": "Isometric", "es": "Isométrico" },  // Button label (bilingual)
-      "position": [50, 50, 50]                        // Camera XYZ position
+      "position": [50, 50, 50]                        // Where to look from, as a point around the origin.
+                                                      // The Studio centres the part and steps back until
+                                                      // all of it shows. A view with the id "detail" is a
+                                                      // close-up: used exactly, looking at the origin.
     }
     // ... more views
   ],

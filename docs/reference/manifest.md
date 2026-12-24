@@ -78,6 +78,7 @@ The project manifest (`projects/{slug}/project.json`) is the single source of tr
       "description": { "en": "...", "es": "..." },  // Optional, shown below slider
       "group": "visibility",                // Optional grouping (renders with header)
       "visibility_level": "basic",           // Optional: "basic" (default) or "advanced"
+      "hidden": true,                        // Optional: no control is shown; the default is still sent
       "parent": "show_walls",               // Optional: parent param ID (for hierarchy)
       "visible_in_modes": ["unit", "assembly"],  // Which modes show this parameter (`modes` is accepted as the same list; visible_in_modes wins if both)
       "widget": {                            // Optional: custom widget type

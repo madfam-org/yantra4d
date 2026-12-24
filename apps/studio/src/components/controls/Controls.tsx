@@ -63,6 +63,8 @@ interface ManifestParam {
     group?: string
     parent?: string
     visibility_level?: string
+    /** Kept and sent with a render, but not offered as a setting. */
+    hidden?: boolean
     widget?: {
         type: string
         catalog?: string
@@ -298,7 +300,7 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
         setParams(prev => ({ ...prev, [name]: gradientValue }))
     }
 
-    const parametersForMode = getParametersForMode(mode) as ManifestParam[]
+    const parametersForMode = (getParametersForMode(mode) as ManifestParam[]).filter(p => !p.hidden)
     const sliders = parametersForMode.filter(p => p.type === 'slider' && !p.widget)
     const textInputs = parametersForMode.filter(p => p.type === 'text' && !p.widget)
     const checkboxes = parametersForMode.filter(p => p.type === 'checkbox')
@@ -522,7 +524,7 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
                             onPointerLeave={() => onParamLeave?.()}
                         >
                             <SliderControl
-                                param={param as unknown as { id: string; type: string; min: number; max: number; step: number; default: number; star?: number; disabled?: boolean; description?: string; label?: Record<string, string> }}
+                                param={param as unknown as { id: string; type: string; min: number; max: number; step?: number; default: number; star?: number; disabled?: boolean; description?: string; label?: Record<string, string> }}
                                 value={params[param.id] as number | undefined}
                                 onSliderChange={handleSliderChange}
                                 getLabel={getLabel}

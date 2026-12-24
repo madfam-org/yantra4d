@@ -87,6 +87,29 @@ afterEach(() => {
   // every call, so restoring the global between tests buys nothing.
 })
 
+describe('Controls with a setting marked hidden', () => {
+  const size = { id: 'size', type: 'slider', min: 1, max: 9, step: 1, default: 3, label: { en: 'Size' } }
+  const hidden = [
+    { id: 'target_material', type: 'select', default: 'pla', hidden: true, label: { en: 'Hidden choice' }, options: [{ value: 'pla', label: 'PLA' }] },
+    { id: 'depth', type: 'slider', min: 1, max: 9, step: 1, default: 3, hidden: true, label: { en: 'Hidden slider' } },
+    { id: 'lid', type: 'checkbox', default: true, hidden: true, label: { en: 'Hidden checkbox' } },
+    { id: 'name', type: 'text', default: '', hidden: true, label: { en: 'Hidden text' } },
+  ]
+
+  it('shows the other settings only', async () => {
+    manifestOverride.params = [size, ...hidden]
+    renderControls({ params: { size: 3, target_material: 'pla', depth: 3, lid: true, name: '' } })
+    expect(await screen.findByText('Size')).toBeInTheDocument()
+    expect(screen.queryByText(/^Hidden /)).not.toBeInTheDocument()
+  })
+
+  it('says there are no settings when all of them are hidden', async () => {
+    manifestOverride.params = hidden
+    renderControls({ params: {}, presets: [] })
+    expect(await screen.findByText(/no .*parameters/i)).toBeInTheDocument()
+  })
+})
+
 describe('Controls', () => {
   it('renders slider labels for bin mode parameters', () => {
     renderControls()

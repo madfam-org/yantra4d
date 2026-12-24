@@ -17,7 +17,13 @@ def probe(url, timeout):
     return int(status), json.loads(body)
 
 
-def wait_for_release(url, expected_revision, timeout=360, interval=30):
+# Over seven deploys on 23 and 24 December 2026, a new API took 3 to 5 minutes to serve,
+# and once up to 7.5. This is twice that. The job's timeout-minutes in deploy.yml must
+# stay above it.
+TIMEOUT = 900
+
+
+def wait_for_release(url, expected_revision, timeout=TIMEOUT, interval=30):
     deadline = time.monotonic() + timeout
     while (remaining := deadline - time.monotonic()) > 0:
         try:

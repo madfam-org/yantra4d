@@ -855,6 +855,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has one button that opens Janua's hosted login, as the Studio does. The admin's own
   client is declared in `janua.admin-client.yaml` (`docs/AUTH.md`, "The admin panel's
   Janua client").
+- **The Deploy Check Waits Long Enough for a Slow API** — the post-deploy health check gave
+  up after 6 minutes, and a deploy whose API took about 7 minutes to switch over was reported
+  as failed although it had worked. It now waits up to 15 minutes, and still finishes as
+  soon as the new version answers.
 - **The Commons Jobs Open Their Pull Requests With the Bot Token** — `bump-commons-pin.yml`
   pushed its branch every week and then failed, because the organisation does not let
   `GITHUB_TOKEN` open pull requests and `DISPATCH_TOKEN` was never provisioned.

@@ -348,6 +348,9 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     for (const param of manifest.parameters) {
       if (p[param.id] !== undefined) keyObj[param.id] = p[param.id]
     }
+    // The material picker sets it on projects whose manifest does not declare it,
+    // and the API compensates the geometry for it.
+    if (p.target_material) keyObj.target_material = p.target_material
     // `source` is read at call time: a saved source edit (sourceRevision.ts)
     // must miss this cache without re-running the auto-render effect below.
     return JSON.stringify({ project: projectSlug, revision: renderRevision, source: sourceRevision(projectSlug), format: exportFormat, mode: m, params: keyObj })

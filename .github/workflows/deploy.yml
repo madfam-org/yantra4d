@@ -187,6 +187,7 @@ jobs:
               - 'private-projects'
               - 'private-projects/**'
               - 'libs/**'
+              - 'materials/**'
               - 'packages/schemas/**'
               # Served by the API as /api/openapi.json (copied into the image).
               - 'docs/reference/openapi.yaml'

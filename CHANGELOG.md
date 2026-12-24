@@ -872,6 +872,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     The panes no longer offer them.
   - A project that names its materials with `label` and `density_g_cm3`, as the manifest guide shows,
     got a weight of "NaNg" and nameless materials.
+- **The Upgrade Message Always Names the Feature** (2026-12-24). Closing it and pressing another
+  locked feature within about 0.3 seconds opened a message that read "Upgrade your plan to access: ."
+  and had lost its free alternatives. Closing the message no longer clears the text of the next one.
 - **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
   offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
   and the API looked for it one folder too high there. The folder is now in the image and its

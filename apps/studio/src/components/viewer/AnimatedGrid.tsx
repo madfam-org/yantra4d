@@ -6,6 +6,8 @@ import { fetchAssemblyGeometries, isAbortError } from '../../services/domain/ass
 import { useManifest } from '../../contexts/project/ManifestProvider'
 import { RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
 import { PART_GROUP } from '../../lib/partsOnScreen'
+import type { MaterialLook } from '../../lib/materialLooks'
+import PartMaterial from './PartMaterial'
 
 interface AssemblyGeometry {
   type: string
@@ -34,6 +36,7 @@ interface AnimState {
 interface AnimatedGridProps {
   params: Record<string, unknown>
   colors: Record<string, string>
+  looks?: Record<string, MaterialLook>
   wireframe: boolean
   onReady?: () => void
   onError?: (message: string) => void
@@ -46,7 +49,7 @@ interface AnimatedGridProps {
   onCancelled?: () => void
 }
 
-function AnimatedGrid({ params, colors, wireframe, onReady, onError, onCancelled }: AnimatedGridProps) {
+function AnimatedGrid({ params, colors, looks, wireframe, onReady, onError, onCancelled }: AnimatedGridProps) {
   const { getViewerConfig, manifest, projectSlug } = useManifest()
   const rows = params.rows as number
   const cols = params.cols as number
@@ -208,14 +211,17 @@ function AnimatedGrid({ params, colors, wireframe, onReady, onError, onCancelled
           <group position={[-cx, -cy, -cz]}>
             {cellGeometries[idx].map(({ type, geometry }) => (
               <mesh key={type} geometry={geometry}>
-                <meshStandardMaterial
-                  key={wireframe ? 'wf' : 'solid'}
-                  color={colors[type] || defaultColor}
-                  roughness={0.5}
-                  metalness={0.1}
-                  transparent={wireframe}
-                  opacity={wireframe ? 0.08 : 1}
-                />
+                {wireframe ? (
+                  <meshStandardMaterial
+                    color={colors[type] || defaultColor}
+                    roughness={0.5}
+                    metalness={0.1}
+                    transparent
+                    opacity={0.08}
+                  />
+                ) : (
+                  <PartMaterial look={looks?.[type] ?? 'plain'} geometry={geometry} color={colors[type] || defaultColor} />
+                )}
                 {/* The STL worker shades at this angle; outlining at the same one keeps lines off smooth faces. */}
                 <Edges threshold={RENDER_CREASE_ANGLE_DEG} color="#374151" />
               </mesh>

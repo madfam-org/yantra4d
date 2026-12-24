@@ -208,7 +208,7 @@ interface SidebarContentProps {
 function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
   const {
     manifest, mode,
-    params, setParams, colors, setColors,
+    params, setParams, colors, setColors, looks, setLooks,
     wireframe, setWireframe, boundingBox, setBoundingBox,
     presets, handleApplyPreset, handleGridPresetToggle,
     parts,
@@ -340,6 +340,8 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
             mode={mode}
             colors={colors}
             setColors={setColors}
+            looks={looks}
+            setLooks={setLooks}
             wireframe={wireframe}
             setWireframe={setWireframe}
             boundingBox={boundingBox}

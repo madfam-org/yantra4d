@@ -34,6 +34,7 @@ function renderActions(overrides = {}) {
     getDefaultColors: vi.fn(() => ['#fff']),
     setParams: vi.fn(),
     setColors: vi.fn(),
+    setLooks: vi.fn(),
     setWireframe: vi.fn(),
     copyShareUrl: vi.fn().mockResolvedValue(true),
     handleExportImage: vi.fn(),
@@ -492,13 +493,14 @@ describe('useProjectActions', () => {
 
   // ---------- handleReset ----------
   describe('handleReset', () => {
-    it('resets params, colors, and wireframe', () => {
+    it('resets params, colors, looks, and wireframe', () => {
       const { result, opts } = renderActions()
       act(() => {
         result.current.handleReset()
       })
       expect(opts.setParams).toHaveBeenCalledWith({ x: 1 })
       expect(opts.setColors).toHaveBeenCalledWith(['#fff'])
+      expect(opts.setLooks).toHaveBeenCalledWith({})
       expect(opts.setWireframe).toHaveBeenCalledWith(false)
     })
   })

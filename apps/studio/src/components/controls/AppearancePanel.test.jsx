@@ -11,6 +11,8 @@ function renderAppearancePanel(props = {}) {
         mode: 'bin',
         colors: { bin: '#4a90d9' },
         setColors: vi.fn(),
+        looks: {},
+        setLooks: vi.fn(),
         wireframe: false,
         setWireframe: vi.fn(),
         boundingBox: false,
@@ -38,9 +40,9 @@ describe('AppearancePanel', () => {
         expect(setColors).toHaveBeenCalled()
     })
 
-    it('renders colors group label for part color controls', () => {
+    it('renders the group label for part color and finish controls', () => {
         renderAppearancePanel()
-        expect(screen.getByText('Colors')).toBeInTheDocument()
+        expect(screen.getByText('Color and finish')).toBeInTheDocument()
     })
 
     it('renders wireframe toggle when setWireframe is provided', () => {
@@ -107,7 +109,7 @@ describe('AppearancePanel', () => {
     it('environment preset select reports the chosen preset', () => {
         const setEnvironmentPreset = vi.fn()
         renderAppearancePanel(viewerProps({ setEnvironmentPreset }))
-        const select = screen.getByRole('combobox')
+        const select = screen.getByRole('combobox', { name: 'Environment' })
         fireEvent.change(select, { target: { value: 'sunset' } })
         expect(setEnvironmentPreset).toHaveBeenCalledWith('sunset')
     })
@@ -139,5 +141,25 @@ describe('AppearancePanel', () => {
         const updater = setColors.mock.calls[0][0]
         expect(updater({ bin: '#4a90d9' })).toMatchObject({ bin: '#ff0000' })
     })
-})
 
+    // --- Finish ----------------------------------------------------------------
+
+    it('names the finish control after its part and offers every look', () => {
+        renderAppearancePanel()
+        const select = screen.getByRole('combobox', { name: /^Finish: .*bin/i })
+        expect(select).toHaveValue('plain')
+        expect([...select.options].map(o => o.textContent)).toEqual([
+            'No texture', 'Printed plastic', 'Brushed metal', 'Wood', 'Glass or acrylic', 'Fabric',
+        ])
+        expect(select).toHaveAccessibleDescription(/model and the print stay the same/)
+    })
+
+    it('shows the look a part is wearing and records a new choice for that part only', () => {
+        const setLooks = vi.fn()
+        renderAppearancePanel({ looks: { bin: 'print' }, setLooks })
+        const select = screen.getByRole('combobox', { name: /^Finish: / })
+        expect(select).toHaveValue('print')
+        fireEvent.change(select, { target: { value: 'wood' } })
+        expect(setLooks.mock.calls[0][0]({ lid: 'metal' })).toEqual({ lid: 'metal', bin: 'wood' })
+    })
+})

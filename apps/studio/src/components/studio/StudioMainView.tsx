@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react'
 import Viewer from '../viewer/Viewer'
-import ComparisonView from '../project/ComparisonView'
+import ComparisonView, { type ComparisonSlot } from '../project/ComparisonView'
 import PrintEstimateOverlay from '../export/PrintEstimateOverlay'
 import WelcomeOverlay from '../feedback/WelcomeOverlay'
 import ShortcutHelpDialog from './ShortcutHelpDialog'
@@ -79,11 +79,6 @@ function PrerenderedPreviewBadge({ commonsPin, changed, t }: PrerenderedPreviewB
       )}
     </div>
   )
-}
-
-interface ComparisonSlot {
-  id: string
-  [key: string]: unknown
 }
 
 interface StudioMainViewProps {
@@ -186,7 +181,6 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
   }, [manifest, mode, params])
 
   // Only show the estimate toggle when there's something to show and manifest allows it
-  const pe = printEstimate as Record<string, unknown>
   const estimateDisabled = (manifest?.print_estimation as Record<string, unknown> | undefined)?.enabled === false
   // Welcome overlay: show once per project if manifest declares welcome.enabled
   const welcomeData = React.useMemo(() => {
@@ -204,7 +198,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
   const showWelcome = welcomeData !== null && !welcomeDismissed
 
   const hasEstimate = !estimateDisabled
-    && ((pe?.total?.volumeMm3 ?? pe?.volumeMm3 ?? 0) > 0)
+    && (printEstimate?.total.volumeMm3 ?? 0) > 0
 
   // Last log line for collapsed console preview
   const lastLogLine = typeof logs === 'string'
@@ -218,7 +212,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
   const stageContent = comparing ? (
     <div className="relative h-full">
       <ComparisonView
-        slots={(comparisonSlots ?? []) as never}
+        slots={comparisonSlots ?? []}
         onRemoveSlot={onRemoveComparisonSlot!}
         onAddCurrent={onAddComparisonSlot!}
         canAddCurrent={!loading && Array.isArray(parts) && parts.length > 0}
@@ -256,7 +250,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         clippingAxis={clippingAxis}
         clippingPosition={clippingPosition}
         measureMode={measureMode}
-        onMeasure={(m: unknown) => setMeasurements((prev: unknown[]) => [...prev, m])}
+        onMeasure={m => setMeasurements(prev => [...prev, m])}
         measurements={measurements}
         explodeFactor={explodeFactor}
         lightIntensity={lightIntensity}
@@ -312,7 +306,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       {/* The figures describe the configuration; while a sweep frame is on
           screen they would describe something not shown, so they step aside. */}
       {!loading && parts.length > 0 && !sweepShowing && (
-        <ModelInfoPanel printEstimate={printEstimate as never} partCount={parts.length} totalPieceCount={totalPieceCount} />
+        <ModelInfoPanel printEstimate={printEstimate} partCount={parts.length} totalPieceCount={totalPieceCount} />
       )}
       {/* Accessible live region for render status and model summary */}
       <div aria-live="polite" className="sr-only" role="status">
@@ -320,17 +314,14 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
           <>
             {t('a11y.render_complete')}
             {printEstimate && (() => {
-              const pe = printEstimate as Record<string, unknown>
-              const total = pe.total as Record<string, unknown> | undefined
-              const bbox = (total?.boundingBox ?? pe.boundingBox) as Record<string, number> | undefined
-              const vol = (total?.volumeMm3 ?? pe.volumeMm3 ?? 0) as number
+              const { boundingBox: bbox, volumeMm3: vol } = printEstimate.total
               return bbox ? ` ${t('a11y.model_summary', {
                 parts: parts.length,
-                width: formatDim(bbox.width ?? 0),
-                height: formatDim(bbox.height ?? 0),
-                depth: formatDim(bbox.depth ?? 0),
+                width: formatDim(bbox.width),
+                height: formatDim(bbox.height),
+                depth: formatDim(bbox.depth),
                 volume: formatVolume(vol),
-              } as never)}` : ''
+              })}` : ''
             })()}
           </>
         ) : ''}
@@ -401,9 +392,9 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       {hasEstimate && estimateOpen && (
         <div className="shrink-0 bg-card border-l border-border overflow-y-auto" style={{ flex: 1, minWidth: '200px', maxWidth: '240px' }}>
           <PrintEstimateOverlay
-            volumeMm3={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.volumeMm3 as number ?? (printEstimate as Record<string, unknown>)?.volumeMm3 as number}
-            boundingBox={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.largestPart as never ?? (printEstimate as Record<string, unknown>)?.boundingBox as never}
-            perPartData={(printEstimate as Record<string, unknown>)?.parts as never}
+            volumeMm3={printEstimate?.total.volumeMm3}
+            boundingBox={printEstimate?.total.largestPart}
+            perPartData={printEstimate?.parts}
             inline
           />
         </div>
@@ -498,9 +489,9 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
               {hasEstimate && (
                 <div className="bg-card border-t border-border overflow-y-auto" style={{ maxHeight: '15vh' }}>
                   <PrintEstimateOverlay
-                    volumeMm3={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.volumeMm3 as number ?? (printEstimate as Record<string, unknown>)?.volumeMm3 as number}
-                    boundingBox={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.largestPart as never ?? (printEstimate as Record<string, unknown>)?.boundingBox as never}
-                    perPartData={(printEstimate as Record<string, unknown>)?.parts as never}
+                    volumeMm3={printEstimate?.total.volumeMm3}
+                    boundingBox={printEstimate?.total.largestPart}
+                    perPartData={printEstimate?.parts}
                     inline
                   />
                 </div>

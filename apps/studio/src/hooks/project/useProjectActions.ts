@@ -66,9 +66,9 @@ interface UseProjectActionsOptions {
   t: (key: string) => string
   setLogs: (updater: (prev: string) => string) => void
   getDefaultParams: () => Record<string, unknown>
-  getDefaultColors: () => Record<string, unknown>
+  getDefaultColors: () => Record<string, string>
   setParams: (valueOrUpdater: Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)) => void
-  setColors: (colors: Record<string, unknown>) => void
+  setColors: (colors: Record<string, string>) => void
   setWireframe: (val: boolean) => void
   copyShareUrl: () => Promise<boolean>
   exportFormat?: string

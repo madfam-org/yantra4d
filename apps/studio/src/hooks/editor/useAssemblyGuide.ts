@@ -1,11 +1,5 @@
 import { useState, useCallback, RefObject } from 'react'
-
-interface AssemblyStep {
-  visible_parts?: string[]
-  highlight_parts?: string[]
-  camera?: number[]
-  camera_target?: number[]
-}
+import type { AssemblyGuideStep } from '../../lib/assemblySteps'
 
 interface ViewerRef {
   animateTo?: (position: number[], target: number[]) => void
@@ -19,7 +13,7 @@ interface AssemblyGuideResult {
   setAssemblyEditorOpen: (open: boolean) => void
   handleHighlightParts: (parts: string[] | null) => void
   handleSetAssemblyCamera: (position: number[], target: number[]) => void
-  handleAssemblyStepChange: (step: AssemblyStep | null) => void
+  handleAssemblyStepChange: (step: AssemblyGuideStep | null) => void
 }
 
 /**
@@ -40,7 +34,7 @@ export function useAssemblyGuide(viewerRef: RefObject<ViewerRef | null>): Assemb
     viewerRef.current?.animateTo?.(position, target)
   }, [viewerRef])
 
-  const handleAssemblyStepChange = useCallback((step: AssemblyStep | null) => {
+  const handleAssemblyStepChange = useCallback((step: AssemblyGuideStep | null) => {
     if (!step) {
       setAssemblyActive(false)
       setHighlightedParts([])

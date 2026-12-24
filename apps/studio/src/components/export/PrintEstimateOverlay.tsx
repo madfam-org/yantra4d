@@ -1,39 +1,20 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useManifest } from '../../contexts/project/ManifestProvider'
-import { estimatePrint, getMaterialProfiles, buildMaterialLookup, getInfillPatterns, getNozzleDiameters, fetchMaterialPricing, computeCostRange } from '../../lib/printEstimator'
-import type { LivePricing } from '../../lib/printEstimator'
+import { estimatePrint, getMaterialProfiles, buildMaterialLookup, getInfillPatterns, getNozzleDiameters, fetchMaterialPricing, computeCostRange, formatPrintTime, formatPrintCost } from '../../lib/printEstimator'
+import type { CostRange, LivePricing, ManifestMaterial, PrintEstimate } from '../../lib/printEstimator'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
-interface EstimateResult {
-  time: { hours: number; minutes: number }
-  filament: { grams: number; meters: number; cost: number }
-}
-
 interface BoundingBox {
-  width?: number
-  depth?: number
-  height?: number
-}
-
-interface CostRange {
-  low: number
-  mid: number
-  high: number
-  currency: string
-  source: string
+  width: number
+  depth: number
+  height: number
 }
 
 interface EstimateRowsProps {
-  est: EstimateResult
+  est: PrintEstimate
   t: (key: string) => string
   costRange?: CostRange | null
-}
-
-function formatCurrency(amount: number, currency: string): string {
-  const symbol = currency === 'MXN' ? '$' : currency === 'USD' ? '$' : ''
-  const suffix = currency === 'MXN' ? ' MXN' : currency === 'USD' ? ' USD' : ` ${currency}`
-  return `${symbol}${amount.toFixed(2)}${suffix}`
 }
 
 function EstimateRows({ est, t, costRange }: EstimateRowsProps) {
@@ -41,7 +22,7 @@ function EstimateRows({ est, t, costRange }: EstimateRowsProps) {
     <>
       <div className="flex justify-between">
         <span className="text-muted-foreground">{t('print.time')}:</span>
-        <span className="font-medium">{est.time.hours > 0 ? `${est.time.hours}h ` : ''}{est.time.minutes}m</span>
+        <span className="font-medium">{formatPrintTime(est.time)}</span>
       </div>
       <div className="flex justify-between">
         <span className="text-muted-foreground">{t('print.weight')}:</span>
@@ -53,15 +34,7 @@ function EstimateRows({ est, t, costRange }: EstimateRowsProps) {
       </div>
       <div className="flex justify-between">
         <span className="text-muted-foreground">{t('print.cost')}:</span>
-        {costRange ? (
-          <span className="font-medium text-right">
-            {formatCurrency(costRange.low, costRange.currency)}
-            {' – '}
-            {formatCurrency(costRange.high, costRange.currency)}
-          </span>
-        ) : (
-          <span className="font-medium">~${est.filament.cost}</span>
-        )}
+        <span className="font-medium text-right">{formatPrintCost(est.filament, costRange)}</span>
       </div>
     </>
   )
@@ -69,7 +42,7 @@ function EstimateRows({ est, t, costRange }: EstimateRowsProps) {
 
 interface PrintEstimateOverlayProps {
   volumeMm3?: number
-  boundingBox?: BoundingBox
+  boundingBox?: BoundingBox | null
   perPartData?: Record<string, { volumeMm3: number; boundingBox: BoundingBox }>
   inline?: boolean
 }
@@ -77,7 +50,7 @@ interface PrintEstimateOverlayProps {
 export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartData, inline = false }: PrintEstimateOverlayProps) {
   const { t, language } = useLanguage()
   const { manifest } = useManifest()
-  const manifestMaterials = (manifest as Record<string, unknown>)?.materials || null
+  const manifestMaterials = manifest?.materials as ManifestMaterial[] | undefined
   const [material, setMaterial] = useState((manifest as Record<string, unknown>)?.print_estimation ? ((manifest as Record<string, unknown>).print_estimation as Record<string, unknown>)?.default_material as string || 'pla' : 'pla')
   const [infill, setInfill] = useState((manifest as Record<string, unknown>)?.print_estimation ? ((manifest as Record<string, unknown>).print_estimation as Record<string, unknown>)?.default_infill as number ?? 0.20 : 0.20)
   const [infillPattern, setInfillPattern] = useState('grid')
@@ -88,14 +61,14 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
     fetchMaterialPricing(material).then(setLivePricing)
   }, [material])
 
-  const materials = useMemo(() => getMaterialProfiles(manifestMaterials as never), [manifestMaterials])
-  const materialLookup = useMemo(() => buildMaterialLookup(manifestMaterials as never), [manifestMaterials])
+  const materials = useMemo(() => getMaterialProfiles(manifestMaterials), [manifestMaterials])
+  const materialLookup = useMemo(() => buildMaterialLookup(manifestMaterials), [manifestMaterials])
   const infillPatterns = useMemo(() => getInfillPatterns(), [])
   const nozzleDiameters = useMemo(() => getNozzleDiameters(), [])
 
   const estimate = useMemo(() => {
     if (!volumeMm3 || volumeMm3 <= 0 || !boundingBox) return null
-    return estimatePrint(volumeMm3, boundingBox as never, material, { infill, infillPattern, nozzleDiameter }, materialLookup as never) as EstimateResult
+    return estimatePrint(volumeMm3, boundingBox, material, { infill, infillPattern, nozzleDiameter }, materialLookup)
   }, [volumeMm3, boundingBox, material, infill, infillPattern, nozzleDiameter, materialLookup])
 
   // Per-part estimates: compute independently for each part using its own bbox height
@@ -106,9 +79,9 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
       const label = partDef?.label
         ? (typeof partDef.label === 'object' ? ((partDef.label as Record<string, string>)[language] || (partDef.label as Record<string, string>).en || partType) : partDef.label as string)
         : partType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-      const est = pVol > 0 && pBox ? estimatePrint(pVol, pBox as never, material, { infill, infillPattern, nozzleDiameter }, materialLookup as never) as EstimateResult : null
+      const est = pVol > 0 && pBox ? estimatePrint(pVol, pBox, material, { infill, infillPattern, nozzleDiameter }, materialLookup) : null
       return { partType, label, est }
-    }).filter(p => p.est !== null) as Array<{ partType: string; label: string; est: EstimateResult }>
+    }).filter(p => p.est !== null) as Array<{ partType: string; label: string; est: PrintEstimate }>
   }, [perPartData, material, infill, infillPattern, nozzleDiameter, materialLookup, manifest, language])
 
   const costRange = useMemo(() => {
@@ -134,8 +107,8 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
             value={material}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMaterial(e.target.value)}
           >
-            {materials.map((m: Record<string, unknown>) => (
-              <option key={m.id as string} value={m.id as string}>{m.name as string}</option>
+            {materials.map(m => (
+              <option key={m.id} value={m.id}>{m.name}</option>
             ))}
           </select>
         </div>
@@ -253,8 +226,8 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
           value={material}
           onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMaterial(e.target.value)}
         >
-          {materials.map((m: Record<string, unknown>) => (
-            <option key={m.id as string} value={m.id as string}>{m.name as string}</option>
+          {materials.map(m => (
+            <option key={m.id} value={m.id}>{m.name}</option>
           ))}
         </select>
       </div>
@@ -280,7 +253,7 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
         <div className="flex justify-between">
           <span className="text-muted-foreground">{t('print.time')}:</span>
           <span className="font-medium">
-            {time.hours > 0 ? `${time.hours}h ` : ''}{time.minutes}m
+            {formatPrintTime(time)}
           </span>
         </div>
         <div className="flex justify-between">

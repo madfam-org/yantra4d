@@ -107,7 +107,7 @@ export default function StudioHeader({
               <img src={platformLogo} alt="Logo" className="h-4 w-auto rounded-sm shrink-0" onError={(e) => (e.target as HTMLImageElement).style.display = 'none'} />
             )}
             <h1 className="text-lg font-bold tracking-tight truncate min-w-0" title={manifest.project.name as string}>{manifest.project.name as React.ReactNode}</h1>
-            {(manifest.project.hyperobject as Record<string, unknown> | undefined)?.is_hyperobject && (
+            {Boolean((manifest.project.hyperobject as Record<string, unknown> | undefined)?.is_hyperobject) && (
               <span className="hidden sm:inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-readable ring-1 ring-inset ring-primary/20 shrink-0" title={hyperobjectDomain ? t('header.domain_title', { domain: facetValueLabel('domain', hyperobjectDomain, t) }) : undefined}>
                 {t('header.commons')}
               </span>

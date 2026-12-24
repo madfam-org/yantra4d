@@ -2,11 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
 // Mock providers
-vi.mock('../../contexts/system/LanguageProvider', () => ({
-    useLanguage: () => ({
-        t: (key, fallback) => fallback || key,
-    }),
-}))
+vi.mock('../../contexts/system/LanguageProvider', async () => {
+    const { default: en } = await import('../../locales/en.json')
+    return { useLanguage: () => ({ t: key => en[key] ?? key }) }
+})
 
 vi.mock('../../contexts/project/ManifestProvider', () => ({
     useManifest: () => ({

@@ -69,10 +69,10 @@ function observeElementRectWithFallback<
  * 0-height row (pre-layout / JSDOM). Prevents the virtualizer from collapsing
  * every row to zero and rendering nothing.
  */
-function measureRowWithFallback<TItem extends Element>(
+function measureRowWithFallback<TScroll extends Element, TItem extends Element>(
   element: TItem,
   entry: ResizeObserverEntry | undefined,
-  instance: Virtualizer<Element, TItem>,
+  instance: Virtualizer<TScroll, TItem>,
 ): number {
   const measured = defaultMeasureElement(element, entry, instance)
   return measured > 0 ? measured : ROW_ESTIMATE
@@ -700,7 +700,7 @@ export default function ProjectsView() {
             </SheetContent>
           </Sheet>
 
-          <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
+          <Select value={sort} onValueChange={(v: string) => setSort(v as SortOption)}>
             <SelectTrigger className="h-11 w-[150px] min-h-[44px] md:h-9 md:min-h-0" aria-label={t('projects.sort.label')}>
               <SelectValue />
             </SelectTrigger>
@@ -714,7 +714,7 @@ export default function ProjectsView() {
           <ToggleGroup
             type="single"
             value={viewMode}
-            onValueChange={(v) => v && setViewMode(v as 'grid' | 'carousel3D')}
+            onValueChange={(v: string) => v && setViewMode(v as 'grid' | 'carousel3D')}
           >
             <ToggleGroupItem
               value="grid"

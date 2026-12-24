@@ -14,16 +14,18 @@ interface ParamDef {
 
 interface PreviewHint {
   type: string
-  axis: string
+  /** Absent on hints that only highlight parts. */
+  axis?: string
   scale_factor?: number
   affected_parts?: string[]
 }
 
-interface HoveredParam {
+export interface HoveredParam {
   paramId: string
   paramDef: ParamDef
   hint: PreviewHint
-  currentValue?: number
+  /** Whatever the setting holds; only a number moves the arrows. */
+  currentValue?: unknown
 }
 
 interface ArrowTipProps {
@@ -81,7 +83,7 @@ function RadialScaleHint({ param, bbox, centerOfMass }: RadialScaleHintProps) {
     (bbox.max.x - bbox.min.x) / 2,
     (bbox.max.y - bbox.min.y) / 2
   )
-  const scaleFactor = currentRadius / Math.max(param.currentValue || 1, 0.001)
+  const scaleFactor = currentRadius / Math.max(Number(param.currentValue) || 1, 0.001)
   const minRadius = Math.max((paramDef.min || 0) * scaleFactor, 0.5)
   const maxRadius = (paramDef.max || paramDef.min || 1) * scaleFactor
 
@@ -121,7 +123,7 @@ interface AxisScaleHintProps {
 
 export default function AxisScaleHint({ param, bbox, centerOfMass }: AxisScaleHintProps) {
   const { paramDef, hint } = param
-  const axisIndex = ({ x: 0, y: 1, z: 2 } as Record<string, number>)[hint.axis]
+  const axisIndex = ({ x: 0, y: 1, z: 2 } as Record<string, number>)[hint.axis ?? '']
 
   if (axisIndex == null) {
     if (hint.axis === 'radial') {
@@ -137,8 +139,9 @@ export default function AxisScaleHint({ param, bbox, centerOfMass }: AxisScaleHi
   const bboxSize = bboxMax[axisIndex] - bboxMin[axisIndex]
   const range = Math.max((paramDef.max || 0) - (paramDef.min || 0), 1)
   const scaleFactor = hint.scale_factor || (bboxSize / range)
-  const minExtent = bboxMin[axisIndex] - ((param.currentValue || 0) - (paramDef.min || 0)) * scaleFactor
-  const maxExtent = bboxMax[axisIndex] + ((paramDef.max || 0) - (param.currentValue || 0)) * scaleFactor
+  const currentValue = Number(param.currentValue) || 0
+  const minExtent = bboxMin[axisIndex] - (currentValue - (paramDef.min || 0)) * scaleFactor
+  const maxExtent = bboxMax[axisIndex] + ((paramDef.max || 0) - currentValue) * scaleFactor
 
   const center: number[] = centerOfMass ? [...centerOfMass] : [0, 0, 0]
   const startPos: number[] = [...center]

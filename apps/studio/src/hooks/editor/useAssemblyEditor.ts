@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { apiFetch } from '../../services/core/apiClient'
 import { assemblySteps } from '../../lib/assemblySteps'
 
-interface AssemblyStep {
+export interface AssemblyStep {
   step: number
   label: Record<string, string>
   notes: Record<string, string>
@@ -20,7 +20,7 @@ interface Manifest {
 }
 
 interface ViewerRef {
-  getCameraState?: () => { position: number[]; target: number[] }
+  getCameraState?: () => { position: number[]; target: number[] } | undefined
 }
 
 interface AssemblyEditorResult {

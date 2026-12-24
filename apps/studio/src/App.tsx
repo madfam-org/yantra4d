@@ -14,6 +14,7 @@ import StudioHeader from './components/studio/StudioHeader'
 import SiteHeader from './components/studio/SiteHeader'
 import StudioSidebar from './components/studio/StudioSidebar'
 import StudioMainView from './components/studio/StudioMainView'
+import type { ComparisonSlot } from './components/project/ComparisonView'
 import ConfirmRenderDialog from './components/feedback/ConfirmRenderDialog'
 import AuthButton from './components/auth/AuthButton'
 import DemoBanner from './components/feedback/DemoBanner'
@@ -30,14 +31,6 @@ const GitPanel = lazy(() => import('./components/editor/GitPanel'))
 const AiChatPanel = lazy(() => import('./components/ai/AiChatPanel'))
 const ForkDialog = lazy(() => import('./components/project/ForkDialog'))
 const StorefrontView = lazy(() => import('./components/storefront/StorefrontView'))
-
-interface ComparisonSlot {
-  id: string
-  /** Its number for life: removing "Variation 1" never renames "Variation 2". */
-  n: number
-  parts: unknown[]
-  params: Record<string, unknown>
-}
 
 function App() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -84,13 +77,14 @@ function App() {
 
   // Comparison mode state
   const [compareMode, setCompareMode] = useState(false)
+  // A slot keeps its number for life: removing "Variation 1" never renames "Variation 2".
   const [comparisonSlots, setComparisonSlots] = useState<ComparisonSlot[]>([])
 
   const handleAddComparisonSlot = useCallback(() => {
     if (comparisonSlots.length >= 4) return
     setComparisonSlots(prev => [...prev, {
       id: crypto.randomUUID(),
-      n: prev.reduce((max, s) => Math.max(max, s.n), 0) + 1,
+      n: prev.reduce((max, s) => Math.max(max, s.n ?? 0), 0) + 1,
       parts: [...parts],
       params: { ...params },
     }])

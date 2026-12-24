@@ -1,5 +1,5 @@
 import React from 'react'
-import { useAssemblyEditor } from '../../hooks/editor/useAssemblyEditor'
+import { useAssemblyEditor, type AssemblyStep } from '../../hooks/editor/useAssemblyEditor'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useManifest } from '../../contexts/project/ManifestProvider'
 import StepList from './StepList'
@@ -7,13 +7,14 @@ import StepDetailForm from './StepDetailForm'
 import PartVisibilityPicker from './PartVisibilityPicker'
 import CameraCaptureButton from './CameraCaptureButton'
 import AssemblyEditorToolbar from './AssemblyEditorToolbar'
+import type { ViewerHandle } from '../viewer/Viewer'
 
 const ASSEMBLY_STEP_DELAY_MS = 2000
 
 interface AssemblyEditorPanelProps {
-  onStepChange: (step: Record<string, unknown>) => void
+  onStepChange: (step: AssemblyStep | null) => void
   onClose: () => void
-  viewerRef: React.RefObject<unknown>
+  viewerRef: React.RefObject<ViewerHandle | null>
   projectSlug: string
 }
 

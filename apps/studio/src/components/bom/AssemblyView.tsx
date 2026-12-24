@@ -3,9 +3,14 @@ import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useManifest } from '../../contexts/project/ManifestProvider'
-import { assemblySteps } from '../../lib/assemblySteps'
+import { assemblySteps, type AssemblyGuideStep } from '../../lib/assemblySteps'
 
-export default function AssemblyView({ onStepChange }) {
+interface AssemblyViewProps {
+  /** The step now shown, or null when the guide goes away. */
+  onStepChange?: (step: AssemblyGuideStep | null) => void
+}
+
+export default function AssemblyView({ onStepChange }: AssemblyViewProps) {
   const { language, t } = useLanguage()
   const { manifest, getLabel } = useManifest()
   const steps = useMemo(() => assemblySteps(manifest), [manifest])
@@ -13,7 +18,7 @@ export default function AssemblyView({ onStepChange }) {
 
   const step = steps[currentStep]
 
-  const goTo = useCallback((idx) => {
+  const goTo = useCallback((idx: number) => {
     if (steps.length === 0) return
     const clamped = Math.max(0, Math.min(steps.length - 1, idx))
     setCurrentStep(clamped)
@@ -31,7 +36,7 @@ export default function AssemblyView({ onStepChange }) {
   }, [steps]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const handler = (e) => {
+    const handler = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') goTo(currentStep + 1)
       else if (e.key === 'ArrowLeft') goTo(currentStep - 1)
     }

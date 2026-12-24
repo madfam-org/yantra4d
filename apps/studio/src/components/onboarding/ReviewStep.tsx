@@ -8,8 +8,13 @@ interface AnalysisFileData {
   render_modes: string[]
 }
 
+/** What `POST /api/projects/analyze` found, by file name. */
+export interface ProjectAnalysis {
+  files: Record<string, AnalysisFileData>
+}
+
 interface ReviewStepProps {
-  analysis: { files: Record<string, AnalysisFileData> }
+  analysis: ProjectAnalysis
   warnings: string[]
   onBack: () => void
   onNext: () => void

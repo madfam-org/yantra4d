@@ -82,7 +82,7 @@ interface BoundingBox {
   height: number
 }
 
-interface PrintEstimate {
+export interface PrintEstimate {
   time: { hours: number; minutes: number }
   filament: { grams: number; meters: number; cost: number }
   material: string
@@ -97,12 +97,19 @@ interface PrintOverrides {
   overhangPct?: number   // 0-1, from backend overhang analysis
 }
 
-interface ManifestMaterial {
+/** A cartridge's own material. Both spellings of the name and the density are in use. */
+export interface ManifestMaterial {
   id: string
-  name: string
-  density: number
+  name?: string
+  label?: string | Record<string, string>
+  density?: number
+  density_g_cm3?: number
   print_speed_factor?: number
   cost_per_kg: number
+}
+
+function materialName({ id, name, label }: ManifestMaterial): string {
+  return name || (typeof label === 'object' ? label.en : label) || id
 }
 
 interface MaterialOption {
@@ -330,7 +337,7 @@ export function getMaterialProfiles(manifestMaterials: ManifestMaterial[] | null
     name: profile.name,
   }))
   if (!manifestMaterials || manifestMaterials.length === 0) return builtIn
-  const custom = manifestMaterials.map(m => ({ id: m.id, name: m.name }))
+  const custom = manifestMaterials.map(m => ({ id: m.id, name: materialName(m) }))
   // Deduplicate by id, custom takes priority
   const customIds = new Set(custom.map(m => m.id))
   return [...custom, ...builtIn.filter(m => !customIds.has(m.id))]
@@ -366,8 +373,8 @@ export function buildMaterialLookup(manifestMaterials: ManifestMaterial[] | null
   if (manifestMaterials) {
     for (const m of manifestMaterials) {
       lookup[m.id] = {
-        name: m.name,
-        density: m.density,
+        name: materialName(m),
+        density: m.density ?? m.density_g_cm3 ?? MATERIAL_PROFILES.pla.density,
         speed: 50 * (m.print_speed_factor || 1),
         layerHeight: 0.2,
         costPerKg: m.cost_per_kg,
@@ -428,6 +435,14 @@ export async function fetchMaterialPricing(materialId: string, apiBase?: string)
   }
 }
 
+export interface CostRange {
+  low: number
+  mid: number
+  high: number
+  currency: string
+  source: string
+}
+
 /**
  * Compute cost range using live pricing data.
  * Returns { low, mid, high, currency } or null if no live pricing.
@@ -435,7 +450,7 @@ export async function fetchMaterialPricing(materialId: string, apiBase?: string)
 export function computeCostRange(
   grams: number,
   livePricing: LivePricing | null
-): { low: number; mid: number; high: number; currency: string; source: string } | null {
+): CostRange | null {
   if (!livePricing || !livePricing.p50PerKg) return null
   const kg = grams / 1000
   return {
@@ -445,4 +460,21 @@ export function computeCostRange(
     currency: livePricing.currency,
     source: livePricing.source,
   }
+}
+
+function formatCurrency(amount: number, currency: string): string {
+  const symbol = currency === 'MXN' ? '$' : currency === 'USD' ? '$' : ''
+  const suffix = currency === 'MXN' ? ' MXN' : currency === 'USD' ? ' USD' : ` ${currency}`
+  return `${symbol}${amount.toFixed(2)}${suffix}`
+}
+
+export function formatPrintTime({ hours, minutes }: PrintEstimate['time']): string {
+  return `${hours > 0 ? `${hours}h ` : ''}${minutes}m`
+}
+
+/** The market's price range when there is one, or the built-in price per kilo. */
+export function formatPrintCost(filament: PrintEstimate['filament'], range?: CostRange | null): string {
+  return range
+    ? `${formatCurrency(range.low, range.currency)} – ${formatCurrency(range.high, range.currency)}`
+    : `~$${filament.cost}`
 }

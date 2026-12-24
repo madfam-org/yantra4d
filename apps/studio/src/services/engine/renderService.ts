@@ -22,6 +22,7 @@ import {
   canRenderAnyModeInBrowser,
   effectiveModeEngine,
   placementToLegacyMode,
+  type ModeEngineManifest,
   type Placement,
   type PlacementDecision,
 } from './renderPlacement'
@@ -306,7 +307,7 @@ async function resolvePlacement(
  * means. A dual-engine cartridge like `gridfinity` answers yes to the second
  * question even though its project engine is CadQuery.
  */
-export function canRunWasm(manifest: Manifest | null, modeId?: string | null): boolean {
+export function canRunWasm(manifest: ModeEngineManifest | null, modeId?: string | null): boolean {
   if (modeId) return canRenderInBrowser(effectiveModeEngine(manifest, modeId))
   return canRenderAnyModeInBrowser(manifest)
 }

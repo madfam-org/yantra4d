@@ -247,7 +247,7 @@ describe('StudioMainView', () => {
   })
 
   it('renders print estimate overlay when estimate exists', () => {
-    useProject.mockReturnValue({ ...baseContext, printEstimate: { volumeMm3: 1200, boundingBox: {} } })
+    useProject.mockReturnValue({ ...baseContext, printEstimate: { total: { volumeMm3: 1200 } } })
     render(<StudioMainView />)
     expect(screen.getAllByTestId('print-overlay').length).toBeGreaterThanOrEqual(1)
   })
@@ -364,19 +364,19 @@ describe('StudioMainView', () => {
   })
 
   it('print estimate strip appears once a volume is known', () => {
-    withContext({ printEstimate: { volumeMm3: 1234 } })
+    withContext({ printEstimate: { total: { volumeMm3: 1234 } } })
     render(<StudioMainView />)
     expect(screen.getAllByTestId('print-overlay').length).toBeGreaterThan(0)
   })
 
   it('estimate toggle is offered with a volume and withdrawn when estimation is disabled', () => {
-    withContext({ printEstimate: { volumeMm3: 1234 } })
+    withContext({ printEstimate: { total: { volumeMm3: 1234 } } })
     const { unmount } = render(<StudioMainView />)
     expect(screen.getAllByLabelText('print.toggle').length).toBeGreaterThan(0)
     unmount()
 
     withContext({
-      printEstimate: { volumeMm3: 1234 },
+      printEstimate: { total: { volumeMm3: 1234 } },
       manifest: { print_estimation: { enabled: false } },
     })
     render(<StudioMainView />)
@@ -479,14 +479,6 @@ describe('StudioMainView', () => {
     expect(document.body.textContent).not.toMatch(/FEA|Topo Optimization/)
   })
 
-  it('an estimate nested under total is read the same as a flat one', () => {
-    // The estimate arrives either flat or wrapped in `total` depending on
-    // whether the render produced one part or several.
-    withContext({ printEstimate: { total: { volumeMm3: 900, boundingBox: { width: 1, depth: 2, height: 3 } } } })
-    render(<StudioMainView />)
-    expect(screen.getAllByTestId('print-overlay').length).toBeGreaterThan(0)
-  })
-
   it('estimates the print from the largest part, not from the height the parts are stacked to', () => {
     withContext({ printEstimate: { total: {
       volumeMm3: 900, boundingBox: { width: 10, depth: 10, height: 80 }, largestPart: { width: 10, depth: 10, height: 30 },
@@ -519,16 +511,20 @@ describe('StudioMainView', () => {
     expect(count).not.toContain('NaN')
   })
 
-  it('the live region summarises the model once parts exist', () => {
+  it('the live region summarises the model once it has been measured', () => {
     withContext({
       parts: [{ type: 'body' }],
-      printEstimate: { boundingBox: { width: 40, depth: 30, height: 20 }, volumeMm3: 1000 },
+      printEstimate: { total: { boundingBox: { width: 40, depth: 30, height: 20 }, volumeMm3: 1000 } },
     })
+    const tWithParams = vi.fn(t)
+    useLanguage.mockReturnValue({ t: tWithParams })
     render(<StudioMainView />)
     const status = document.querySelector('[role="status"][aria-live="polite"]')
-    expect(status).toBeTruthy()
+    expect(status.textContent).toContain('a11y.model_summary')
     // Screen-reader users get the dimensions, not just "rendered".
-    expect(status.textContent.length).toBeGreaterThan(0)
+    expect(tWithParams).toHaveBeenCalledWith('a11y.model_summary', {
+      parts: 1, width: '40mm', depth: '30mm', height: '20mm', volume: '1000 mm³',
+    })
   })
 
   it('the live region announces rendering while a render is in flight', () => {
@@ -536,16 +532,6 @@ describe('StudioMainView', () => {
     render(<StudioMainView />)
     const status = document.querySelector('[role="status"][aria-live="polite"]')
     expect(status.textContent).toMatch(/Rendering/i)
-  })
-
-  it('a bounding box nested under total is summarised the same as a flat one', () => {
-    withContext({
-      parts: [{ type: 'body' }],
-      printEstimate: { total: { boundingBox: { width: 5, depth: 5, height: 5 }, volumeMm3: 125 } },
-    })
-    render(<StudioMainView />)
-    const status = document.querySelector('[role="status"][aria-live="polite"]')
-    expect(status.textContent.length).toBeGreaterThan(0)
   })
 
   it('a console resize is reported upward', () => {

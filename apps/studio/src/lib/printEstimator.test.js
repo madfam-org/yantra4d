@@ -281,6 +281,16 @@ describe('printEstimator', () => {
   })
 
   describe('buildMaterialLookup', () => {
+    it('reads a material spelled as the manifest guide shows it', () => {
+      // docs/reference/manifest.md: `label` and `density_g_cm3`, no `name` or `density`.
+      const materials = [{ id: 'petg', label: { en: 'PETG' }, density_g_cm3: 1.27, cost_per_kg: 25 }]
+      const estimate = estimatePrint(40000, { width: 40, depth: 40, height: 30 }, 'petg', {}, buildMaterialLookup(materials))
+      expect(estimate.material).toBe('PETG')
+      expect(estimate.filament.grams).toBeGreaterThan(0)
+      expect(estimate.filament.cost).toBeGreaterThan(0)
+      expect(getMaterialProfiles(materials).find(m => m.id === 'petg').name).toBe('PETG')
+    })
+
     it('returns built-in profiles when manifestMaterials is null', () => {
       const lookup = buildMaterialLookup(null)
       expect(lookup.pla).toBeDefined()

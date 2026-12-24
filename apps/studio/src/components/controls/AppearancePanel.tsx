@@ -1,16 +1,11 @@
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import type { Measurement } from "../viewer/MeasureTool"
 import { useLanguage } from "../../contexts/system/LanguageProvider"
 import { useManifest } from "../../contexts/project/ManifestProvider"
 
 import SliderControl from './SliderControl'
 import ViewerQualityPanel from '../viewer/ViewerQualityPanel'
-
-interface MeasurementPoint {
-    x: number
-    y: number
-    z: number
-}
 
 interface AppearancePanelProps {
     mode: string
@@ -22,14 +17,14 @@ interface AppearancePanelProps {
     setBoundingBox: (val: boolean) => void
     clippingEnabled: boolean
     setClippingEnabled: (val: boolean) => void
-    clippingAxis: string
-    setClippingAxis: (axis: string) => void
+    clippingAxis: 'x' | 'y' | 'z'
+    setClippingAxis: (axis: 'x' | 'y' | 'z') => void
     clippingPosition: number
     setClippingPosition: (val: number) => void
     measureMode: boolean
     setMeasureMode: (val: boolean) => void
-    measurements: MeasurementPoint[]
-    setMeasurements: (val: MeasurementPoint[]) => void
+    measurements: Measurement[]
+    setMeasurements: (val: Measurement[]) => void
     explodeFactor: number
     setExplodeFactor: (val: number) => void
     lightIntensity: number

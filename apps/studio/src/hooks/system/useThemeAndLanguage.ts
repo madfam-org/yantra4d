@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from 'react'
 import { useTheme } from '../../contexts/system/ThemeProvider'
-import { useLanguage } from '../../contexts/system/LanguageProvider'
+import { useLanguage, type LanguageContextValue } from '../../contexts/system/LanguageProvider'
 import { useAuth } from '../../contexts/auth/AuthProvider'
 import { setTokenGetter } from '../../services/core/apiClient'
 import { toast } from 'sonner'
@@ -16,7 +16,7 @@ interface ThemeAndLanguageResult {
   language: string
   setLanguage: (lang: string) => void
   toggleLanguage: () => void
-  t: (key: string) => string
+  t: LanguageContextValue['t']
 }
 
 /**

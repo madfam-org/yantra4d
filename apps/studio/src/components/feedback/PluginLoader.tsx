@@ -1,7 +1,18 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type ComponentType } from 'react'
+
+/** What a plugin's widget is given. */
+interface PluginWidgetProps {
+  value?: unknown
+  onChange?: (value: unknown) => void
+  param?: Record<string, unknown>
+}
+
+interface PluginLoaderProps extends PluginWidgetProps {
+  url?: string | null
+}
 
 /** Why this URL may not be loaded, or null when it may: same-origin only. */
-function pluginUrlError(url) {
+function pluginUrlError(url: string): string | null {
   try {
     const { origin } = new URL(url, window.location.origin)
     return origin === window.location.origin ? null : `Plugin origin not allowed: ${origin}`
@@ -17,9 +28,9 @@ function pluginUrlError(url) {
  *
  * Security: Only loads from same-origin or allowlisted domains.
  */
-export default function PluginLoader({ url, value, onChange, param }) {
-  const [Component, setComponent] = useState(null)
-  const [loadError, setLoadError] = useState(null)
+export default function PluginLoader({ url, value, onChange, param }: PluginLoaderProps) {
+  const [Component, setComponent] = useState<ComponentType<PluginWidgetProps> | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const urlError = url ? pluginUrlError(url) : null
   const mountedRef = useRef(true)
 
@@ -37,7 +48,7 @@ export default function PluginLoader({ url, value, onChange, param }) {
           setComponent(() => mod.default || mod.Widget)
         }
       })
-      .catch(err => {
+      .catch((err: Error) => {
         if (mountedRef.current) {
           setLoadError(`Failed to load plugin: ${err.message}`)
         }

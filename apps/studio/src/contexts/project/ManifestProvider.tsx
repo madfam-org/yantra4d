@@ -63,7 +63,7 @@ interface Preset {
 }
 
 export interface Manifest {
-  project: { slug: string; name?: string | Record<string, string>; force_backend?: boolean; hard_reload?: boolean; [key: string]: unknown }
+  project: { slug: string; name?: string | Record<string, string>; engine?: string; force_backend?: boolean; hard_reload?: boolean; [key: string]: unknown }
   modes: ManifestMode[]
   parameters: ManifestParameter[]
   parts: ManifestPart[]

@@ -7,6 +7,8 @@ export interface AssemblyGuideStep extends Record<string, unknown> {
   notes?: LocalizedText
   visible_parts?: string[]
   highlight_parts?: string[]
+  camera?: number[] | null
+  camera_target?: number[] | null
 }
 
 /**

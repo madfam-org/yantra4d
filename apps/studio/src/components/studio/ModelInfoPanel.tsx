@@ -10,10 +10,9 @@ interface BoundingBox {
 }
 
 interface PrintEstimateData {
-  total?: { boundingBox?: BoundingBox; volumeMm3?: number; triangleCount?: number }
+  total?: { boundingBox?: BoundingBox | null; volumeMm3?: number; triangleCount?: number }
   boundingBox?: BoundingBox
   volumeMm3?: number
-  [key: string]: unknown
 }
 
 interface ModelInfoPanelProps {

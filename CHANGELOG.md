@@ -848,6 +848,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps its side, centres the part and steps back until all of it shows. Views with the
   id `detail` stay the close-ups their authors wrote. A button pressed while the camera
   is still moving is no longer undone by the rest of the move.
+- **Hidden Settings Stay Hidden** — six projects mark `target_material` with `hidden: true`,
+  because it changes nothing in the model, but the Studio ignored the mark and showed it
+  beside its own material picker. A hidden setting now has no control in the Studio, as on
+  the storefront; its value is still sent with a render.
 - **The Opening View and the Size Count Every Piece** — after a render of several pieces the
   Studio took its opening view and the "Size" in Model Info from the largest piece alone. In
   26 of the 37 cartridges that render several pieces the size was too small, and in 4 the

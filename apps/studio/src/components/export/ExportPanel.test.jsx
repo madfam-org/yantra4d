@@ -2,10 +2,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { screen, fireEvent, waitFor } from '@testing-library/react'
 import ExportPanel from './ExportPanel'
 import { renderWithProviders } from '../../test/render-with-providers'
+import { estimatePrint, formatPrintTime } from '../../lib/printEstimator'
 
-// Partial mock: keeps the real project context, but lets a test supply the
-// values the panel's handlers depend on — a print estimate, a share-url
-// callback — which the real provider leaves null in a bare render.
+// Partial mock: keeps the real project context, but lets a test supply what a
+// render would have measured, which the real provider leaves null here. Only
+// give it values in the shape the context really has: a made-up `copyShareUrl`
+// and a finished estimate once hid that neither of them ever arrives.
 const { projectOverride } = vi.hoisted(() => ({ projectOverride: { value: null } }))
 
 vi.mock('../../contexts/project/ProjectProvider', async (importOriginal) => {
@@ -267,41 +269,48 @@ describe('ExportPanel', () => {
 
   // --- Copy, share and archive handlers ------------------------------------
 
-  const ESTIMATE = { time: '2h 15m', weight: '48 g', cost: '$3.20' }
+  // What the viewer reports through onGeometryStats.
+  const MEASURED = {
+    total: {
+      volumeMm3: 40000,
+      boundingBox: { width: 80, depth: 40, height: 30 },
+      largestPart: { width: 40, depth: 40, height: 30 },
+      triangleCount: 1200,
+    },
+    parts: {},
+  }
 
   afterEach(() => {
     projectOverride.value = null
     mockDownloadZip.mockClear()
   })
 
-  it('copying the estimate puts every populated field on the clipboard', async () => {
+  it('shows and copies the time, weight and cost of the model on screen', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.assign(navigator, { clipboard: { writeText } })
-    projectOverride.value = { printEstimate: ESTIMATE, projectSlug: 'widget' }
+    projectOverride.value = { printEstimate: MEASURED, projectSlug: 'widget' }
 
-    renderPanel({ manifest: MANIFEST, parts: PARTS })
-    // Both controls live in collapsed accordion sections.
+    renderPanel({ manifest: { ...MANIFEST, print_estimation: { default_material: 'petg', default_infill: 0.5 } }, parts: PARTS })
     openSection(/Print Estimate/i)
-    fireEvent.click(screen.getByRole('button', { name: /Copy Estimate/i }))
+    const { time, filament } = estimatePrint(40000, MEASURED.total.largestPart, 'petg', { infill: 0.5 })
+    const rows = { Time: formatPrintTime(time), Weight: `${filament.grams}g`, Cost: `~$${filament.cost}` }
+    for (const value of Object.values(rows)) expect(screen.getByText(value)).toBeInTheDocument()
+    expect(screen.getByText(/Material: PETG · Infill: 50%/)).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: /Copy Estimate/i }))
     await waitFor(() => expect(writeText).toHaveBeenCalled())
-    const text = writeText.mock.calls[0][0]
-    expect(text).toContain('2h 15m')
-    expect(text).toContain('48 g')
-    expect(text).toContain('$3.20')
+    expect(writeText.mock.calls[0][0].split('\n'))
+      .toEqual(Object.entries(rows).map(([label, value]) => `${label}: ${value}`))
   })
 
-  it('an estimate with only a time copies just that line', async () => {
-    const writeText = vi.fn(() => Promise.resolve())
-    Object.assign(navigator, { clipboard: { writeText } })
-    projectOverride.value = { printEstimate: { time: '10m' }, projectSlug: 'widget' }
+  it('offers no estimate before a model is measured, or when the cartridge turns it off', () => {
+    const { unmount } = renderPanel({ manifest: MANIFEST, parts: PARTS })
+    expect(screen.queryByRole('button', { name: /Print Estimate/i })).not.toBeInTheDocument()
+    unmount()
 
-    renderPanel({ manifest: MANIFEST, parts: PARTS })
-    openSection(/Print Estimate/i)
-    fireEvent.click(screen.getByRole('button', { name: /Copy Estimate/i }))
-
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    expect(writeText.mock.calls[0][0]).not.toMatch(/undefined/)
+    projectOverride.value = { printEstimate: MEASURED, projectSlug: 'widget' }
+    renderPanel({ manifest: { ...MANIFEST, print_estimation: { enabled: false } }, parts: PARTS })
+    expect(screen.queryByRole('button', { name: /Print Estimate/i })).not.toBeInTheDocument()
   })
 
   it('the archive bundles each part, the manifest, and the BOM when there is one', async () => {
@@ -343,14 +352,26 @@ describe('ExportPanel', () => {
     expect(mockDownloadZip).not.toHaveBeenCalled()
   })
 
-  it('the share control copies the share URL', async () => {
-    const copyShareUrl = vi.fn(() => Promise.resolve())
-    projectOverride.value = { copyShareUrl, projectSlug: 'widget' }
-    renderPanel({ manifest: MANIFEST, parts: PARTS })
+  // These two use the real context: no share callback is supplied.
+  it('the share control copies a link to this configuration', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.assign(navigator, { clipboard: { writeText } })
+    renderPanel({ parts: PARTS })
 
     openSection(/Share/i)
     fireEvent.click(screen.getByRole('button', { name: /Copy Share Link/i }))
-    await waitFor(() => expect(copyShareUrl).toHaveBeenCalled())
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/project/')))
+    expect(await screen.findByRole('button', { name: /Copied!/i })).toBeInTheDocument()
+  })
+
+  it('the share control does not claim a copy the browser refused', async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error('denied')))
+    Object.assign(navigator, { clipboard: { writeText } })
+    renderPanel({ parts: PARTS })
+
+    openSection(/Share/i)
+    fireEvent.click(screen.getByRole('button', { name: /Copy Share Link/i }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /Copied!/i })).not.toBeInTheDocument()
   })
 })
-

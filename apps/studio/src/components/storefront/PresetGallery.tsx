@@ -1,5 +1,6 @@
 import React from 'react'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
+import type { LocalizedText } from '../../lib/assemblySteps'
 
 interface Preset {
     id: string
@@ -44,13 +45,13 @@ export default function PresetGallery({ presets = [], currentMode, onSelect, act
     return (
         <div data-testid="preset-gallery">
             <h2 className="text-lg font-semibold mb-3">
-                {t('storefront.presets', 'Configurations')}
+                {t('storefront.presets')}
             </h2>
 
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-3">
                 {visiblePresets.map(preset => {
-                    const rawLabel = preset.label
-                    const label = (typeof rawLabel === 'object' && rawLabel !== null ? ((rawLabel as Record<string, string>)[language] || (rawLabel as Record<string, string>).en) : rawLabel) || preset.id
+                    const rawLabel = preset.label as LocalizedText | undefined
+                    const label = (typeof rawLabel === 'object' && rawLabel !== null ? (rawLabel[language] || rawLabel.en) : rawLabel) || preset.id
                     const isActive = preset.id === activePreset
 
                     return (
@@ -84,7 +85,7 @@ export default function PresetGallery({ presets = [], currentMode, onSelect, act
 
                             {isActive && (
                                 <span className="text-xs bg-primary/10 text-primary-readable px-2 py-0.5 rounded-full">
-                                    {t('storefront.active', 'Active')}
+                                    {t('storefront.active')}
                                 </span>
                             )}
                         </button>

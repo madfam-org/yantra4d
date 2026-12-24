@@ -9,6 +9,7 @@ import { getApiBase } from '../../services/core/backendDetection'
 import { useManifest } from './ManifestProvider'
 import { useLanguage } from '../system/LanguageProvider'
 import SplashScreen from '../../components/feedback/SplashScreen'
+import type { ViewerHandle } from '../../components/viewer/Viewer'
 
 // Stable error code the API returns when no physics solver backend is configured.
 const PHYSICS_SOLVER_UNAVAILABLE = 'physics_solver_unavailable'
@@ -23,15 +24,8 @@ type ProjectParamsReturn = ReturnType<typeof useProjectParams>
 type ProjectActionsReturn = ReturnType<typeof useProjectActions>
 type AssemblyGuideReturn = ReturnType<typeof useAssemblyGuide>
 
-interface ViewerRefHandle {
-  setCameraView?: (view: string) => void
-  captureSnapshot?: () => string
-  animateTo?: (position: number[], target: number[]) => void
-  [key: string]: unknown
-}
-
 export interface ProjectContextValue extends SimulationEstimates {
-  viewerRef: React.RefObject<ViewerRefHandle | null>
+  viewerRef: React.RefObject<ViewerHandle | null>
   consoleRef: ProjectParamsReturn['consoleRef']
 
   currentView: ProjectParamsReturn['currentView']
@@ -170,7 +164,7 @@ export function useProject(): ProjectContextValue {
 
 // Inner component to handle strict state reset on project change
 function ProjectProviderContent({ children }: ProjectProviderProps) {
-  const viewerRef = useRef<ViewerRefHandle | null>(null)
+  const viewerRef = useRef<ViewerHandle | null>(null)
   const { projectSlug } = useManifest()
   const { t, language } = useLanguage()
 

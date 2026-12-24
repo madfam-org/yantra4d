@@ -2,8 +2,8 @@ import React, { Suspense, useState, useEffect, useLayoutEffect, useMemo, memo, f
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, OrthographicCamera, Grid, Edges, Bounds, GizmoHelper, GizmoViewport, Html } from '@react-three/drei'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
-import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useWorkerLoader } from '../../hooks/render/useWorkerLoader'
 import { Box, Grid3x3, Pause, Play, Square } from 'lucide-react'
 import { Box3, Box3Helper, Vector3, Color, Plane as ThreePlane } from 'three'
@@ -21,9 +21,10 @@ import { computeCentroid } from '../../lib/printEstimator'
 import { meshVolumeMm3, meshBoundingBox, cachedGeomCoreMetrics, prefetchGeomCoreMetrics } from '../../lib/meshMetrics'
 import { isGeomCoreBrowserEnabled } from '../../lib/geomCoreBrowser'
 import ClippingPlane from './ClippingPlane'
-import MeasureTool from './MeasureTool'
+import MeasureTool, { type Measurement } from './MeasureTool'
 import ThicknessOverlay from './ThicknessOverlay'
 import OverhangOverlay from './OverhangOverlay'
+import type { HoveredParam } from './AxisScaleHint'
 import ParameterPreviewOverlay from './ParameterPreviewOverlay'
 import AsyncEdges from './AsyncEdges'
 import PartMaterial from './PartMaterial'
@@ -69,39 +70,26 @@ const NO_LOOKS: Record<string, MaterialLook> = {}
 
 type HighlightMode = 'normal' | 'highlight' | 'ghost' | 'hidden' | 'preview'
 
-interface PartData {
+export interface PartData {
     type: string
-    url: string
+    url?: string
     isGlb?: boolean
 }
 
-interface ThicknessData {
+export interface ThicknessData {
     points: number[][]
     thicknesses: number[]
 }
 
-interface OverhangData {
+export interface OverhangData {
     points: number[][]
     angles: number[]
     threshold_deg?: number
 }
 
-interface HoveredParam {
-    paramId: string
-    paramDef: { min?: number; max?: number }
-    hint: { type: string; axis: string; scale_factor?: number; affected_parts?: string[] }
-    currentValue?: number
-}
-
-interface Measurement {
-    a: THREE.Vector3
-    b: THREE.Vector3
-    distance: number
-}
-
 interface Dims { width: number; depth: number; height: number }
 
-interface GeometryStats {
+export interface GeometryStats {
     total: {
         volumeMm3: number
         /** Around every part, where it stands. */
@@ -141,7 +129,7 @@ function getKinematicDef(manifest: unknown, partType: string, mode: string): Kin
 }
 
 interface ModelProps {
-    url: string
+    url?: string
     isGlb?: boolean
     partType: string
     color: string
@@ -412,7 +400,8 @@ interface ViewerProps {
     progress: number
     progressPhase?: string | null
     animating: boolean
-    setAnimating: React.Dispatch<React.SetStateAction<boolean>>
+    /** Left out where nothing can play, such as a comparison pane; the button is then not offered. */
+    setAnimating?: React.Dispatch<React.SetStateAction<boolean>>
     mode: string
     params: Record<string, unknown>
     onGeometryStats?: (stats: GeometryStats) => void
@@ -424,6 +413,7 @@ interface ViewerProps {
     hoveredParam?: HoveredParam | null
     cachedVariants?: Map<string, GhostVariants> | null
     orthoCamera?: boolean
+    /** Left out where the projection is fixed; the button is then not offered. */
     setOrthoCamera?: React.Dispatch<React.SetStateAction<boolean>>
     clippingEnabled?: boolean
     clippingAxis?: 'x' | 'y' | 'z'
@@ -738,17 +728,19 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                 <Grid3x3 className={`h-4 w-4 ${showAxes ? '' : 'opacity-50'}`} aria-hidden="true" />
             </button>
 
-            <button
-                onClick={() => setOrthoCamera?.(v => !v)}
-                className="absolute top-2 left-14 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                title={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
-                aria-label={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
-                data-testid="ortho-toggle"
-            >
-                {orthoCamera ? <Square className="h-4 w-4" aria-hidden="true" /> : <Box className="h-4 w-4" aria-hidden="true" />}
-            </button>
+            {setOrthoCamera && (
+                <button
+                    onClick={() => setOrthoCamera(v => !v)}
+                    className="absolute top-2 left-14 z-10 flex items-center justify-center w-11 h-11 rounded bg-background/90 border border-border hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    title={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
+                    aria-label={orthoCamera ? t("viewer.ortho_on") : t("viewer.ortho_off")}
+                    data-testid="ortho-toggle"
+                >
+                    {orthoCamera ? <Square className="h-4 w-4" aria-hidden="true" /> : <Box className="h-4 w-4" aria-hidden="true" />}
+                </button>
+            )}
 
-            {mode === 'grid' && (
+            {mode === 'grid' && setAnimating && (
                 <button
                     data-testid="animation-toggle"
                     onClick={() => { setAnimAborted(false); setAnimating(a => !a) }}
@@ -1063,11 +1055,11 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                             looks={looks}
                                             wireframe={wireframe}
                                             onReady={() => setAnimReady(true)}
-                                            onError={() => { setAnimError(true); setAnimAborted(true); setAnimating(false) }}
+                                            onError={() => { setAnimError(true); setAnimAborted(true); setAnimating?.(false) }}
                                             // The grid went away before its geometry arrived (mode
                                             // switch, unmount mid-fetch). Nothing is animating, so
                                             // the toggle must not keep reporting "preparing".
-                                            onCancelled={() => { setAnimReady(false); setAnimating(false) }}
+                                            onCancelled={() => { setAnimReady(false); setAnimating?.(false) }}
                                         />
                                     </group>
                                 )}

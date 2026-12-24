@@ -7,6 +7,7 @@ import { useProject } from '../../contexts/project/ProjectProvider'
 import { apiFetch } from '../../services/core/apiClient'
 import { getApiBase } from '../../services/core/backendDetection'
 import { hardwareRows } from '../../lib/hardwareRows'
+import type { LocalizedText } from '../../lib/assemblySteps'
 import PresetGallery from './PresetGallery'
 
 interface StorefrontViewProps {
@@ -24,7 +25,8 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
 
     const project = manifest?.project ?? {} as Record<string, unknown>
     const name = (typeof project.name === 'object' ? ((project.name as Record<string, string>)?.[language] ?? (project.name as Record<string, string>)?.en) : project.name) || project.slug || ''
-    const description = (typeof project.description === 'object' ? ((project.description as Record<string, string>)?.[language] ?? (project.description as Record<string, string>)?.en) : project.description) || ''
+    const rawDescription = project.description as LocalizedText | undefined
+    const description = (typeof rawDescription === 'object' ? (rawDescription?.[language] ?? rawDescription?.en) : rawDescription) || ''
     const tags = project.tags as string[] | undefined
     const thumbnail = typeof project.thumbnail === 'string' && project.thumbnail.length > 0 ? project.thumbnail : null
     const presets = manifest?.presets ?? []
@@ -104,7 +106,7 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                             title={t('storefront.exitPreview')}
                         >
                             <ExternalLink size={14} />
-                            {t('storefront.exitPreview', 'Exit Preview')}
+                            {t('storefront.exitPreview')}
                         </button>
                     )}
                 </div>
@@ -128,14 +130,14 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                 {bom.length > 0 && (
                     <section data-testid="storefront-bom">
                         <h2 className="text-lg font-semibold mb-3">
-                            {t('storefront.bom', 'Bill of Materials')}
+                            {t('storefront.bom')}
                         </h2>
                         <table className="w-full text-sm border-collapse">
                             <thead>
                                 <tr>
-                                    <th className="text-left text-xs text-muted-foreground py-2 pr-4 border-b border-border">{t('bom.part', 'Part')}</th>
-                                    <th className="text-left text-xs text-muted-foreground py-2 pr-4 border-b border-border">{t('bom.qty', 'Qty')}</th>
-                                    <th className="text-left text-xs text-muted-foreground py-2 pr-4 border-b border-border">{t('bom.supplier', 'Supplier')}</th>
+                                    <th className="text-left text-xs text-muted-foreground py-2 pr-4 border-b border-border">{t('bom.part')}</th>
+                                    <th className="text-left text-xs text-muted-foreground py-2 pr-4 border-b border-border">{t('bom.qty')}</th>
+                                    <th className="text-left text-xs text-muted-foreground py-2 pr-4 border-b border-border">{t('bom.supplier')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -146,7 +148,7 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                                         <td className="py-2 pr-4 border-b border-border/50">
                                             {(item.url ?? item.supplier_url)
                                                 ? <a href={(item.url ?? item.supplier_url) as string} target="_blank" rel="noopener noreferrer">
-                                                    {(item.supplier as string) || t('bom.buy', 'Buy')}
+                                                    {(item.supplier as string) || t('bom.buy')}
                                                 </a>
                                                 : ((item.supplier as string) || '—')}
                                         </td>
@@ -165,7 +167,7 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                         data-testid="storefront-generate"
                     >
                         <Download size={16} />
-                        {t('storefront.downloadStl', 'Download STL')}
+                        {t('storefront.downloadStl')}
                     </Button>
 
                     {activePreset && (
@@ -177,8 +179,8 @@ export default function StorefrontView({ onExitStorefront }: StorefrontViewProps
                         >
                             <Share2 size={16} />
                             {copied
-                                ? t('storefront.copied', 'Link copied!')
-                                : t('storefront.share', 'Share Configuration')}
+                                ? t('storefront.copied')
+                                : t('storefront.share')}
                         </Button>
                     )}
                 </section>

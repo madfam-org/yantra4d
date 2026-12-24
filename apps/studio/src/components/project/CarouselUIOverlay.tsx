@@ -2,7 +2,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Button } from '@/components/ui/button'
 import { Settings2, ArrowRight } from 'lucide-react'
 
-interface ProjectData {
+export interface CarouselOverlayProject {
     name: string
     slug: string
     version?: string
@@ -14,7 +14,7 @@ interface ProjectData {
 }
 
 interface CarouselUIOverlayProps {
-    project: ProjectData | null
+    project: CarouselOverlayProject | null
     loc: (val: unknown) => string
     index: number
     total: number

@@ -7,14 +7,14 @@ import {
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogCancel,
-} from '../ui/alert-dialog';
+} from '@/components/ui/alert-dialog';
 import { useLanguage } from '../../contexts/system/LanguageProvider';
 import { useAuth } from '../../contexts/auth/AuthProvider';
 import { getCheckoutUrl } from '../../lib/billing';
 
 interface UpgradeDialogProps {
     isOpen: boolean
-    onClose: (open: boolean) => void
+    onClose: () => void
     feature: string
     /** Free things the visitor can do right now instead (engine gate). */
     alternatives?: string[]

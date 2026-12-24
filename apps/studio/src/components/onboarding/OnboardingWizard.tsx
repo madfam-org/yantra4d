@@ -3,7 +3,7 @@ import { apiFetch } from "../../services/core/apiClient"
 import { getApiBase } from "../../services/core/backendDetection"
 import { useLanguage } from "../../contexts/system/LanguageProvider"
 import UploadStep from "./UploadStep"
-import ReviewStep from "./ReviewStep"
+import ReviewStep, { type ProjectAnalysis } from "./ReviewStep"
 import EditStep from "./EditStep"
 import SaveStep from "./SaveStep"
 
@@ -19,7 +19,7 @@ export default function OnboardingWizard({ onComplete, onCancel }: OnboardingWiz
   const [step, setStep] = useState(0)
   const [files, setFiles] = useState<File[]>([])
   const [slug, setSlug] = useState("new-project")
-  const [analysis, setAnalysis] = useState<Record<string, unknown> | null>(null)
+  const [analysis, setAnalysis] = useState<ProjectAnalysis | null>(null)
   const [manifest, setManifest] = useState<Record<string, unknown> | null>(null)
   const [warnings, setWarnings] = useState<string[]>([])
   const [loading, setLoading] = useState(false)

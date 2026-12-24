@@ -1,15 +1,16 @@
 import { Button } from '@/components/ui/button'
 import { Plus, X, Copy } from 'lucide-react'
+import type { PartData } from '../viewer/Viewer'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import Viewer from '../viewer/Viewer'
 import type { MaterialLook } from '../../lib/materialLooks'
 
-interface ComparisonSlot {
+export interface ComparisonSlot {
   id: string
   label?: string
   /** The slot's number, fixed when it is added; the position is the fallback. */
   n?: number
-  parts: unknown[]
+  parts: PartData[]
   params: Record<string, unknown>
 }
 
@@ -123,6 +124,10 @@ export default function ComparisonView({ slots, onRemoveSlot, onAddCurrent, canA
                   loading={false}
                   mode={mode}
                   params={slot.params}
+                  boundingBox={false}
+                  progress={100}
+                  animating={false}
+                  assemblyActive={false}
                 />
               </div>
             </section>

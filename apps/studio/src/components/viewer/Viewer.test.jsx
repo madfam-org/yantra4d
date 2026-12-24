@@ -197,6 +197,7 @@ describe('Viewer', () => {
     progressPhase: null,
     animating: false,
     setAnimating: vi.fn(),
+    setOrthoCamera: vi.fn(),
     mode: 'default',
     params: {},
     onGeometryStats: vi.fn(),
@@ -1145,6 +1146,15 @@ describe('Viewer', () => {
   // ────────────────────────────────────────
   // Orthographic camera toggle (Sprint 1.1)
   // ────────────────────────────────────────
+
+  it('offers no projection or animation button when nothing handles them', () => {
+    // A comparison pane is a snapshot: it passes neither handler. The animation
+    // button threw there and the projection button did nothing.
+    render(<Viewer {...defaultProps} mode="grid" setAnimating={undefined} setOrthoCamera={undefined} />)
+    expect(screen.queryByTestId('animation-toggle')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('ortho-toggle')).not.toBeInTheDocument()
+    expect(screen.getByTestId('axes-toggle')).toBeInTheDocument()
+  })
 
   it('renders ortho toggle button', () => {
     render(<Viewer {...defaultProps} />)

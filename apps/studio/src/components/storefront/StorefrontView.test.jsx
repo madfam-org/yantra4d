@@ -36,9 +36,10 @@ const { mockManifestData, mockParams } = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../contexts/system/LanguageProvider', () => ({
-  useLanguage: () => ({ language: 'en', t: (key, fallback) => fallback || key }),
-}))
+vi.mock('../../contexts/system/LanguageProvider', async () => {
+  const { default: en } = await import('../../locales/en.json')
+  return { useLanguage: () => ({ language: 'en', t: key => en[key] ?? key }) }
+})
 
 vi.mock('../../contexts/project/ManifestProvider', () => ({
   useManifest: () => mockManifestData.current,

@@ -290,37 +290,10 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
               params={params}
               setParams={setParams}
               mode={mode}
-              colors={colors}
-              setColors={setColors}
-              wireframe={wireframe}
-              setWireframe={setWireframe}
-              boundingBox={boundingBox}
-              setBoundingBox={setBoundingBox}
               presets={presets}
               onApplyPreset={handleApplyPreset}
               onToggleGridPreset={handleGridPresetToggle}
               constraintsByParam={constraintsByParam}
-              clippingEnabled={clippingEnabled}
-              setClippingEnabled={setClippingEnabled}
-              clippingAxis={clippingAxis}
-              setClippingAxis={setClippingAxis}
-              clippingPosition={clippingPosition}
-              setClippingPosition={setClippingPosition}
-              measureMode={measureMode}
-              setMeasureMode={setMeasureMode}
-              measurements={measurements}
-              setMeasurements={setMeasurements}
-              explodeFactor={explodeFactor}
-              setExplodeFactor={setExplodeFactor}
-              lightIntensity={lightIntensity}
-              setLightIntensity={setLightIntensity}
-              environmentPreset={environmentPreset}
-              setEnvironmentPreset={setEnvironmentPreset}
-              partsCount={parts.length}
-              overhangEnabled={overhangEnabled}
-              setOverhangEnabled={setOverhangEnabled}
-              overhangThreshold={overhangThreshold}
-              setOverhangThreshold={setOverhangThreshold}
               onParamHover={setHoveredParamId}
               onParamLeave={() => setHoveredParamId(null)}
             />

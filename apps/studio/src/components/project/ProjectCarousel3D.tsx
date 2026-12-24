@@ -3,18 +3,16 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { ScrollControls, Scroll, useScroll, ContactShadows } from '@react-three/drei'
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
-import CarouselItem from './CarouselItem'
-import CarouselUIOverlay from './CarouselUIOverlay'
+import CarouselItem, { type CarouselItemProject } from './CarouselItem'
+import CarouselUIOverlay, { type CarouselOverlayProject } from './CarouselUIOverlay'
 import SceneEnvironment from '../viewer/SceneEnvironment'
 import * as THREE from 'three'
 
-interface ProjectData {
-    slug: string
-    [key: string]: unknown
-}
+/** A catalog entry: what the 3D item draws and what the text over it says. */
+type CarouselProject = CarouselItemProject & CarouselOverlayProject
 
 interface CarouselTrackProps {
-    projects: ProjectData[]
+    projects: CarouselProject[]
     onActiveChange: (index: number) => void
 }
 
@@ -40,7 +38,7 @@ function CarouselTrack({ projects, onActiveChange }: CarouselTrackProps) {
                 return (
                     <CarouselItem
                         key={project.slug}
-                        project={project as never}
+                        project={project}
                         index={i}
                         position={[posX, 0, 0]}
                         gap={gap}
@@ -75,7 +73,7 @@ function SceneCenterer({ children, activeIndex, gap }: SceneCentererProps) {
 }
 
 interface ProjectCarousel3DProps {
-    projects?: ProjectData[]
+    projects?: CarouselProject[]
 }
 
 export default function ProjectCarousel3D({ projects = [] }: ProjectCarousel3DProps) {
@@ -108,7 +106,7 @@ export default function ProjectCarousel3D({ projects = [] }: ProjectCarousel3DPr
                     {/* HTML overlay layer directly tied to scroll state */}
                     <Scroll html style={{ width: '100%', height: '100%' }}>
                         <CarouselUIOverlay
-                            project={activeProject as never}
+                            project={activeProject}
                             loc={loc}
                             t={t}
                             index={activeIndex}

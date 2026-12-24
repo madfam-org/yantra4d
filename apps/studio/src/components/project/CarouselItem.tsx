@@ -4,16 +4,15 @@ import { Image, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { renderParts } from '../../services/engine/renderService'
 
-interface ProjectData {
+export interface CarouselItemProject {
     slug: string
     parameters?: Array<{ id: string; default?: unknown }>
     modes?: Array<{ id: string }>
     thumbnail?: string
-    [key: string]: unknown
 }
 
 interface CarouselItemProps {
-    project: ProjectData
+    project: CarouselItemProject
     position: [number, number, number]
     gap: number
     index?: number
@@ -134,7 +133,7 @@ export default function CarouselItem({ project, position, gap }: CarouselItemPro
                         url={project.thumbnail}
                         transparent
                         opacity={1}
-                        scale={[3, 2, 1]}
+                        scale={[3, 2]}
                         radius={0.1}
                     />
                 </CarouselAssetBoundary>
@@ -151,7 +150,7 @@ export default function CarouselItem({ project, position, gap }: CarouselItemPro
 }
 
 interface LiveModelProps {
-    project: ProjectData
+    project: CarouselItemProject
     mode: string
     defaults: Record<string, unknown>
 }

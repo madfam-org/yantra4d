@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo, RefObject, Dispatch, SetStateAction } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import type { GeometryStats, OverhangData, ThicknessData } from '../../components/viewer/Viewer'
+import type { Measurement } from '../../components/viewer/MeasureTool'
 import { useManifest } from '../../contexts/project/ManifestProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useUndoRedo } from '../editor/useUndoRedo'
@@ -167,9 +169,9 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     }
     return { ...defaultParams, ...initialPresetValues, ...filtered, ...sharedParams }
   })
-  const [colors, setColors] = useState<Record<string, unknown>>(() => ({
+  const [colors, setColors] = useState<Record<string, string>>(() => ({
     ...defaultColors,
-    ...(isHardReload ? {} : safeParse<Record<string, unknown>>(`${projectSlug}-colors`, {}))
+    ...(isHardReload ? {} : safeParse<Record<string, string>>(`${projectSlug}-colors`, {}))
   }))
   // Only what the visitor chose is kept, so a cartridge that gains or changes a default
   // look later still shows it to people who have been here before.
@@ -188,18 +190,20 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   const [animating, setAnimating] = useState(false)
   const [orthoCamera, setOrthoCamera] = useState(false)
   const [clippingEnabled, setClippingEnabled] = useState(false)
-  const [clippingAxis, setClippingAxis] = useState('z')
+  const [clippingAxis, setClippingAxis] = useState<'x' | 'y' | 'z'>('z')
   const [clippingPosition, setClippingPosition] = useState(0.5)
   const [measureMode, setMeasureMode] = useState(false)
-  const [measurements, setMeasurements] = useState<unknown[]>([])
+  const [measurements, setMeasurements] = useState<Measurement[]>([])
   const [explodeFactor, setExplodeFactor] = useState(0)
   const [lightIntensity, setLightIntensity] = useState(1.0)
   const [environmentPreset, setEnvironmentPreset] = useState('city')
-  const [thicknessData, setThicknessData] = useState<unknown>(null)
-  const [overhangData, setOverhangData] = useState<unknown>(null)
+  const [thicknessData, setThicknessData] = useState<ThicknessData | null>(null)
+  const [overhangData, setOverhangData] = useState<OverhangData | null>(null)
   const [overhangEnabled, setOverhangEnabled] = useState(false)
   const [overhangThreshold, setOverhangThreshold] = useState(45)
-  const [printEstimate, setPrintEstimate] = useState<unknown>(null)
+  // The model's volume and sizes, as the viewer measures them. What it costs to
+  // print is worked out from them, by lib/printEstimator.
+  const [printEstimate, setPrintEstimate] = useState<GeometryStats | null>(null)
   const [exportFormat, setExportFormat] = useState('stl')
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
 
@@ -479,7 +483,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
       body: JSON.stringify({ threshold_deg: overhangThreshold }),
     })
       .then(r => r.ok ? r.json() : Promise.reject(new Error('Overhang analysis failed')))
-      .then((data: { analysis: unknown }) => {
+      .then((data: { analysis: OverhangData }) => {
         if (!cancelled) setOverhangData(data.analysis)
       })
       .catch((err: Error) => {

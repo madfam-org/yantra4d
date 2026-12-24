@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from "@/components/ui/button"
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion"
 import { Download, FileCode, FileText, Copy, Check, Link2, Archive, Clock, Weight, DollarSign, Lock } from 'lucide-react'
@@ -10,6 +10,8 @@ import { useTier } from "../../hooks/system/useTier"
 import { useUpgradePrompt } from '../../hooks/system/useUpgradePrompt'
 import AuthGate from "../auth/AuthGate"
 import { downloadZip } from '../../lib/downloadUtils'
+import { estimatePrint, buildMaterialLookup, fetchMaterialPricing, computeCostRange, formatPrintTime, formatPrintCost } from '../../lib/printEstimator'
+import type { LivePricing, ManifestMaterial } from '../../lib/printEstimator'
 
 const EXPORT_FORMATS = [
   { id: 'stl', label: 'STL', ext: '.stl' },
@@ -35,13 +37,12 @@ interface ExportPanelProps {
 export default function ExportPanel({ manifest: propManifest, parts, mode, onDownloadStl, onExportImage, onExportAllViews, exportFormat, onExportFormatChange }: ExportPanelProps) {
   const { language, t } = useLanguage()
   const { getCameraViews, getLabel, manifest: contextManifest } = useManifest()
-  const { printEstimate, copyShareUrl, params, projectSlug } = useProject()
+  const { printEstimate, handleShare, shareToast, params, projectSlug } = useProject()
   const manifest = propManifest || contextManifest
   const cameraViews = getCameraViews()
   const disabled = parts.length === 0
 
   const [estimateCopied, setEstimateCopied] = useState(false)
-  const [shareCopied, setShareCopied] = useState(false)
   const [archiving, setArchiving] = useState(false)
 
   // Derive expected part count from manifest so label is correct before first render
@@ -61,11 +62,29 @@ export default function ExportPanel({ manifest: propManifest, parts, mode, onDow
   const slug = (manifest as Record<string, unknown>)?.project ? ((manifest as Record<string, unknown>).project as Record<string, unknown>)?.slug as string : projectSlug
 
   const hasDocuments = !!((manifest as Record<string, unknown>)?.bom || (manifest as Record<string, unknown>)?.assembly_steps)
-  const pe = printEstimate as Record<string, unknown> | null
-  const hasPrintEstimate = (manifest as Record<string, unknown>)?.print_estimation
-    ? ((manifest as Record<string, unknown>).print_estimation as Record<string, unknown>)?.enabled !== false
-      && parts.length > 0 && printEstimate != null
-    : parts.length > 0 && printEstimate != null
+
+  // The print estimate for the material and infill the cartridge starts with.
+  // The panel beside the viewer is where a visitor tries others.
+  const printDefaults = manifest?.print_estimation as { enabled?: boolean; default_material?: string; default_infill?: number } | undefined
+  const material = printDefaults?.default_material || 'pla'
+  const infill = printDefaults?.default_infill ?? 0.20
+  const measured = printEstimate?.total
+  const estimate = printDefaults?.enabled !== false && parts.length > 0 && measured?.largestPart && measured.volumeMm3 > 0
+    ? estimatePrint(measured.volumeMm3, measured.largestPart, material, { infill }, buildMaterialLookup(manifest?.materials as ManifestMaterial[] | undefined))
+    : null
+  const [livePricing, setLivePricing] = useState<LivePricing | null>(null)
+  const hasEstimate = estimate !== null
+  useEffect(() => {
+    if (!hasEstimate) return
+    let cancelled = false
+    fetchMaterialPricing(material).then(pricing => { if (!cancelled) setLivePricing(pricing) })
+    return () => { cancelled = true }
+  }, [hasEstimate, material])
+  const estimateRows = estimate ? [
+    { icon: Clock, label: t('export.est_time'), value: formatPrintTime(estimate.time) },
+    { icon: Weight, label: t('export.est_weight'), value: `${estimate.filament.grams}g` },
+    { icon: DollarSign, label: t('export.est_cost'), value: formatPrintCost(estimate.filament, computeCostRange(estimate.filament.grams, livePricing)) },
+  ] : []
 
   // Build param query string for BOM CSV
   const paramQueryString = params
@@ -87,22 +106,9 @@ export default function ExportPanel({ manifest: propManifest, parts, mode, onDow
   }
 
   async function handleCopyEstimate() {
-    if (!pe) return
-    const lines: string[] = []
-    if (pe.time) lines.push(`${t('export.est_time')}: ${pe.time}`)
-    if (pe.weight) lines.push(`${t('export.est_weight')}: ${pe.weight}`)
-    if (pe.cost) lines.push(`${t('export.est_cost')}: ${pe.cost}`)
-    await navigator.clipboard.writeText(lines.join('\n'))
+    await navigator.clipboard.writeText(estimateRows.map(({ label, value }) => `${label}: ${value}`).join('\n'))
     setEstimateCopied(true)
     setTimeout(() => setEstimateCopied(false), 2000)
-  }
-
-  async function handleCopyShareLink() {
-    if (copyShareUrl) {
-      await copyShareUrl()
-      setShareCopied(true)
-      setTimeout(() => setShareCopied(false), 2000)
-    }
   }
 
   async function handleDownloadArchive() {
@@ -290,42 +296,24 @@ export default function ExportPanel({ manifest: propManifest, parts, mode, onDow
         )}
 
         {/* Section D: Print Estimate (conditional) */}
-        {hasPrintEstimate && (
+        {estimate && (
           <AccordionItem value="estimate">
             <AccordionTrigger className="text-sm min-h-[44px] py-3">
               {t('export.print_estimate')}
             </AccordionTrigger>
             <AccordionContent className="space-y-2">
               <div className="grid grid-cols-3 gap-2 text-xs">
-                {pe?.time && (
-                  <div className="flex flex-col items-center gap-1 p-2 rounded bg-muted/50">
-                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="font-medium">{pe.time as string}</span>
-                    <span className="text-muted-foreground">{t('export.est_time')}</span>
+                {estimateRows.map(({ icon: Icon, label, value }) => (
+                  <div key={label} className="flex flex-col items-center gap-1 p-2 rounded bg-muted/50">
+                    <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="font-medium text-center">{value}</span>
+                    <span className="text-muted-foreground">{label}</span>
                   </div>
-                )}
-                {pe?.weight && (
-                  <div className="flex flex-col items-center gap-1 p-2 rounded bg-muted/50">
-                    <Weight className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="font-medium">{pe.weight as string}</span>
-                    <span className="text-muted-foreground">{t('export.est_weight')}</span>
-                  </div>
-                )}
-                {pe?.cost && (
-                  <div className="flex flex-col items-center gap-1 p-2 rounded bg-muted/50">
-                    <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="font-medium">{pe.cost as string}</span>
-                    <span className="text-muted-foreground">{t('export.est_cost')}</span>
-                  </div>
-                )}
+                ))}
               </div>
-              {(pe?.material || pe?.infill) && (
-                <div className="text-xs text-muted-foreground px-1">
-                  {pe.material && <span>{t('print.material')}: {pe.material as string}</span>}
-                  {pe.material && pe.infill && <span> &middot; </span>}
-                  {pe.infill && <span>{t('print.infill')}: {pe.infill as string}</span>}
-                </div>
-              )}
+              <div className="text-xs text-muted-foreground px-1">
+                {t('print.material')}: {estimate.material} &middot; {t('print.infill')}: {Math.round(infill * 100)}%
+              </div>
               <Button
                 variant="outline"
                 size="sm"
@@ -348,11 +336,11 @@ export default function ExportPanel({ manifest: propManifest, parts, mode, onDow
             <Button
               variant="outline"
               size="sm"
-              onClick={handleCopyShareLink}
+              onClick={handleShare}
               className="w-full min-h-[44px] gap-2"
             >
-              {shareCopied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
-              {shareCopied ? t("export.copied") : t("export.share_link")}
+              {shareToast ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+              {shareToast ? t("export.copied") : t("export.share_link")}
             </Button>
 
             <Button

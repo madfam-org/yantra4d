@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import AxisScaleHint from './AxisScaleHint'
+import AxisScaleHint, { type HoveredParam } from './AxisScaleHint'
 import GhostGeometryOverlay, { type GhostGeometryOverlayProps } from './GhostGeometryOverlay'
 
 /**
@@ -11,13 +11,6 @@ import GhostGeometryOverlay, { type GhostGeometryOverlayProps } from './GhostGeo
  *
  * Rendered inside the Canvas alongside the model.
  */
-interface HoveredParam {
-  paramId: string
-  paramDef: { min?: number; max?: number }
-  hint: { type: string; axis: string; scale_factor?: number; affected_parts?: string[] }
-  currentValue?: number
-}
-
 interface ParameterPreviewOverlayProps {
   hoveredParam: HoveredParam | null
   sceneBox: THREE.Box3 | null

@@ -4,8 +4,8 @@ import { useFrame } from '@react-three/fiber'
 import { useWorkerLoader } from '../../hooks/render/useWorkerLoader'
 
 interface GhostModelProps {
-  url: string
-  isGlb: boolean
+  url?: string
+  isGlb?: boolean
   color: string
 }
 
@@ -40,8 +40,8 @@ const STATIC_OPACITY = 0.12
  * @param {{ variants: { min?: Array, max?: Array }, color?: string }} props
  */
 interface GhostPart {
-  url: string
-  isGlb: boolean
+  url?: string
+  isGlb?: boolean
   type: string
   bound?: string
 }

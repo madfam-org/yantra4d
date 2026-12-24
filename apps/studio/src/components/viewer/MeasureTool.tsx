@@ -13,7 +13,7 @@ import { Vector2, Vector3 } from 'three'
  * @param {function} onMeasure - callback({a, b, distance}) when measurement completes
  * @param {Array} measurements - array of existing measurements to display
  */
-interface Measurement {
+export interface Measurement {
   a: Vector3
   b: Vector3
   distance: number

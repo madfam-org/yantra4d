@@ -1,8 +1,7 @@
 import React, { Suspense, useState, useEffect, useLayoutEffect, useMemo, memo, forwardRef, useImperativeHandle, useCallback } from 'react'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, OrthographicCamera, Grid, Environment, Edges, Bounds, GizmoHelper, GizmoViewport, Html } from '@react-three/drei'
-import { ENVIRONMENT_HDRI_PATH, environmentFile } from '@/lib/environmentPresets'
+import { OrbitControls, OrthographicCamera, Grid, Edges, Bounds, GizmoHelper, GizmoViewport, Html } from '@react-three/drei'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils'
 import { useWorkerLoader } from '../../hooks/render/useWorkerLoader'
@@ -14,6 +13,7 @@ import { useTheme } from "../../contexts/system/ThemeProvider"
 import { useManifest } from "../../contexts/project/ManifestProvider"
 import { ErrorBoundary } from '../feedback/ErrorBoundary'
 import SceneController, { type SceneControllerHandle } from './SceneController'
+import SceneEnvironment from './SceneEnvironment'
 import NumberedAxes from './NumberedAxes'
 import AnimatedGrid from './AnimatedGrid'
 import { computeCentroid } from '../../lib/printEstimator'
@@ -802,7 +802,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                         <OrthographicCamera makeDefault far={CAMERA_FAR_MM} up={SCENE_UP_VECTOR} />
                     )}
 
-                    <Environment files={environmentFile(environmentPreset)} path={ENVIRONMENT_HDRI_PATH} />
+                    <SceneEnvironment preset={environmentPreset} />
                     <ambientLight intensity={0.3 * lightIntensity} />
                     <pointLight position={[10, 10, 10]} intensity={0.5 * lightIntensity} />
 

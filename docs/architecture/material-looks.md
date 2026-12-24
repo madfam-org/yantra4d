@@ -39,6 +39,8 @@ The part's colour tints every look.
   wood. It also drops most of the photo's tint and mirrors the viewer's pale floor on sides that look
   down. The other looks still take the photo as every part did before.
 
+![Metal before and after its lighting was turned upright](../images/material-looks/metal-before-after.jpg)
+
 The additions hang on `#include` lines of three's own shader. If an upgrade renames one, the look
 disappears without an error, so `lookShaders.test.ts` checks each of them.
 

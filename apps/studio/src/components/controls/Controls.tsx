@@ -522,7 +522,7 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
                             onPointerLeave={() => onParamLeave?.()}
                         >
                             <SliderControl
-                                param={param as unknown as { id: string; type: string; min: number; max: number; step: number; default: number; star?: number; disabled?: boolean; description?: string; label?: Record<string, string> }}
+                                param={param as unknown as { id: string; type: string; min: number; max: number; step?: number; default: number; star?: number; disabled?: boolean; description?: string; label?: Record<string, string> }}
                                 value={params[param.id] as number | undefined}
                                 onSliderChange={handleSliderChange}
                                 getLabel={getLabel}

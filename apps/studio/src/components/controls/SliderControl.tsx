@@ -5,13 +5,16 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { Star } from 'lucide-react'
 
 const MAX_TICK_MARK_STEPS = 30
+/** For a manifest that gives no step: what a number input does without one. */
+const DEFAULT_STEP = 1
 
 interface SliderParam {
     id: string
     type: string
     min: number
     max: number
-    step: number
+    /** Optional in the manifest schema. */
+    step?: number
     default: number
     star?: number
     disabled?: boolean
@@ -38,7 +41,8 @@ interface SliderControlProps {
 export default function SliderControl({ param, value, onSliderChange, getLabel, language, t, unitSystem }: SliderControlProps) {
     const [editing, setEditing] = useState(false)
     const [editValue, setEditValue] = useState('')
-    const decimals = param.step % 1 === 0 ? 0 : (param.step.toString().split('.')[1]?.length || 0)
+    const step = param.step || DEFAULT_STEP
+    const decimals = step % 1 === 0 ? 0 : (step.toString().split('.')[1]?.length || 0)
     const safeValue = value ?? param.default
 
     // Detect dimensional params by checking if the English label contains "(mm)"
@@ -65,7 +69,7 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                 num = num * 25.4
             }
             const clamped = Math.min(param.max, Math.max(param.min, num))
-            const stepped = Math.round(clamped / param.step) * param.step
+            const stepped = Math.round(clamped / step) * step
             onSliderChange(param.id, [parseFloat(stepped.toFixed(4))])
         }
         setEditing(false)
@@ -91,7 +95,7 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                             aria-label={paramLabel}
                             className="w-full text-base md:text-sm font-mono text-right bg-background border border-border rounded px-1 py-1 h-11 lg:h-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             value={editValue}
-                            min={param.min} max={param.max} step={param.step}
+                            min={param.min} max={param.max} step={step}
                             autoFocus
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditValue(e.target.value)}
                             onBlur={commitEdit}
@@ -113,7 +117,7 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
             </div>
             <Slider
                 value={[safeValue]}
-                min={param.min} max={param.max} step={param.step}
+                min={param.min} max={param.max} step={step}
                 onValueChange={(vals: number[]) => onSliderChange(param.id, vals, false)}
                 onValueCommit={(vals: number[]) => onSliderChange(param.id, vals, true)}
                 aria-labelledby={labelId}
@@ -121,7 +125,7 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
             {/* Tick marks with default star */}
             <div className="relative w-full h-4 -mt-1" aria-hidden="true">
                 {(() => {
-                    const stepCount = Math.round((param.max - param.min) / param.step) + 1
+                    const stepCount = Math.round((param.max - param.min) / step) + 1
                     const showTicks = stepCount <= MAX_TICK_MARK_STEPS
                     const starValue = param.star ?? param.default
                     const starPct = ((starValue - param.min) / (param.max - param.min)) * 100
@@ -129,9 +133,9 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                     return (
                         <>
                             {showTicks && Array.from({ length: stepCount }, (_, i) => {
-                                const val = param.min + i * param.step
+                                const val = param.min + i * step
                                 const pct = ((val - param.min) / (param.max - param.min)) * 100
-                                const isDefaultTick = Math.abs(val - param.default) < param.step / 2
+                                const isDefaultTick = Math.abs(val - param.default) < step / 2
                                 if (isDefaultTick) return null
                                 return (
                                     <div

@@ -835,6 +835,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the engine depends on the plan, and leaves the render to Generate if they cannot be read.
   A plan that includes the engine renders by itself as soon as the limits arrive, and other
   engines do not wait. Pressing Generate works at any time and is not restarted by them.
+- **A Slider Works Without a Step** — `step` is optional in the project manifest, but the
+  Studio's slider read it without checking, and a project that leaves it out showed
+  "Something went wrong" instead of opening. `implicit-lattice-hyperobject` was the only
+  one of the 626 to do so. Such a slider now moves in whole numbers.
 - **The View Buttons Move In on Small Parts** — a view button never stood closer than the
   distance written in the manifest, so in 81 of the 626 cartridges a small part was shown
   at less than half the size that fits, in the worst case at a sixth. A button now takes

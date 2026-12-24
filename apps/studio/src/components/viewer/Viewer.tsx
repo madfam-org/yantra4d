@@ -597,7 +597,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
 
     const { language, t } = useLanguage()
     const { theme } = useTheme()
-    const { getCameraViews, getViewerConfig, getLabel, getMode, manifest, projectSlug } = useManifest()
+    const { getCameraViews, getViewerConfig, getLabel, getMode, manifest } = useManifest()
 
     // Helper: get the precomputed initial bounding box for the current mode from the manifest
     const getModeBbox = useCallback((modeId: string): { center_mm: number[]; max_dim_mm: number } | null => {
@@ -887,7 +887,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                 color={colors[part.part] || defaultColor}
                                                 wireframe={wireframe}
                                                 look={looks[part.part] ?? 'plain'}
-                                                grain={partGrain(projectSlug, part.part)}
+                                                grain={partGrain(manifest?.parts, part.part)}
                                                 highlightMode="normal"
                                                 isDark={isDark}
                                             />
@@ -974,7 +974,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                             color={colors[part.type] || defaultColor}
                                                             wireframe={wireframe}
                                                             look={looks[part.type] ?? 'plain'}
-                                                            grain={partGrain(projectSlug, part.type)}
+                                                            grain={partGrain(manifest?.parts, part.type)}
                                                             onGeometry={handleGeometry}
                                                             onGeometryRemove={handleGeometryRemove}
                                                             highlightMode={getHighlightMode(part.type)}
@@ -1036,7 +1036,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                                                             color={colors[part.type] || defaultColor}
                                                             wireframe={wireframe}
                                                             look={looks[part.type] ?? 'plain'}
-                                                            grain={partGrain(projectSlug, part.type)}
+                                                            grain={partGrain(manifest?.parts, part.type)}
                                                             onGeometry={handleGeometry}
                                                             onGeometryRemove={handleGeometryRemove}
                                                             highlightMode={getHighlightMode(part.type)}

@@ -45,14 +45,19 @@ disappears without an error, so `lookShaders.test.ts` checks each of them.
 ## Defaults and choices
 
 Every part opens as `print`, because every cartridge here is made to be printed. The exceptions are
-parts whose real-world material somebody has chosen, held for now in
-[`lib/materialLooks.ts`](../../apps/studio/src/lib/materialLooks.ts):
+parts whose manifest names their real-world material:
 
-| Cartridge | Opens as |
-|---|---|
-| `framing-hyperobject` | Frame and backing wood, glazing clear |
-| `extrusion-hyperobject` | Rail and frame metal, module track printed plastic |
-| `tpu-pleat-panel` | Fabric |
+```json
+{ "id": "frame_assembly", "default_color": "#8b4513", "look": "wood", "look_grain": "frame" }
+```
+
+- `look`: one of the names above. A name the Studio does not know is shown as printed plastic, so the
+  Commons can use a new one before the Studio draws it.
+- `look_grain`: optional, `longest` (default) or `frame`, for a part made of boards that meet at the
+  corners. Only `metal` and `wood` use it.
+
+The fields are defined in `hyperobjects-spec` and written in the solid Commons. `defaultLooks` and
+`partGrain` in [`lib/materialLooks.ts`](../../apps/studio/src/lib/materialLooks.ts) read them.
 
 A part marked `glass: true` opens clear (today only the slides of `custom-msh`).
 
@@ -89,27 +94,16 @@ while the view turned. All of them held 60 frames a second before and after. No 
 Time from the mesh arriving to the model on screen did not change beyond the noise (four loads each;
 medians moved between 64 ms faster and 54 ms slower). The Studio's scripts grew by 5.6 kB gzipped.
 
-## Proposed: a manifest field
+## Which parts have a real-world material
 
-A real-world material belongs to the cartridge, not to the Studio. Nothing reads this field yet:
+The owner approved the list on 2026-12-24: 60 parts in 25 cartridges. Metal parts also took the
+colour of their metal: steel `#c9ced3`, copper `#c8794a`, brass `#d0a944`.
 
-```json
-{ "id": "frame_assembly", "default_color": "#8b4513", "look": "wood", "look_grain": "frame" }
-```
+The rule: the cartridge's own text says what the object is made of, or what it replaces. A bracket
+*for* a steel tube is still plastic. It cannot be worked out by a script. Most cartridges that
+mention metal, wood, glass or fabric only touch it, so a person reads the text and chooses. New
+cartridges choose when they are written; the Commons' `CONTRIBUTING.md` says how.
 
-- `look`: one of the names above. An unknown name is ignored, so an older Studio shows printed plastic.
-- `look_grain`: optional, `longest` (default) or `frame`, for a part made of boards that meet at the
-  corners. Only `metal` and `wood` use it.
-
-The field would be defined in `hyperobjects-spec` and written in the solid Commons. The Studio would
-then read it in `defaultLooks`, and the table there would go away.
-
-## Finding the other real-world materials
-
-The manifests do not say what a part is made of. Counted on 2026-12-24, at Commons `772bbfb`: of
-1,728 parts in 626 cartridges, 3 have a name that mentions a material and 1 is marked as glass. So
-the exceptions cannot be worked out from the manifests; a person has to choose them.
-
-53 cartridges mention metal, fabric, wood or glass in their name, description or tags. That is the
-list to read, not the answer: a bracket *for* a steel tube is still plastic. Each exception becomes
-a `look` in that cartridge's manifest, and new cartridges choose one when they are authored.
+Somebody who opened one of these cartridges before its colour changed keeps the old colour, because
+the Studio saves every colour and not only the ones a visitor picked. **Reset to Defaults** gives
+them the new one.

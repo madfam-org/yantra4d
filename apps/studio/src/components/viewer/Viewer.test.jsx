@@ -789,7 +789,7 @@ describe('Viewer', () => {
     })
 
     it('turns the grain at the corners of a picture frame', () => {
-      mockUseManifest.mockReturnValue({ ...defaultManifestMock, projectSlug: 'framing-hyperobject' })
+      mockUseManifest.mockReturnValue({ ...defaultManifestMock, manifest: { parts: [{ id: 'frame_assembly', look: 'wood', look_grain: 'frame' }] } })
       show({ parts: [{ type: 'frame_assembly', url: '/a.stl' }], looks: { frame_assembly: 'wood' } })
       expect(worn()).toMatchObject({ grain: 'frame' })
     })

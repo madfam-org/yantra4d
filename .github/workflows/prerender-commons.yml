@@ -366,11 +366,11 @@ jobs:
           # requests" is OFF, so the default GITHUB_TOKEN is refused here no
           # matter what `permissions:` grants — which is why every run of the
           # retired update-submodules.yml died at this step. DISPATCH_TOKEN is
-          # the estate's PAT convention (issue #69 tracked provisioning it once
-          # at org level). An unprovisioned secret is the empty string, so this
-          # falls back to today's behaviour until it exists, and the step below
-          # says so loudly rather than failing silently.
-          token: ${{ secrets.DISPATCH_TOKEN || github.token }}
+          # the estate's PAT convention (issue #69) but was never provisioned
+          # here, and an unprovisioned secret is the empty string. So this uses
+          # MADFAM_BOT_PAT, which deploy.yml already pushes to main with. A PR
+          # opened with a PAT also starts CI; one from GITHUB_TOKEN would not.
+          token: ${{ secrets.DISPATCH_TOKEN || secrets.MADFAM_BOT_PAT || github.token }}
           add-paths: apps/landing/public/models
           commit-message: "chore(landing): refresh the commons models (run ${{ github.run_number }})"
           title: "chore(landing): refresh the commons models"
@@ -392,17 +392,19 @@ jobs:
       - name: Explain PR creation failure
         if: failure() && steps.create-pr.outcome == 'failure'
         run: |
-          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
           ### Commons models could not open a PR
 
-          The branch was pushed, but the PR could not be created. The org
-          setting **"Allow GitHub Actions to create and approve pull requests"
-          is OFF**, so the default `GITHUB_TOKEN` cannot open one.
+          The step above says what GitHub refused.
 
-          Permanent fix: provision `DISPATCH_TOKEN` (org level recommended) — the
-          same operator item issue #69 tracked for the retired satellite loop.
-          Until then, open the PR by hand from the pushed branch, or download the
-          `commons-models-<run>` artifact and commit it locally.
+          - **If the branch was pushed**, open the PR by hand:
+            $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...chore/commons-models-$GITHUB_RUN_ID?expand=1
+            Otherwise download the \`commons-models-$GITHUB_RUN_ID\` artifact and commit it locally.
+          - **"Resource not accessible by personal access token"**: the token lacks
+            "Pull requests: write" on this repository. Give it to \`MADFAM_BOT_PAT\`,
+            or provision \`DISPATCH_TOKEN\` with Contents and Pull requests write.
+          - **"GitHub Actions is not permitted to create or approve pull requests"**:
+            neither secret reached this run, so it fell back to \`GITHUB_TOKEN\`.
           EOF
           exit 1
 

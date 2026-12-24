@@ -833,6 +833,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has one button that opens Janua's hosted login, as the Studio does. The admin's own
   client is declared in `janua.admin-client.yaml` (`docs/AUTH.md`, "The admin panel's
   Janua client").
+- **The Commons Jobs Open Their Pull Requests With the Bot Token** — `bump-commons-pin.yml`
+  pushed its branch every week and then failed, because the organisation does not let
+  `GITHUB_TOKEN` open pull requests and `DISPATCH_TOKEN` was never provisioned.
+  `prerender-commons.yml` had the same gap when asked for a PR. Both now fall back to
+  `MADFAM_BOT_PAT`, and a failed run links to the page that opens the PR by hand.
 - **Older Parts Lists Are Read Everywhere** — the manifest schema still allows two older
   bill-of-materials formats, and `rugged-box` uses one. `/api/projects/<slug>/bom` and
   `/bom/cart` answered 500 for it, the Studio's BOM tab left its hardware out, and its

@@ -1,4 +1,4 @@
-"""Every checkout a pull request runs with the bot token must fall back to the default one.
+"""Every step a pull request can run with the bot token must fall back to the default one.
 
 Run standalone:
 
@@ -24,7 +24,7 @@ from pathlib import Path
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 ON_PULL_REQUEST = re.compile(r"^  pull_request:|^on:.*\bpull_request\b", re.MULTILINE)
 TOKEN = re.compile(r"^\s*token:\s*(\$\{\{.*MADFAM_BOT_PAT.*\}\})\s*$", re.MULTILINE)
-WITH_FALLBACK = "${{ secrets.MADFAM_BOT_PAT || github.token }}"
+FALLBACK = "|| github.token }}"
 
 
 def test_pull_request_checkouts_survive_a_run_without_secrets():
@@ -35,5 +35,5 @@ def test_pull_request_checkouts_survive_a_run_without_secrets():
             tokens[path.name] = TOKEN.findall(text)
     for name in ("ci.yml", "prerender-commons.yml"):
         assert tokens.get(name), f"no checkout in {name} names MADFAM_BOT_PAT: this guard misses it"
-    bare = {name: [t for t in found if t != WITH_FALLBACK] for name, found in tokens.items()}
+    bare = {name: [t for t in found if not t.endswith(FALLBACK)] for name, found in tokens.items()}
     assert {name: found for name, found in bare.items() if found} == {}

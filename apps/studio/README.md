@@ -256,9 +256,7 @@ de la configuración por defecto") with the commons pin it was rendered from.
   pipeline run rendered, at its `source.commons_pin`. A cartridge added since
   has no preview, and one changed since shows its old default until a
   `workflow_dispatch` of the pipeline with `open_pr` refreshes the files and
-  that PR is merged. (The monthly scheduled run only uploads an artifact, and
-  the workflow cannot open its PR itself while the repository has no
-  `DISPATCH_TOKEN`: the branch is pushed and the PR is opened by hand.)
+  that PR is merged. (The monthly scheduled run only uploads an artifact.)
 
 ### Tier gate before the estimate
 

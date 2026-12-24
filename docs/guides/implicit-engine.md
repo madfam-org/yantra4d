@@ -106,6 +106,7 @@ field evaluation:
 | `tda_euler_characteristic` | `material.tda.euler_characteristic` | Shifts spatial frequency: `frequency += abs(euler) / 100.0`. A highly porous material (e.g., Formlabs Clear with euler=-584) produces a significantly denser lattice. |
 | `mat_shrinkage_x` | `material.am_compensations.shrinkage.x` | Scales the spatial domain size, compensating for material contraction |
 | `thermo_glass_transition_temp` | `material.thermodynamics.glass_transition_temp` | Sets the Tg threshold for Digital Twin collapse (see below) |
+| `thermo_melting_temp` | `material.thermodynamics.melting_temp` | Threshold instead of Tg for materials that are rubbery at room temperature |
 
 ---
 
@@ -125,6 +126,9 @@ When `simulated_energy` (in °C) exceeds `thermo_glass_transition_temp`:
    ```
 3. The resulting mesh is structurally **"sagged"** — compressed along Z as if
    under gravity past Tg
+
+A material whose Tg is at or below room temperature (25 °C), such as TPU at -40 °C, is a
+solid rubber above it. For those the engine uses `thermo_melting_temp` instead of Tg.
 
 This allows the 3D viewer to visualize how a printed hyperobject would behave
 under heat exposure, directly informing material selection decisions.

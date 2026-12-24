@@ -1,8 +1,11 @@
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
+import pytest
 
 from services.core.implicit_engine import evaluate_tpms_field, run_render, stream_render
+from services.engine.render_orchestrator import _inject_material_compensations
 
 
 def test_evaluate_tpms_field():
@@ -102,6 +105,41 @@ class TestThermodynamicCollapse:
             "simulated_energy": 100.0, "thermo_glass_transition_temp": 100.0,
         })
         assert ok is True
+
+
+class TestSofteningPoint:
+    """Only heat a visitor asks for may change the field, whatever the material."""
+
+    MATERIALS = sorted(p.parent.name for p in Path(__file__).parents[4].glob("materials/*/material.json"))
+
+    @staticmethod
+    def _field(params):
+        with patch("services.core.implicit_engine.trimesh.Trimesh"), \
+                patch("services.core.implicit_engine.marching_cubes") as mock_mc:
+            mock_mc.return_value = (np.zeros((4,3)), np.zeros((4,3)), np.zeros((4,3)), np.zeros(4))
+            ok, error = run_render("o.stl", {"resolution": 8}, params)
+            assert ok, error
+            return mock_mc.call_args.args[0]
+
+    def test_the_material_profiles_are_found(self):
+        assert "bambu-tpu-95a" in self.MATERIALS
+
+    @pytest.mark.parametrize("slug", MATERIALS)
+    @pytest.mark.parametrize("heat", [{}, {"simulated_energy": 0}])
+    def test_no_material_sags_without_heat(self, slug, heat):
+        params = {}
+        _inject_material_compensations(params, slug)
+        assert "thermo_glass_transition_temp" in params
+        cold = {k: v for k, v in params.items() if not k.startswith("thermo_")}
+        np.testing.assert_array_equal(self._field({**params, **heat}), self._field(cold))
+
+    @pytest.mark.parametrize("slug, solid, soft", [("polymaker-polylite-pla", 60, 70), ("bambu-tpu-95a", 200, 215)])
+    def test_each_material_sags_from_its_own_softening_point(self, slug, solid, soft):
+        params = {}
+        _inject_material_compensations(params, slug)
+        cold = self._field(params)
+        np.testing.assert_array_equal(self._field({**params, "simulated_energy": solid}), cold)
+        assert not np.array_equal(self._field({**params, "simulated_energy": soft}), cold)
 
 
 class TestMaterialShrinkage:

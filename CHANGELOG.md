@@ -811,6 +811,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The Lattice Project Names Its Own Engine** — the Studio said the implicit lattice project ran
+  on the "CadQuery engine" and held its renders back as if they counted against the free daily
+  CadQuery renders. It read the project's engine from a field the API does not send; it now
+  reads `project.engine` too, as the server does.
 - **Previews No Longer Show Their Triangles** — a project opens on a ready-made preview, with
   every piece of an assembly in one mesh. Where two pieces share a face, the outline drew
   every triangle in it as white lines across flat faces: 81% of the outline of

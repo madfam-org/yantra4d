@@ -504,6 +504,16 @@ describe('effectiveModeEngine — engine is a MODE property', () => {
     expect(effectiveModeEngine(implicit, null)).toBe('implicit')
   })
 
+  it('reads the engine the manifest API sends, inside project', () => {
+    // /api/projects/<slug>/manifest has no top-level `engine`. Without this the
+    // lattice's `.py` file made the Studio call its engine CadQuery.
+    const lattice = { project: { slug: 'implicit-lattice-hyperobject', engine: 'implicit' }, modes: [{ id: 'lattice', scad_file: 'lattice.py' }] }
+    expect(effectiveModeEngine(lattice, 'lattice')).toBe('implicit')
+    expect(effectiveModeEngine({ project: { engine: 'cadquery' }, modes: [{ id: 'm', scad_file: 'a.scad' }] }, 'm')).toBe('cadquery')
+    expect(effectiveModeEngine({ project: { engine: 'cadquery' }, modes: [{ id: 'm', engine: 'openscad' }] }, 'm')).toBe('openscad')
+    expect(effectiveModeEngine({ project: { engine: 'nonsense' } }, null)).toBe('openscad')
+  })
+
   it('falls back to the project engine for a mode id that does not exist', () => {
     expect(effectiveModeEngine(softJaw, 'ghost')).toBe('cadquery')
     expect(effectiveModeEngine(softJaw, null)).toBe('cadquery')

@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { BufferAttribute, BufferGeometry, Scene, Mesh, BoxGeometry, MeshStandardMaterial, Texture } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Scene, Mesh, BoxGeometry, MeshStandardMaterial, Texture } from 'three'
 
 const { loadAsync, bearerHeaderForSameOrigin, setMeshoptDecoder, meshoptDecoder } = vi.hoisted(() => ({
   loadAsync: vi.fn(), bearerHeaderForSameOrigin: vi.fn(), setMeshoptDecoder: vi.fn(),
@@ -283,6 +283,43 @@ describe('prerendered previews (meshopt, silent failure)', () => {
     await act(async () => {})
     expect(onError).toHaveBeenCalledWith(failure)
     expect(console.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('the unit a GLB is written in', () => {
+  // A 10 x 20 x 30 mm box as each writer stores it, 5 mm off the origin under its own node.
+  const box = (generator, unit) => {
+    const mesh = new Mesh(new BoxGeometry(10 * unit, 20 * unit, 30 * unit), new MeshStandardMaterial())
+    mesh.position.set(5 * unit, 0, 0)
+    const value = new Scene()
+    value.add(mesh)
+    return { scene: value, asset: { version: '2.0', generator } }
+  }
+  const load = async (data, options) => {
+    loadAsync.mockResolvedValueOnce(data)
+    const { result } = renderHook(() => useWorkerLoader('render.glb', true, options))
+    await act(async () => {})
+    return result.current
+  }
+  const extent = bounds => [...bounds.min.toArray(), ...bounds.max.toArray()].map(v => Math.round(v * 1e3) / 1e3)
+  const MM = [0, -10, -15, 10, 10, 15]
+
+  it('turns the CAD kernel\'s metres into millimetres, scene and analysis geometry alike', async () => {
+    const { scene: shown, geometry } = await load(box('Open CASCADE Technology 8.0 [dev.opencascade.org]', 0.001))
+    geometry.computeBoundingBox()
+    expect(extent(geometry.boundingBox)).toEqual(MM)
+    expect(extent(new Box3().setFromObject(shown))).toEqual(MM)
+  })
+
+  it.each([
+    ['the API made from an STL', 'https://github.com/mikedh/trimesh', {}],
+    ['of a prerendered preview', 'glTF-Transform v4.2.1', { meshopt: true }],
+    ['that names no writer', undefined, {}],
+  ])('leaves a GLB %s in the millimetres it came in', async (_, generator, options) => {
+    const { scene: shown, geometry } = await load(box(generator, 1), options)
+    geometry.computeBoundingBox()
+    expect(extent(geometry.boundingBox)).toEqual(MM)
+    expect(extent(new Box3().setFromObject(shown))).toEqual(MM)
   })
 })
 

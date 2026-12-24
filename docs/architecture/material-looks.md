@@ -26,7 +26,9 @@ The part's colour tints every look.
   function of the point's position on the part in millimetres, added to three's standard material as
   it is compiled. There are no image files, so nothing to download or license, and no texture
   coordinates, which server renders do not have. A pattern finer than the pixels that draw it fades
-  to its average or is drawn coarser, so nothing shimmers.
+  to its average or is drawn coarser, so nothing shimmers. The server's CadQuery GLBs arrive in
+  metres; `scaleToMillimetres` in [`lib/viewerResources.ts`](../../apps/studio/src/lib/viewerResources.ts)
+  converts them on load.
 - [`components/viewer/PartMaterial.tsx`](../../apps/studio/src/components/viewer/PartMaterial.tsx)
   is the material. `Viewer.tsx` uses it for parts, sweep frames and the animated grid.
 - Wireframe, ghosting, the stress map and version comparison (red and green) replace the look while

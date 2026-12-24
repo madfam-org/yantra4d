@@ -450,6 +450,7 @@ Access: http://localhost:3000 (frontend) / http://localhost:5000 (backend)
 | `SCAD_DIR` | `../../scad` (relative to backend) | Path to SCAD files and `project.json` (single-project fallback) |
 | `OPENSCAD_PATH` | `/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD` | Path to OpenSCAD binary |
 | `LIBS_DIR` | `libs/` (at repo root) | Directory containing global OpenSCAD libraries (BOSL2, NopSCADlib, etc.) |
+| `MATERIALS_DIR` | `materials/` (at repo root; image: `/app/materials`) | Material hyperobjects served by `/api/materials` and used by the material compensation of a render |
 | `OPENSCADPATH` | value of `LIBS_DIR` | OpenSCAD library search path, injected into render subprocesses |
 | `VERIFY_SCRIPT` | `apps/api/tests/scripts/verify_design.py` | Path to verification script |
 | `FLASK_DEBUG` | `false` | Enable Flask debug mode |

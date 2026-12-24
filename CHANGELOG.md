@@ -833,6 +833,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   other plans see a lock and the upgrade prompt, and a refusal or error shows a message. The
   stress endpoint accepts `mesh_files`, the renders to read. CI's type check now covers the project
   contexts, where it would have found the missing function. See docs/guides/physics-simulation.md.
+- **CI Type-Checks Every Studio Component** (2026-12-24). The check left out most `.tsx` files, so a
+  call to a function that does not exist could reach production, as it did for the two buttons above.
+  It now covers all of them except tests. Four faults a visitor could meet came out of it:
+  - "Copy Share Link" in the Export tab did nothing. It copies the link, or says that it could not.
+  - "Print Estimate" in the Export tab opened empty, and "Copy Estimate" copied an empty text. Both
+    give the time, weight and cost for the material and infill the project starts with.
+  - In a comparison pane, the animation button threw an error and the projection button did nothing.
+    The panes no longer offer them.
+  - A project that names its materials with `label` and `density_g_cm3`, as the manifest guide shows,
+    got a weight of "NaNg" and nameless materials.
 - **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
   offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
   and the API looked for it one folder too high there. The folder is now in the image and its

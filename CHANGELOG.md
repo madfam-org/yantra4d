@@ -811,6 +811,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Browser Renders Get Their Libraries and Their Letters** — in the API image the shared
+  libraries and typefaces were looked for one folder too high, so 18 of the 28 projects with
+  an OpenSCAD mode reached the browser without a library they include, and no project
+  received a typeface. Opening `hinge-hyperobject` ended in "The model itself was
+  rejected" where the browser rendered it, and `relief` came out as a plate without its
+  text and was reported as a success. `LIBS_DIR` and `FONTS_DIR` now point into the image.
+  - The browser also receives Liberation Sans, the typeface the server uses, so the two
+    set the same letters. The shared folder only had a stencil face.
+  - The first browser render now checks what it received. If a library or a typeface is
+    missing it goes to the server; before, only the second render did.
+  - `fasteners` and `framing-hyperobject` still need the server: they include a file from
+    another project's folder, which the browser is not sent.
 - **Stress Map and Parameter Estimate Work** (2026-12-24). The two buttons over the viewer did
   nothing: each called a function that does not exist before it asked the server. Behind that, the
   request carried no usable sign-in, a parameter estimate was lost whenever the next request reached

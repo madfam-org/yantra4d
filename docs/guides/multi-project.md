@@ -24,7 +24,8 @@ projects/
 |---------|---------|---------|
 | `PROJECTS_DIR` | `projects/` (repo root) | Directory containing project subdirectories |
 | `SCAD_DIR` | `scad/` (repo root) | Single-project fallback (used when no `PROJECTS_DIR`) |
-| `LIBS_DIR` | `libs/` (repo root) | Global OpenSCAD library directory |
+| `LIBS_DIR` | `libs/` (repo root) | Global OpenSCAD library directory. The API image sets it to `/app/libs` |
+| `FONTS_DIR` | `libs/yantra4d/fonts` (repo root) | Shared typefaces. The API image sets it to `/app/libs/yantra4d/fonts` |
 | `MATERIALS_DIR` | `materials/` (repo root; image: `/app/materials`) | Material hyperobjects served by `/api/materials` |
 | `OPENSCADPATH` | value of `LIBS_DIR` | Library search path for OpenSCAD subprocesses |
 

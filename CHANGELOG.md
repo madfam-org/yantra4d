@@ -835,6 +835,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `max(a, 3) <= 4` became unreadable and was skipped without a word, and a rule about
   `wall_count` that names no affected parameters was also reported on `wall`. No
   published cartridge was affected.
+- **The SDK Checks Every Constraint** — `evaluateConstraints` read only `rule`, the older
+  name of a constraint's formula, and skipped the rest without a word: it checked 59 of
+  the 1,456 constraints in the 626 published cartridges. It now reads `expression` and
+  `applies_to`, and gives the Studio's result on all of them. **Callers will see
+  violations that were never reported before.** 571 of the constraints are only warnings:
+  pass `{ errorsOnly: true }` to leave warnings out. Parameters that are not passed count
+  with their default value. Formulas are parsed instead of run through `new Function`, and
+  `YantraConstraint.rule` is now optional in the types.
 - **Admin Panel Sign-In** — `admin.yantra4d.com` could not sign anyone in: its Google,
   GitHub and Janua buttons opened a path Janua does not serve, its client id was unknown
   to Janua, and its API calls looked for the token where nothing stores it. The page now

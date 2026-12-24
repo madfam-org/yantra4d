@@ -431,7 +431,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         <div className="shrink-0 bg-card border-l border-border overflow-y-auto" style={{ flex: 1, minWidth: '200px', maxWidth: '240px' }}>
           <PrintEstimateOverlay
             volumeMm3={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.volumeMm3 as number ?? (printEstimate as Record<string, unknown>)?.volumeMm3 as number}
-            boundingBox={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.boundingBox as never ?? (printEstimate as Record<string, unknown>)?.boundingBox as never}
+            boundingBox={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.largestPart as never ?? (printEstimate as Record<string, unknown>)?.boundingBox as never}
             perPartData={(printEstimate as Record<string, unknown>)?.parts as never}
             inline
           />
@@ -528,7 +528,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
                 <div className="bg-card border-t border-border overflow-y-auto" style={{ maxHeight: '15vh' }}>
                   <PrintEstimateOverlay
                     volumeMm3={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.volumeMm3 as number ?? (printEstimate as Record<string, unknown>)?.volumeMm3 as number}
-                    boundingBox={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.boundingBox as never ?? (printEstimate as Record<string, unknown>)?.boundingBox as never}
+                    boundingBox={((printEstimate as Record<string, unknown>)?.total as Record<string, unknown> | undefined)?.largestPart as never ?? (printEstimate as Record<string, unknown>)?.boundingBox as never}
                     perPartData={(printEstimate as Record<string, unknown>)?.parts as never}
                     inline
                   />

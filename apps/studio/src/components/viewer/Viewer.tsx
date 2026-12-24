@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useMemo, memo, forwardRef, useImperativeHandle, useCallback } from 'react'
+import React, { Suspense, useState, useEffect, useLayoutEffect, useMemo, memo, forwardRef, useImperativeHandle, useCallback } from 'react'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, OrthographicCamera, Grid, Environment, Edges, Bounds, GizmoHelper, GizmoViewport, Html } from '@react-three/drei'
@@ -92,9 +92,24 @@ interface Measurement {
     distance: number
 }
 
+interface Dims { width: number; depth: number; height: number }
+
 interface GeometryStats {
-    total: { volumeMm3: number; boundingBox: { width: number; depth: number; height: number } | null; triangleCount: number }
-    parts: Record<string, { volumeMm3: number; boundingBox: { width: number; depth: number; height: number } }>
+    total: {
+        volumeMm3: number
+        /** Around every part, where it stands. */
+        boundingBox: Dims | null
+        /** The most any one part measures along each axis. Parts are printed side by side, not assembled. */
+        largestPart: Dims | null
+        triangleCount: number
+    }
+    parts: Record<string, { volumeMm3: number; boundingBox: Dims }>
+}
+
+const longestSide = (box: Box3) => Math.max(...box.getSize(new Vector3()).toArray())
+const dimsOf = (box: Box3): Dims => {
+    const { x, y, z } = box.getSize(new Vector3())
+    return { width: x, depth: y, height: z }
 }
 
 interface KinematicDef {
@@ -438,20 +453,34 @@ interface ViewerProps {
 
 const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedPreviewUrl = null, onPrerenderedPreviewError, colors, wireframe, boundingBox, loading, progress, progressPhase, animating, setAnimating, mode, params, onGeometryStats, assemblyActive, highlightedParts = [], visibleParts = [], headDiffMode = false, headParts = [], hoveredParam = null, cachedVariants = null, orthoCamera = false, setOrthoCamera, clippingEnabled = false, clippingAxis = 'z', clippingPosition = 0.5, measureMode = false, onMeasure, measurements = [], explodeFactor = 0, lightIntensity = 1.0, environmentPreset = 'city', thicknessData = null, overhangData = null, formatDimension = null, unit = 'mm', stressData = null, sweepFrames = null, sweepFrameIndex = 0 }, ref) => {
     const geometriesRef = React.useRef<Record<string, THREE.BufferGeometry>>({})
-    const prevCenterRef = React.useRef<number[] | null>(null)
-    const prevMaxDimRef = React.useRef<number | null>(null)
+    /** What the camera was last framed on, so that a re-render of the same size leaves it alone. */
+    const framedBoxRef = React.useRef<THREE.Box3 | null>(null)
+    /** The names under which the models on screen report their geometry, loaded or not. */
+    const expectedRef = React.useRef<string[]>([])
+    // A layout effect, so it runs before the effects in which the models report.
+    useLayoutEffect(() => {
+        expectedRef.current = headDiffMode
+            ? [...headParts.map(p => `head-${p.type}`), ...parts.map(p => `diff-${p.type}`)]
+            : parts.map(p => p.type)
+    })
     const sceneRef = React.useRef<SceneControllerHandle>(null)
     const [centerOfMass, setCenterOfMass] = useState<number[]>([0, 0, 0])
     const [sceneBox, setSceneBox] = useState<THREE.Box3 | null>(null)
+
+    /** Show the whole of `box`, always from the same corner; how far is up to SceneController, which knows the lens. */
+    const frame = useCallback((box: THREE.Box3, duration: number) => {
+        const centre = box.getCenter(new Vector3())
+        sceneRef.current?.animateTo(centre.clone().addScalar(1).toArray(), centre.toArray(), duration, box)
+    }, [])
 
     const recalculateSceneStats = useCallback(() => {
         // Aggregate stats across all parts, and collect per-part stats for individual estimates
         let totalVolume = 0
         let totalTriangles = 0
         const weightedCenterSum = { x: 0, y: 0, z: 0 }
-        let mergedBox: { width: number; depth: number; height: number } | null = null
-        let absoluteBox: Box3 | null = null
-        const perPartStats: Record<string, { volumeMm3: number; boundingBox: { width: number; depth: number; height: number } }> = {}
+        let largestPart: Dims | null = null
+        let box: Box3 | null = null
+        const perPartStats: GeometryStats['parts'] = {}
 
         for (const [partType, geom] of Object.entries(geometriesRef.current)) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -475,25 +504,32 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
             // Collect individual part stats for per-part print estimates
             perPartStats[partType] = { volumeMm3: vol, boundingBox: bbox }
 
-            if (!mergedBox) {
-                mergedBox = bbox
-            } else {
-                mergedBox = {
-                    width: Math.max(mergedBox.width, bbox.width),
-                    depth: Math.max(mergedBox.depth, bbox.depth),
-                    height: Math.max(mergedBox.height, bbox.height),
-                }
-            }
+            largestPart = largestPart ? {
+                width: Math.max(largestPart.width, bbox.width),
+                depth: Math.max(largestPart.depth, bbox.depth),
+                height: Math.max(largestPart.height, bbox.height),
+            } : bbox
 
             if (!geom.boundingBox) geom.computeBoundingBox()
-            if (!absoluteBox) {
-                absoluteBox = new Box3().copy(geom.boundingBox!)
-            } else {
-                absoluteBox.union(geom.boundingBox!)
-            }
+            box = box ? box.union(geom.boundingBox!) : new Box3().copy(geom.boundingBox!)
         }
 
-        setSceneBox(absoluteBox)
+        // Parts arrive one by one. Until all are in, keep what was framed, unless one reaches past it.
+        const framed = framedBoxRef.current
+        const fits = box && framed?.clone().expandByScalar(1).containsBox(box)
+        const complete = expectedRef.current.every(name => name in geometriesRef.current)
+        if (complete || (box && !fits)) {
+            setSceneBox(box)
+            const centre = box?.getCenter(new Vector3())
+            if (box && centre && !(
+                framed && fits
+                && centre.distanceTo(framed.getCenter(new Vector3())) <= 1
+                && Math.abs(longestSide(box) - longestSide(framed)) <= 1
+            )) {
+                framedBoxRef.current = box
+                frame(box, 0.5)
+            }
+        }
 
         if (totalVolume > 0) {
             const newCenter = [
@@ -502,38 +538,6 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                 weightedCenterSum.z / totalVolume
             ]
             setCenterOfMass(newCenter)
-
-            if (mergedBox) {
-                const maxDim = Math.max(mergedBox.width, mergedBox.depth, mergedBox.height)
-
-                let shouldAnimate = false
-                if (!prevCenterRef.current || !prevMaxDimRef.current) {
-                    shouldAnimate = true
-                } else {
-                    const dist = Math.hypot(
-                        newCenter[0] - prevCenterRef.current[0],
-                        newCenter[1] - prevCenterRef.current[1],
-                        newCenter[2] - prevCenterRef.current[2]
-                    )
-                    const scaleDiff = Math.abs(maxDim - prevMaxDimRef.current)
-                    if (dist > 1.0 || scaleDiff > 1.0) {
-                        shouldAnimate = true
-                    }
-                }
-
-                if (shouldAnimate) {
-                    const offset = maxDim * 1.5
-                    const newPos = [
-                        newCenter[0] + offset,
-                        newCenter[1] + offset,
-                        newCenter[2] + offset
-                    ]
-                    sceneRef.current?.animateTo(newPos, newCenter, 0.5, absoluteBox)
-                }
-
-                prevCenterRef.current = newCenter
-                prevMaxDimRef.current = maxDim
-            }
         } else {
             // Handle complete empty state
             setCenterOfMass([0, 0, 0])
@@ -543,10 +547,15 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
         // the defaults, not a render: no print estimate or model info from it.
         if (PRERENDERED_PREVIEW_PART in geometriesRef.current) return
         onGeometryStats?.({
-            total: { volumeMm3: totalVolume, boundingBox: mergedBox, triangleCount: Math.round(totalTriangles) },
+            total: {
+                volumeMm3: totalVolume,
+                boundingBox: box ? dimsOf(box) : null,
+                largestPart,
+                triangleCount: Math.round(totalTriangles),
+            },
             parts: perPartStats,
         })
-    }, [onGeometryStats])
+    }, [onGeometryStats, frame])
 
     const handleGeometry = useCallback((partType: string, geometry: THREE.BufferGeometry) => {
         geometriesRef.current[partType] = geometry
@@ -610,22 +619,19 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
     const [animAborted, setAnimAborted] = useState(false)
 
     // When the mode changes AND loading completes (progress reaches 100), position the camera
+    // where the manifest says the parts will be. Once per mode: a re-render is not a new view.
+    const placedModeRef = React.useRef<string | null>(null)
     useEffect(() => {
         const bbox = getModeBbox(mode)
-        if (!bbox || !sceneRef.current || progress < 100) return
+        if (!bbox || !sceneRef.current || progress < 100 || placedModeRef.current === mode) return
+        placedModeRef.current = mode
 
-        const [cx, cy, cz] = bbox.center_mm
-        const maxDim = bbox.max_dim_mm
-        const offset = maxDim * 1.5
-        const camPos = [cx + offset, cy + offset, cz + offset]
-
-        // Seed the prev-refs so geometry load won't trigger a redundant jump
-        // (only re-animates if the actual centerOfMass differs by >1mm from precomputed)
-        prevCenterRef.current = [cx, cy, cz]
-        prevMaxDimRef.current = maxDim
-
-        sceneRef.current.animateTo(camPos, [cx, cy, cz], 0.4)
-    }, [mode, getModeBbox, progress])
+        // Seed what is framed so geometry load won't trigger a redundant jump
+        // (only re-animates if the parts are off the precomputed centre or size by more than 1mm)
+        const box = new Box3().setFromCenterAndSize(new Vector3(...bbox.center_mm), new Vector3().setScalar(bbox.max_dim_mm))
+        framedBoxRef.current = box
+        frame(box, 0.4)
+    }, [mode, getModeBbox, progress, frame])
 
     // Forget animReady and animError when the animation is toggled off, during the
     // render that sees the change, so the next run starts from "preparing".
@@ -668,11 +674,11 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
         setActiveView(view)
     }, [])
 
-    // Perspective turns about the centre of mass. Orthographic shows the part edge to edge,
-    // so it is centred on the box: a lopsided part would otherwise run off one side.
+    // The parts are framed on the middle of their box, so the camera turns about it too:
+    // about the centre of mass, lopsided parts would run off one side.
     const orbitTarget = useMemo(
-        () => (orthoCamera && sceneBox ? sceneBox.getCenter(new Vector3()).toArray() : centerOfMass),
-        [orthoCamera, sceneBox, centerOfMass],
+        () => (sceneBox ? sceneBox.getCenter(new Vector3()).toArray() : [0, 0, 0]),
+        [sceneBox],
     )
 
     const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)

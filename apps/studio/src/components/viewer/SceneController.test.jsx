@@ -372,9 +372,21 @@ describe('SceneController framing', () => {
     expect(viewer.orthographic.position.equals(position)).toBe(true)
   })
 
-  it('leaves the perspective moves as they were', () => {
+  it.each(PROJECTIONS.flatMap((projection) => CASES.map((c) => [projection, ...c])))(
+    'a move to a box ends showing the whole of it in %s: a %s part on %s', (projection, _name, _screen, box, size) => {
+      const viewer = openViewer(MEDIUM, size)
+      viewer.update({ camera: viewer[projection] })
+      const centre = centreOf(box)
+      viewer.controller().animateTo(centre.clone().addScalar(1).toArray(), centre.toArray(), 0.5, box)
+      viewer.update({ bounds: box })
+      frameCallback(null, 1)
+      expectWholePart(viewer.corners())
+      expect(lookOf(viewer[projection]).distanceTo(new Vector3(-1, -1, -1).normalize())).toBeLessThan(1e-3)
+    })
+
+  it('leaves the perspective moves without a box as they were', () => {
     const viewer = openViewer(LARGE, DESKTOP)
-    viewer.controller().animateTo([450, 400, 420], [50, 0, 20], 0.5, LARGE)
+    viewer.controller().animateTo([450, 400, 420], [50, 0, 20], 0.5)
     frameCallback(null, 1)
     expect(viewer.perspective.position.toArray()).toEqual([450, 400, 420])
     expect(viewer.controls.target.toArray()).toEqual([50, 0, 20])

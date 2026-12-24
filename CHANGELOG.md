@@ -824,6 +824,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps its side, centres the part and steps back until all of it shows. Views with the
   id `detail` stay the close-ups their authors wrote. A button pressed while the camera
   is still moving is no longer undone by the rest of the move.
+- **The Opening View and the Size Count Every Piece** — after a render of several pieces the
+  Studio took its opening view and the "Size" in Model Info from the largest piece alone. In
+  26 of the 37 cartridges that render several pieces the size was too small, and in 4 the
+  opening view could cut a piece off. Both now use the box around all of them,
+  and the print estimate still uses the largest piece, because pieces are printed side by
+  side. The opening distance follows from the lens and the canvas, so it fits on a phone and
+  shows a flat or long part larger. Rendering the same size again leaves the camera where
+  the user put it; it used to jump back as the pieces came in one by one.
 - **The SDK Builds Again** — `packages/sdk` calls `String.replaceAll`, which the ES2020 type
   library in its `tsconfig.json` does not declare, so the type check failed and the build
   stopped while writing the type declarations. The library is now ES2021; the syntax

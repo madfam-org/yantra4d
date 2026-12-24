@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 // ── Controllable mock for useWorkerLoader ──
@@ -841,6 +841,21 @@ describe('Viewer', () => {
     expect(mockAnimateTo).toHaveBeenCalled()
   })
 
+  it('leaves the camera alone when the same mode renders again', () => {
+    mockUseManifest.mockReturnValue({
+      ...defaultManifestMock,
+      manifest: { modes: [{ id: 'grid', initial_bbox: { center_mm: [10, 20, 30], max_dim_mm: 50 } }] },
+    })
+    const view = (progress) => <Viewer {...defaultProps} mode="grid" progress={progress} />
+    const { rerender } = render(view(100))
+    const [, target, , box] = mockAnimateTo.mock.calls[0]
+    expect(target).toEqual([10, 20, 30])
+    expect(box.max.toArray()).toEqual([35, 45, 55])
+    rerender(view(20))
+    rerender(view(100))
+    expect(mockAnimateTo).toHaveBeenCalledTimes(1)
+  })
+
   it('does not animate camera when progress is less than 100', () => {
     mockUseManifest.mockReturnValue({
       ...defaultManifestMock,
@@ -1310,17 +1325,15 @@ describe('Viewer prerendered default preview', () => {
 
   it('draws a long part from the distance it is framed at', () => {
     // hinged-platform sized: longer than anything the 1000 mm default could show.
-    const size = { width: 800, depth: 700, height: 60 }
-    const center = { x: 400, y: 350, z: 30 }
-    mockComputeBoundingBox.mockReturnValueOnce(size)
-    mockComputeCentroid.mockReturnValueOnce(center)
+    mockUseWorkerLoader.mockReturnValue({ geometry: makeFakeGeometry([0, 0, 0], [800, 700, 60]), scene: null })
     render(<Viewer {...props} prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />)
 
-    const [position, target] = mockAnimateTo.mock.calls.at(-1)
+    const [, target, , box] = mockAnimateTo.mock.calls.at(-1)
     expect(target).toEqual([400, 350, 30])
-    const toOrigin = Math.hypot(...position) // the corner of the part farthest from the camera
-    expect(toOrigin).toBeGreaterThan(1000)
-    expect(mockSceneProps.canvas.camera.far).toBeGreaterThan(toOrigin)
+    // SceneController stands up to about 1.7 diagonals away, on a phone.
+    const diagonal = box.min.distanceTo(box.max)
+    expect(diagonal).toBeGreaterThan(1000)
+    expect(mockSceneProps.canvas.camera.far).toBeGreaterThan(1.7 * diagonal + diagonal / 2)
   })
 
   it('keeps drawing at the orbit limit, in perspective and orthographic', () => {
@@ -1331,12 +1344,12 @@ describe('Viewer prerendered default preview', () => {
     expect(mockSceneProps.ortho.far).toBeGreaterThan(maxDistance)
   })
 
-  it('centres orthographic on the part, and leaves placing and zooming that camera to SceneController', () => {
+  it('turns about the middle of a lopsided part, and leaves placing and zooming the camera to SceneController', () => {
     // Lopsided: the centre of mass sits near one corner of the box.
     mockUseWorkerLoader.mockReturnValue({ geometry: makeFakeGeometry([0, 0, 0], [800, 600, 60]), scene: null })
     const view = (ortho) => <Viewer {...props} orthoCamera={ortho} prerenderedPreviewUrl={PREVIEW} onGeometryStats={vi.fn()} />
     const { rerender } = render(view(false))
-    expect(mockSceneProps.orbit.target).toEqual([5, 5, 5])
+    expect(mockSceneProps.orbit.target).toEqual([400, 300, 30])
 
     rerender(view(true))
     expect(mockSceneProps.orbit.target).toEqual([400, 300, 30])
@@ -1360,6 +1373,90 @@ describe('Viewer prerendered default preview', () => {
     render(<Viewer {...props} parts={[{ type: 'bin', url: '/api/render/bin.stl' }]} prerenderedPreviewUrl={PREVIEW} onGeometryStats={onGeometryStats} />)
     expect(mockUseWorkerLoader.mock.calls.some(call => call[0] === PREVIEW)).toBe(false)
     expect(onGeometryStats).toHaveBeenCalled()
+  })
+})
+
+describe('Viewer with several parts', () => {
+  const props = {
+    parts: [], colors: {}, wireframe: false, boundingBox: false, loading: false, progress: 0,
+    progressPhase: null, animating: false, setAnimating: vi.fn(), mode: 'set', params: {},
+    assemblyActive: false, highlightedParts: [], visibleParts: [], headDiffMode: false, headParts: [],
+  }
+  const cube = (x, size = 20) => makeFakeGeometry([x, 0, 0], [x + size, size, size])
+  const partsOf = (render) => [{ type: 'left', url: `/static/left.stl?v=${render}` }, { type: 'right', url: `/static/right.stl?v=${render}` }]
+  /** What has loaded so far, by url; the loader answers null for the rest, as it does while loading. */
+  let loaded
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    loaded = {}
+    mockUseWorkerLoader.mockImplementation((url) => ({ geometry: loaded[url] ?? null, scene: null }))
+    mockComputeBoundingBox.mockImplementation(({ boundingBox: { min, max } }) => ({ width: max.x - min.x, depth: max.y - min.y, height: max.z - min.z }))
+    mockUseTheme.mockReturnValue({ theme: 'light' })
+    mockUseManifest.mockReturnValue(defaultManifestMock)
+  })
+  afterEach(() => {
+    mockUseWorkerLoader.mockReset()
+    mockComputeBoundingBox.mockReset()
+  })
+
+  const framed = () => mockAnimateTo.mock.calls.map(([, target, , box]) => [target, box.min.x, box.max.x])
+
+  it('opens on the box around all of them, and reports its size and the largest part apart', () => {
+    const [left, right] = partsOf(1)
+    Object.assign(loaded, { [left.url]: cube(0), [right.url]: cube(40, 10) })
+    const onGeometryStats = vi.fn()
+    render(<Viewer {...props} parts={[left, right]} onGeometryStats={onGeometryStats} />)
+    expect(framed().at(-1)).toEqual([[25, 10, 10], 0, 50])
+    expect(mockSceneProps.orbit.target).toEqual([25, 10, 10])
+    const { total } = onGeometryStats.mock.calls.at(-1)[0]
+    expect(total.boundingBox).toEqual({ width: 50, depth: 20, height: 20 })
+    expect(total.largestPart).toEqual({ width: 20, depth: 20, height: 20 })
+  })
+
+  /** Show render 1 whole, then load render 2 one part at a time; `next` gives its two parts. */
+  function reRender(next) {
+    const view = (parts) => <Viewer {...props} parts={[...parts]} onGeometryStats={vi.fn()} />
+    const [left, right] = partsOf(1)
+    Object.assign(loaded, { [left.url]: cube(0), [right.url]: cube(40) })
+    const { rerender } = render(view([left, right]))
+    mockAnimateTo.mockClear()
+    const targets = new Set()
+    const second = partsOf(2)
+    for (const load of [() => {}, () => { loaded[second[0].url] = next[0] }, () => { loaded[second[1].url] = next[1] }]) {
+      load()
+      rerender(view(second))
+      targets.add(mockSceneProps.orbit.target.join())
+    }
+    return [...targets]
+  }
+
+  it('leaves the camera alone through a re-render of the same size', () => {
+    expect(reRender([cube(0), cube(40)])).toEqual(['30,10,10'])
+    expect(mockAnimateTo).not.toHaveBeenCalled()
+  })
+
+  it('moves once, when all have arrived, for a re-render that comes out smaller', () => {
+    reRender([cube(0), cube(25)])
+    expect(framed()).toEqual([[[22.5, 10, 10], 0, 45]])
+  })
+
+  it('steps back for a part that grows evenly about its middle, however long it already was', () => {
+    const plate = (depth) => makeFakeGeometry([-50, -depth / 2, 0], [50, depth / 2, 10])
+    const url = (render) => `/static/plate.stl?v=${render}`
+    Object.assign(loaded, { [url(1)]: plate(10), [url(2)]: plate(100) })
+    const view = (render) => <Viewer {...props} parts={[{ type: 'plate', url: url(render) }]} onGeometryStats={vi.fn()} />
+    const { rerender } = render(view(1))
+    mockAnimateTo.mockClear()
+    rerender(view(2))
+    expect(mockAnimateTo.mock.calls.at(-1)?.[3].max.toArray()).toEqual([50, 50, 10])
+  })
+
+  it('still shows the parts that did load when one never does', () => {
+    const [left, right] = partsOf(1)
+    loaded[left.url] = cube(0)
+    render(<Viewer {...props} parts={[left, right]} onGeometryStats={vi.fn()} />)
+    expect(framed()).toEqual([[[10, 10, 10], 0, 20]])
   })
 })
 

@@ -21,7 +21,7 @@ interface CameraAnimation {
 export interface SceneControllerHandle {
   captureSnapshot: () => string
   setCameraView: (viewId: string) => void
-  /** `box` is what the move should show; an orthographic camera ends centred on it. */
+  /** With a `box`, the move ends showing all of it, from the side of `target` that `position` is on. */
   animateTo: (position: number[], target?: number[] | null, duration?: number, box?: THREE.Box3 | null) => void
   getCameraState: () => { position: number[]; target: number[] }
 }
@@ -52,16 +52,18 @@ const atLeast = (offset: THREE.Vector3, distance: number) =>
   offset.setLength(Math.max(offset.length(), distance))
 
 /**
- * Stand the camera on the `offset` side of `target`, looking at it, and no closer than it
- * can be: a perspective camera has to see the whole part, an orthographic one not cut into it.
+ * The closest the camera can stand to a part this wide: a perspective camera has to see the
+ * whole part, an orthographic one not cut into it.
  */
+function closest(camera: THREE.Camera, diagonal: number) {
+  if (!(camera instanceof THREE.PerspectiveCamera)) return diagonal
+  const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(camera.aspect, 1))
+  return diagonal / FILL / 2 / Math.sin(halfAngle)
+}
+
+/** Stand the camera on the `offset` side of `target`, looking at it, and no closer than it can be. */
 function standAt(camera: THREE.Camera, target: THREE.Vector3, offset: THREE.Vector3, diagonal: number) {
-  let nearest = diagonal
-  if (camera instanceof THREE.PerspectiveCamera) {
-    const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(camera.aspect, 1))
-    nearest = diagonal / FILL / 2 / Math.sin(halfAngle)
-  }
-  camera.position.copy(target).add(atLeast(offset, nearest))
+  camera.position.copy(target).add(atLeast(offset, closest(camera, diagonal)))
   camera.lookAt(target)
 }
 
@@ -190,10 +192,11 @@ const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(
         : new THREE.Vector3(0, 0, 0)
       const endPos = new THREE.Vector3(...position)
       const endTarget = new THREE.Vector3(...(target || ORIGIN))
-      if (box && isOrthographic(camera)) {
-        const offset = atLeast(endPos.clone().sub(endTarget), diagonalOf(box))
+      const extent = diagonalOf(box)
+      if (box && extent) {
+        const side = endPos.clone().sub(endTarget)
         box.getCenter(endTarget)
-        endPos.copy(endTarget).add(offset)
+        endPos.copy(endTarget).add(side.setLength(closest(camera, extent)))
       }
 
       animationRef.current = {

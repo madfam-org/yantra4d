@@ -297,10 +297,15 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     const controller = new AbortController()
     abortControllerRef.current = controller
     activeKeyRef.current = cacheKey
+    // A replaced render still settles, after the new one has started. From then
+    // on the stage, the log and the refs are the new render's: writing to them
+    // here showed an idle page, without Cancel, over a render still running.
+    const isCurrent = () => abortControllerRef.current === controller
 
     try {
       const result = await renderParts(mode, params, manifest as unknown as Parameters<typeof renderParts>[2], {
         onProgress: ({ percent, phase, log }) => {
+          if (!isCurrent()) return
           if (percent !== undefined) setProgress(percent)
           if (phase) {
             const phaseKey = `phase.${phase}`
@@ -313,8 +318,9 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         project,
         ignoreCache: forceRender,
         exportFormat,
-        onJob: target => { activeTargetRef.current = target },
+        onJob: target => { if (isCurrent()) activeTargetRef.current = target },
       })
+      if (!isCurrent()) return
 
       setParts(result as unknown as RenderPart[])
       partsCacheRef.current[cacheKey] = result as unknown as RenderPart[]
@@ -326,6 +332,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         .then(idbKey => idbCache.put(idbKey, result))
         .catch(() => {})
     } catch (e) {
+      if (!isCurrent()) return
       if ((e as Error).name === 'AbortError') {
         setLogs(prev => prev + `\n${t("log.cancelled")}`)
       } else if (isCommonsLimitError(e)) {
@@ -363,17 +370,20 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
         }
       }
     } finally {
-      abortControllerRef.current = null
-      // A superseded render ends after its successor started: leave that one's key.
-      if (activeKeyRef.current === cacheKey) activeKeyRef.current = null
-      // The stream is over either way, so the target is spent: holding it would
-      // let a later unload fire a cancel at a render that already finished.
-      activeTargetRef.current = null
-      setProgressPhase('')
-      setTimeout(() => {
-        setLoading(false)
-        setProgress(0)
-      }, LOADING_RESET_DELAY_MS)
+      if (isCurrent()) {
+        abortControllerRef.current = null
+        activeKeyRef.current = null
+        // The stream is over either way, so the target is spent: holding it would
+        // let a later unload fire a cancel at a render that already finished.
+        activeTargetRef.current = null
+        setProgressPhase('')
+        setTimeout(() => {
+          // Another render started within the delay: the page is not idle.
+          if (abortControllerRef.current) return
+          setLoading(false)
+          setProgress(0)
+        }, LOADING_RESET_DELAY_MS)
+      }
     }
   }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits, limitsState])
 

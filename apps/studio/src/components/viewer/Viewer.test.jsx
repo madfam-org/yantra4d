@@ -776,7 +776,7 @@ describe('Viewer', () => {
     it.each([
       ['wireframe', { wireframe: true }],
       ['ghosting', { assemblyActive: true, visibleParts: ['cover'] }],
-      ['the stress map', { stressData: { max: 1 } }],
+      ['the stress map', { stressData: { min: 0, max: 1, parts: {} } }],
     ])('steps aside for %s', (_, props) => {
       show(props)
       expect(mockPartMaterial).not.toHaveBeenCalled()

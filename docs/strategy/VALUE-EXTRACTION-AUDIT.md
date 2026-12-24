@@ -79,7 +79,7 @@ Recomputed over **626 cartridges** (`docs/commons-catalog.json` `counts.cartridg
 | Cartridges declaring an `animations` block | 41 | 626 | 6.5% | 1 / 326 = 0.3% | +6.2 pp |
 | CDG family keys with ≥1 member in the commons | 114 | 117 | 97.4% | 55 / 61 = 90.2% | +7.3 pp |
 | Cartridges resolving to ≥1 CDG standard family | 231 | 626 | 36.9% | ~98 / 326 = 30.1% | +6.8 pp |
-| Studio strings translated across de/fr/pt/zh | 2636 | 2636 | 100.0% | ~992 / 1308 = 75.8% | +24.2 pp |
+| Studio strings translated across de/fr/pt/zh | 2676 | 2676 | 100.0% | ~992 / 1308 = 75.8% | +24.2 pp |
 | Studio locale files carrying the full key set | 6 | 6 | 100.0% | 6 / 6 = 100.0% | +0.0 pp |
 | Dual-engine cartridges (CadQuery B-Rep + OpenSCAD CSG) | 20 | 626 | 3.2% | — | new in 2026-09 |
 | Cartridges declaring ≥1 CDG interface | 540 | 626 | 86.3% | — | new in 2026-09 |

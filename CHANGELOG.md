@@ -841,6 +841,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     missing it goes to the server; before, only the second render did.
   - `fasteners` and `framing-hyperobject` still need the server: they include a file from
     another project's folder, which the browser is not sent.
+- **Stress Map and Parameter Estimate Work** (2026-12-24). The two buttons over the viewer did
+  nothing: each called a function that does not exist before it asked the server. Behind that, the
+  request carried no usable sign-in, a parameter estimate was lost whenever the next request reached
+  another API process (9 of 12 checks in a local run with four), and the stress values never matched
+  the drawn model. Now the stress map colours the parts on screen, on one scale, until it is hidden or
+  the model changes. The parameter estimate moves its slider, says what it changed, and Undo goes back.
+  Both show that they are working without touching the render's own progress. Both are Pro features:
+  other plans see a lock and the upgrade prompt, and a refusal or error shows a message. The
+  stress endpoint accepts `mesh_files`, the renders to read. CI's type check now covers the project
+  contexts, where it would have found the missing function. See docs/guides/physics-simulation.md.
 - **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
   offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
   and the API looked for it one folder too high there. The folder is now in the image and its

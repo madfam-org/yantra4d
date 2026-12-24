@@ -86,7 +86,9 @@ Background task runner (background threads; a Celery GPU queue is roadmap). `con
 
 ### `apps/api/tasks/optimization_tasks.py`
 
-Background task runner for the heuristic parameter estimate. Runs 15 generations and logs one line per generation (`Gen 05 | blade_thickness=2.6 -> heuristic score 31.996 (best 29.638)`). Every job carries `method: "heuristic"` and `approximation: true`. On success it writes `best_params` to the job store for the Studio to apply.
+Background task runner for the heuristic parameter estimate. Runs 15 generations and logs one line per generation (`Gen 05 | blade_thickness=2.6 -> heuristic score 31.996 (best 29.638)`). Every job carries `method: "heuristic"` and `approximation: true`. On success it writes `best_params` to the job record for the Studio to apply.
+
+The API runs several gunicorn worker processes and a poll can reach any of them, so each record is also written to Redis (`yantra4d:parameter-estimate:<job_id>`, kept for one hour): before the job id is answered, on each generation and at the end. Without Redis the record stays in the process that started the job, which is enough for one worker. `simulation_tasks.py` still keeps its jobs in one process; that has to change before a physics solver is registered.
 
 ---
 
@@ -175,7 +177,7 @@ GET /api/projects/:slug/simulate/optimize/:job_id
 }
 ```
 
-`current_sigma` is a deprecated alias of `current_score`, kept for one release; both hold a heuristic score, not a stress. On `status == "success"`, `best_params` holds the parameters the heuristic settled on: an estimate, not an optimized design. The Studio applies them with `setParams(best_params)` and regenerates the model; the change can be undone.
+`current_sigma` is a deprecated alias of `current_score`, kept for one release; both hold a heuristic score, not a stress. On `status == "success"`, `best_params` holds the parameters the heuristic settled on: an estimate, not an optimized design.
 
 ### Stress Estimate
 
@@ -186,7 +188,7 @@ Content-Type: application/json
 { "force_x": 0.0, "force_y": -50.0, "force_z": 0.0 }
 ```
 
-**Response** `200` (`409` when the project has no rendered mesh; fields inside `simulation` other than `summary` are left out here):
+Without `mesh_files` this reads the newest rendered mesh of the project, whoever rendered it. **Response** `200` (`409` when the project has no rendered mesh; fields inside `simulation` other than `summary` are left out here):
 ```json
 {
   "status": "success",
@@ -199,28 +201,51 @@ Content-Type: application/json
 }
 ```
 
+To get the model a visitor is looking at, name its files: `mesh_files` lists 1 to 32 of them, each the part of the render's URL after `/static/`. The answer then has one entry per file, in the same order, instead of `mesh_file` and `simulation`:
+
+```json
+{
+  "status": "success",
+  "method": "geometry_proxy",
+  "approximation": true,
+  "project": "slug",
+  "meshes": [{ "mesh_file": "<file>", "simulation": { "points": [[0, 0, 0]], "stresses": [40.0], "min": 40.0, "max": 40.0 } }],
+  "force_vector": { "x": 0.0, "y": -50.0, "z": 0.0 }
+}
+```
+
+`400` when a name is not a render of this project, `403` when it is a private project's and the caller may not read it, `409` when the server no longer has the file.
+
 The stress field is computed from the mesh geometry and the force vector. It is an estimate, not a finite-element solve.
+
+### Refusals
+
+All three endpoints answer `403` with `error_code: "requires_pro_tier_or_above"` below the pro tier, signed in or not. Stress and parameter estimates are limited to 20 an hour each (`429`).
 
 ---
 
 ## Frontend Integration
 
-State is managed in `ProjectProvider.tsx`:
+**The two estimates** live in `apps/studio/src/hooks/project/useSimulationEstimates.ts`, which `ProjectProvider` spreads into its context. `components/studio/EstimateTools.tsx` draws the buttons.
 
-| State Variable | Type | Description |
+| Context value | Type | Description |
 |---|---|---|
-| `physicsJobId` | `string \| null` | Active simulation job ID |
-| `physicsProgress` | `number` | 0–100 completion percentage |
-| `physicsFrames` | `boolean[] \| null` | Frames of a finished job |
-| `physicsUnavailable` | `boolean` | `true` once the API answered `physics_solver_unavailable`; the physics button stays disabled and shows the reason |
-| `stressData` | `object \| null` | The stress estimate shown as a heatmap |
-| `optimizationJobId` | `string \| null` | Active parameter estimate job ID |
-| `optimizationProgress` | `number` | 0–100 completion percentage |
-| `optimizationLogs` | `string[]` | Live generation log lines |
+| `estimatesLocked` | `boolean` | The visitor's plan has no estimates: the buttons show a lock and open the upgrade prompt |
+| `stressPending` | `boolean` | A stress request is running |
+| `stressMap` | `StressMap \| null` | One field per part on a shared scale, drawn by `components/viewer/StressMesh.tsx` |
+| `showStressMap()`, `hideStressMap()` | | Request the map for the parts on the stage; take it off again |
+| `parameterEstimate` | `{ progress, logs } \| null` | The running estimate |
+| `runParameterEstimate()` | | Start one |
 
-Handlers: `handleRunPhysics()`, `handleRunFEA()` (the stress estimate; the name predates the relabel) and `handleOptimizeTopology()` (the heuristic parameter estimate). The Studio labels the stress map and the parameter search as estimates in all six locales (`sim.*` keys).
+- **They have their own busy states and never touch `loading`.** That belongs to `useRender`: an estimate must not hide, start or end a render.
+- **The stress map belongs to the parts it was computed from.** A new render drops it and cancels a request still running. `lib/stressMap.ts` matches each value to the drawn vertices by exact position, because the viewer and the API read the same file; a mesh with a vertex that has no value is left as it is, not painted in part.
+- **A model rendered in the browser has no file on the server**, so the stress button says how to render it there.
+- **The parameter estimate sends the numeric sliders of the current mode**, polls every 750 ms for up to 30 s, and puts changed values on their sliders (within range, on a step). The Studio then renders as after any change, and Undo goes back.
+- A `403` opens the upgrade prompt. A missing render (`409`), the hourly limit (`429`) and any other failure each show a message (`sim.error_*`).
 
-Polling interval: **1500ms** via `setInterval` / `useEffect` cleanup.
+**Physics** is in `ProjectProvider.tsx`: `physicsJobId`, `physicsProgress`, `physicsFrames`, `physicsUnavailable` (`true` once the API answered `physics_solver_unavailable`) and `handleRunPhysics()`, polled every 1500 ms. The Studio does not show the button while `PHYSICS_OFFERED` is `false`.
+
+The Studio labels the stress map and the parameter search as estimates in all six locales (`sim.*` keys).
 
 ---
 

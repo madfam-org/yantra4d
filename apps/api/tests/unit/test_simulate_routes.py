@@ -154,3 +154,77 @@ def test_stress_is_labelled_a_geometry_estimate(client, monkeypatch):
     assert body["method"] == "geometry_proxy"
     assert body["approximation"] is True
     assert body["simulation"]["summary"]["schema_version"] == "stress_proxy_v1"
+
+
+def _store_render(name, size=10.0):
+    """Leave a real box mesh in the artifact store under a render's name."""
+    import trimesh
+
+    from services.storage import get_artifact_store
+    get_artifact_store().put_bytes(name, trimesh.creation.box([size] * 3).export(file_type="stl"))
+
+
+@pytest.fixture
+def artifact_store(tmp_path):
+    from services.storage import set_artifact_store
+    from services.storage.fs import FilesystemArtifactStore
+    root = tmp_path / "artifacts"
+    root.mkdir()
+    set_artifact_store(FilesystemArtifactStore(root))
+    yield
+    set_artifact_store(None)
+
+
+def test_stress_answers_one_field_per_named_render(client, artifact_store):
+    """The Studio names the parts on its stage, so another part's newer render is not used."""
+    _store_render(f"{SLUG}_preview_aaaa_body.stl")
+    _store_render(f"{SLUG}_preview_aaaa_lid.stl", size=4.0)
+    _store_render(f"{SLUG}_preview_bbbb_other.stl", size=99.0)
+    names = [f"{SLUG}_preview_aaaa_body.stl", f"{SLUG}_preview_aaaa_lid.stl"]
+
+    res = client.post(f"/api/projects/{SLUG}/simulate/stress", json={"mesh_files": names})
+
+    assert res.status_code == 200
+    body = res.get_json()
+    assert [m["mesh_file"] for m in body["meshes"]] == names
+    assert "simulation" not in body
+    for mesh, half in zip(body["meshes"], (5.0, 2.0), strict=True):
+        field = mesh["simulation"]
+        assert len(field["stresses"]) == len(field["points"]) == 8
+        assert {abs(c) for point in field["points"] for c in point} == {half}
+
+
+@pytest.mark.parametrize("mesh_files", [
+    [],
+    "sim-test_preview_aaaa_body.stl",
+    [None],
+    ["../sim-test_preview_aaaa_body.stl"],
+    ["another-project_preview_aaaa_body.stl"],
+    [f"{SLUG}_preview_aaaa_body.stl.variables.json"],
+    [f"{SLUG}_preview_aaaa_body.stl"] * 33,
+])
+def test_stress_refuses_a_name_that_is_not_a_render_of_the_project(client, artifact_store, mesh_files):
+    _store_render(f"{SLUG}_preview_aaaa_body.stl")
+    res = client.post(f"/api/projects/{SLUG}/simulate/stress", json={"mesh_files": mesh_files})
+    assert res.status_code == 400
+
+
+def test_stress_on_a_render_that_was_removed_is_409(client, artifact_store):
+    _store_render(f"{SLUG}_preview_aaaa_body.stl")
+    names = [f"{SLUG}_preview_aaaa_body.stl", f"{SLUG}_preview_gone_lid.stl"]
+    res = client.post(f"/api/projects/{SLUG}/simulate/stress", json={"mesh_files": names})
+    assert res.status_code == 409
+
+
+def test_stress_never_reads_a_private_projects_render(client, artifact_store, monkeypatch):
+    """`<slug>_preview_secret` is a valid slug too, and its renders start with our prefix."""
+    from services.core import project_access
+    private = f"{SLUG}_preview_secret"
+    monkeypatch.setattr(project_access, "_private_and_manifest", lambda slug: (slug == private, {}))
+    monkeypatch.setattr(project_access, "can_view_project", lambda slug, *a, **k: slug != private)
+    name = f"{private}_preview_aaaa_body.stl"
+    _store_render(name)
+
+    res = client.post(f"/api/projects/{SLUG}/simulate/stress", json={"mesh_files": [name]})
+    assert res.status_code == 403
+    assert "meshes" not in res.get_json()

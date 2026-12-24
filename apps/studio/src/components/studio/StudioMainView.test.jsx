@@ -290,7 +290,7 @@ describe('StudioMainView', () => {
   // --- Manifest-driven branches -------------------------------------------
   // baseContext leaves manifest, printEstimate and the job ids empty, so the
   // part-count computation, welcome overlay, estimate strip and the physics and
-  // optimization badges were all unreachable.
+  // estimate controls were all unreachable.
 
   const withContext = (patch) => {
     useProject.mockReturnValue({ ...baseContext, ...patch })
@@ -432,9 +432,7 @@ describe('StudioMainView', () => {
       mode: 'full',
       parts: [{ type: 'body' }],
       loading: false,
-      optimizationJobId: 'opt-1',
-      optimizationProgress: 30,
-      optimizationLogs: ['seeding', 'iteration 1'],
+      parameterEstimate: { progress: 30, logs: ['seeding', 'iteration 1'] },
     })
     render(<StudioMainView />)
     expect(document.body.textContent).toContain('iteration 1')

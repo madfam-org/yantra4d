@@ -16,6 +16,7 @@ import SceneController, { type SceneControllerHandle } from './SceneController'
 import SceneEnvironment from './SceneEnvironment'
 import NumberedAxes from './NumberedAxes'
 import AnimatedGrid from './AnimatedGrid'
+import StressMesh from './StressMesh'
 import { computeCentroid } from '../../lib/printEstimator'
 import { meshVolumeMm3, meshBoundingBox, cachedGeomCoreMetrics, prefetchGeomCoreMetrics } from '../../lib/meshMetrics'
 import { isGeomCoreBrowserEnabled } from '../../lib/geomCoreBrowser'
@@ -27,6 +28,7 @@ import ParameterPreviewOverlay from './ParameterPreviewOverlay'
 import AsyncEdges from './AsyncEdges'
 import PartMaterial from './PartMaterial'
 import ViewerPerformance, { CompileGate, InvalidateOnCommit, KeepRendering } from './ViewerPerformance'
+import { stressColours, type StressMap } from '../../lib/stressMap'
 import { MAX_DPR, useRenderScale } from '../../lib/viewerQuality'
 import type { GhostVariants } from './GhostGeometryOverlay'
 import { partGrain, type LookGrain, type MaterialLook } from '../../lib/materialLooks'
@@ -151,7 +153,7 @@ interface ModelProps {
     onGeometryRemove?: (partType: string) => void
     highlightMode: HighlightMode
     isDark: boolean
-    stressData?: Record<string, unknown> | null
+    stressData?: StressMap | null
     physicsFrames?: boolean[] | null
     /** The GLB is meshopt-compressed (the landing's prerendered previews). */
     meshopt?: boolean
@@ -178,47 +180,24 @@ const Model = ({ url, isGlb, partType, color, wireframe, look, grain, onGeometry
         }
     }, [geom, partType, onGeometry, onGeometryRemove])
 
+    const stressField = stressData?.parts[partType]
+    const stressPaint = useMemo(
+        () => (geom && stressData && stressField ? stressColours(geom, stressField, stressData.min, stressData.max) : null),
+        [geom, stressData, stressField],
+    )
+
     // Apply the React-driven UI colors to native GLTF/GLB scenes.
     // The backend `stl_to_glb` optimizer generates default grey materials,
     // so we must traverse and inject the correct dynamic part color here.
     // If the GLB contains vertex colors (from 3MF color pipeline), those
     // are preserved and vertex color rendering is enabled.
     useEffect(() => {
-        // Inject FEA heatmap if stressData exists matching this mesh part
-        // (Assuming stressData returns a monolithic array that matches our vertices,
-        // or for foundation demo we apply the vertex color generation globally)
-        let hasFEAVertexColors = false
-        if (stressData && stressData.stresses && geom) {
-            const stresses = stressData.stresses as number[]
-            const posAttr = geom.attributes.position
-            // Ensure safe mapping bounds (for foundation visualization)
-            if (posAttr && stresses.length >= posAttr.count) {
-                const colors = new Float32Array(posAttr.count * 3)
-                const colorObj = new THREE.Color()
-                const maxStress = (stressData.max as number) || 1
-                const minStress = (stressData.min as number) || 0
-                
-                for (let i = 0; i < posAttr.count; i++) {
-                    const s = stresses[i]
-                    const norm = Math.max(0, Math.min(1, (s - minStress) / (maxStress - minStress || 1)))
-                    const hue = 0.66 * (1.0 - norm) 
-                    colorObj.setHSL(hue, 1.0, 0.5)
-                    colors[i * 3] = colorObj.r
-                    colors[i * 3 + 1] = colorObj.g
-                    colors[i * 3 + 2] = colorObj.b
-                }
-                
-                geom.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-                hasFEAVertexColors = true
-            }
-        }
-
         if (gltfScene && color) {
             gltfScene.traverse((child) => {
                 const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
                 if (mesh.isMesh && mesh.material) {
                     // Check if mesh has vertex colors from the 3MF→GLB color pipeline
-                    const hasVertexColors = hasFEAVertexColors || mesh.geometry?.attributes?.color != null
+                    const hasVertexColors = mesh.geometry?.attributes?.color != null
 
                     if (hasVertexColors) {
                         // GLB has per-vertex colors — enable vertex color rendering
@@ -238,7 +217,7 @@ const Model = ({ url, isGlb, partType, color, wireframe, look, grain, onGeometry
                 }
             })
         }
-    }, [gltfScene, geom, color, highlightMode, stressData])
+    }, [gltfScene, color, highlightMode])
 
     // Colours the mesh brought with it (a 3MF's) win over the part's one colour. Asked of the
     // loaded scene, not of the merged geometry: the stress map writes its own colours there.
@@ -252,6 +231,15 @@ const Model = ({ url, isGlb, partType, color, wireframe, look, grain, onGeometry
 
     // highlightMode: 'normal' | 'highlight' | 'ghost' | 'hidden' | 'preview'
     if (highlightMode === 'hidden') return null
+    // The stress map takes the place of the part's own surface, whatever that is.
+    if (geom && stressPaint && highlightMode !== 'ghost') {
+        return (
+            <CompileGate signature={`stress-${geom.uuid}`}>
+                <StressMesh geometry={geom} colours={stressPaint} wireframe={wireframe} />
+                <AsyncEdges geometry={geom} threshold={creaseAngleDeg} color={isDark ? "#ffffff" : "#18181b"} />
+            </CompileGate>
+        )
+    }
     if (!geom) return null
 
     const clear = look === 'clear'
@@ -450,7 +438,7 @@ interface ViewerProps {
     overhangData?: OverhangData | null
     formatDimension?: ((value: number, decimals?: number) => string) | null
     unit?: string
-    stressData?: Record<string, unknown> | null
+    stressData?: StressMap | null
     physicsFrames?: boolean[] | null
     /**
      * A prerendered GLB of the cartridge's default configuration, shown only

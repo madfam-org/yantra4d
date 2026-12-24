@@ -817,6 +817,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Render cancelled", with the new render still running. The same happened to a render
   started within half a second of the previous one finishing. A replaced render now
   changes nothing on the page, and Cancel stops the one that is running.
+- **The Model on Screen Belongs to the Selected Settings** — changing a setting and then
+  changing it back while the new render ran brought the first model back at once, but the
+  render still put its own on screen when it finished: the settings said one size and the
+  model was another, and a download could save it. The same happened when switching to a
+  mode that waits for Generate. A render that finishes for other settings is now kept in
+  memory and shown when they are selected again, without rendering twice.
 - **Opening a Project No Longer Spends a Free Render** — the Studio renders by itself when a
   project opens, except with an engine that counts against a free plan's daily renders. It
   decided that before it knew the plan: when the plan's limits answered slowly, the render

@@ -143,6 +143,12 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
    */
   const activeTargetRef = useRef<RenderCancelTarget | null>(null)
 
+  /** The settings selected now. A render's own are the ones it started with. */
+  const selectedRef = useRef({ mode, key: getCacheKey(mode, params) })
+  useEffect(() => {
+    selectedRef.current = { mode, key: getCacheKey(mode, params) }
+  }, [mode, params, getCacheKey])
+
   /** Evict a specific key from the L1 in-memory cache. Called externally when blobs are revoked. */
   const evictCache = useCallback((key: string) => {
     delete partsCacheRef.current[key]
@@ -322,8 +328,16 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
       })
       if (!isCurrent()) return
 
-      setParts(result as unknown as RenderPart[])
       partsCacheRef.current[cacheKey] = result as unknown as RenderPart[]
+      // The settings may have moved on without starting a render: back to a
+      // model the page still holds, or to a mode that waits for Generate. This
+      // result would then stand under settings it was not made for, so it only
+      // stays in the cache, ready for when its own are selected again. It is not
+      // stopped earlier: a free tier's daily render is spent either way.
+      const selected = selectedRef.current
+      const belongsOnStage = selected.key === cacheKey
+        || (selected.mode === mode && !partsCacheRef.current[selected.key])
+      if (belongsOnStage) setParts(result as unknown as RenderPart[])
       setProgress(100)
       setLogs(prev => prev + `\n${t("log.gen_stl")}`)
 

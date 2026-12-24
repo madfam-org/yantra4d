@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useProjectParams } from './useProjectParams'
+import { useLocalStoragePersistence } from '../system/useLocalStoragePersistence'
 
 // Mock all dependencies to isolate the hook logic
 vi.mock('react-router-dom', () => ({
@@ -354,6 +355,33 @@ describe('useProjectParams', () => {
       result.current.setColors({ cup: '#ff0000' })
     })
     expect(result.current.colors).toEqual({ cup: '#ff0000' })
+  })
+
+  describe('looks', () => {
+    const lastSaved = () => useLocalStoragePersistence.mock.calls.filter(([key]) => key === 'slug-looks').at(-1)[1]
+    beforeEach(() => { mockManifest.parts = [{ id: 'cover', glass: true }, { id: 'body' }] })
+    afterEach(() => { delete mockManifest.parts; localStorage.removeItem('slug-looks') })
+
+    it('opens with the default looks and saves none of them', () => {
+      const { result } = renderHook(() => useProjectParams({ viewerRef: {} }))
+      expect(result.current.looks).toEqual({ cover: 'clear' })
+      expect(lastSaved()).toEqual({})
+    })
+
+    it('puts a choice over the default, saves only the choice, and goes back when it is cleared', () => {
+      const { result } = renderHook(() => useProjectParams({ viewerRef: {} }))
+      act(() => { result.current.setLooks(prev => ({ ...prev, cover: 'wood' })) })
+      expect(result.current.looks).toEqual({ cover: 'wood' })
+      expect(lastSaved()).toEqual({ cover: 'wood' })
+      act(() => { result.current.setLooks({}) })
+      expect(result.current.looks).toEqual({ cover: 'clear' })
+    })
+
+    it('reads saved choices back and drops a look this build does not have', () => {
+      localStorage.setItem('slug-looks', JSON.stringify({ body: 'metal', cover: 'lava' }))
+      const { result } = renderHook(() => useProjectParams({ viewerRef: {} }))
+      expect(result.current.looks).toEqual({ cover: 'clear', body: 'metal' })
+    })
   })
 
   it('setLogs updates log state', () => {

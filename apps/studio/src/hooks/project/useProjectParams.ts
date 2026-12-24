@@ -18,6 +18,7 @@ import { useParameterPreviewCache } from '../render/useParameterPreviewCache'
 import { backgroundRendersAllowed } from '../../lib/serverRenderBudget'
 import { useTier } from '../system/useTier'
 import { sourceRevision } from '../../services/cache/sourceRevision'
+import { defaultLooks, parseSavedLooks, type MaterialLook } from '../../lib/materialLooks'
 
 const RENDER_DEBOUNCE_MS = 500
 
@@ -170,6 +171,14 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     ...defaultColors,
     ...(isHardReload ? {} : safeParse<Record<string, unknown>>(`${projectSlug}-colors`, {}))
   }))
+  // Only what the visitor chose is kept, so a cartridge that gains or changes a default
+  // look later still shows it to people who have been here before.
+  const [chosenLooks, setLooks] = useState<Record<string, MaterialLook>>(() =>
+    isHardReload ? {} : parseSavedLooks(safeParse<unknown>(`${projectSlug}-looks`, {})))
+  const looks = useMemo(
+    () => ({ ...defaultLooks(projectSlug, manifest.parts), ...chosenLooks }),
+    [projectSlug, manifest.parts, chosenLooks],
+  )
   const [activePresetId, setActivePresetId] = useState<string | null>(() => (initialHash.preset as Preset)?.id || presets[0]?.id || null)
   const [gridPresetId, setGridPresetId] = useState<string | undefined>(
     (manifest.grid_presets?.default as string | undefined) || Object.keys(manifest.grid_presets || {}).find(k => k !== 'default')
@@ -329,6 +338,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   // Persistence
   useLocalStoragePersistence(`${projectSlug}-params`, params)
   useLocalStoragePersistence(`${projectSlug}-colors`, colors)
+  useLocalStoragePersistence(`${projectSlug}-looks`, chosenLooks)
   useLocalStoragePersistence(`${projectSlug}-mode`, mode, { debounce: 0 })
   useLocalStoragePersistence(`${projectSlug}-preset`, activePresetId, { debounce: 0 })
 
@@ -511,7 +521,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     getDefaultParams, getDefaultColors,
     // Mode & params
     mode, setMode, params, setParams,
-    colors, setColors,
+    colors, setColors, looks, setLooks,
     wireframe, setWireframe,
     boundingBox, setBoundingBox,
     animating, setAnimating,

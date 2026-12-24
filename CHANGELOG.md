@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] — Sprints 13–15
 
 ### Added
+- **Material looks in the Studio viewer, first version** (2026-12-24). A part can be drawn as printed
+  plastic (matte or glossy, with layer lines), brushed metal, wood, glass or acrylic, or fabric,
+  tinted by its colour. View → Color and finish has a finish beside each part's colour; the choice is
+  saved per project like the colour, and Reset to Defaults clears it. Four pilots open with looks
+  (`framing-hyperobject`, `extrusion-hyperobject`, `tpu-pleat-panel`, `gridfinity`); every other
+  cartridge opens as before. Patterns are computed in the shader, so there are no image files.
+  Parts marked `glass: true` use the new clear look, which halves GPU time per frame on
+  `custom-msh` (6.3 to 3.0 ms). See docs/architecture/material-looks.md, which also proposes the
+  manifest field and how the rest of the Commons could get defaults.
 - **The `music` domain** (2026-12-19), in step with hyperobjects-spec 0.25.0: the manifest
   schema accepts it, and the Studio filter, the landing cards, the placeholder tiles and the
   guides name it. On the landing, `music` cartridges file under the mechanical category.

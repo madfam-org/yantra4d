@@ -57,6 +57,12 @@ interface Preset {
     [key: string]: unknown
 }
 
+/**
+ * Widgets with a control of their own below. The manifest schema allows more;
+ * a setting that asks for one of those gets the ordinary control for its type.
+ */
+const DRAWN_WIDGETS = new Set(['color', 'color-gradient', 'component-picker', 'tpms-topology'])
+
 interface ManifestParam {
     id: string
     type: string
@@ -301,14 +307,19 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
     }
 
     const parametersForMode = (getParametersForMode(mode) as ManifestParam[]).filter(p => !p.hidden)
-    const sliders = parametersForMode.filter(p => p.type === 'slider' && !p.widget)
-    const textInputs = parametersForMode.filter(p => p.type === 'text' && !p.widget)
+    // The implicit engine reads `topology_type` by name and as 0, 1 or 2
+    // (apps/api/services/core/implicit_engine.py), whatever widget is declared.
+    const isTopology = (p: ManifestParam) => p.widget?.type === 'tpms-topology'
+        || (p.id === 'topology_type' && manifest.project.engine === 'implicit')
+    const hasOwnWidget = (p: ManifestParam) => isTopology(p) || DRAWN_WIDGETS.has(p.widget?.type ?? '')
+    const sliders = parametersForMode.filter(p => p.type === 'slider' && !hasOwnWidget(p))
+    const textInputs = parametersForMode.filter(p => p.type === 'text' && !hasOwnWidget(p))
     const checkboxes = parametersForMode.filter(p => p.type === 'checkbox')
     const selectParams = parametersForMode.filter(p => p.type === 'select')
     const colorWidgetParams = parametersForMode.filter(p => p.widget?.type === 'color')
     const gradientParams = parametersForMode.filter(p => p.widget?.type === 'color-gradient')
     const componentPickers = parametersForMode.filter(p => p.widget?.type === 'component-picker')
-    const tpmsControls = parametersForMode.filter(p => p.widget?.type === 'tpms-topology')
+    const tpmsControls = parametersForMode.filter(isTopology)
     const visibilityCheckboxes = checkboxes.filter(p => p.group === 'visibility')
     const otherCheckboxes = checkboxes.filter(p => p.group !== 'visibility')
 

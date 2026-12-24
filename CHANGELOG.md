@@ -820,6 +820,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The Lattice Project Names Its Own Engine** — the Studio said the implicit lattice project ran
+  on the "CadQuery engine" and held its renders back as if they counted against the free daily
+  CadQuery renders. It read the project's engine from a field the API does not send; it now
+  reads `project.engine` too, as the server does.
 - **Previews No Longer Show Their Triangles** — a project opens on a ready-made preview, with
   every piece of an assembly in one mesh. Where two pieces share a face, the outline drew
   every triangle in it as white lines across flat faces: 81% of the outline of
@@ -865,6 +869,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   because it changes nothing in the model, but the Studio ignored the mark and showed it
   beside its own material picker. A hidden setting now has no control in the Studio, as on
   the storefront; its value is still sent with a render.
+- **The Lattice Type Can Be Chosen** — `implicit-lattice-hyperobject` renders as a gyroid,
+  diamond or Schwarz P lattice, but the Studio showed no control for it: the manifest asks
+  for a `custom` widget, and a setting with a widget the Studio cannot draw was left out
+  without a word. The three types now have their own buttons, in all six languages, and any
+  other such setting gets the ordinary control for its type.
 - **The Opening View and the Size Count Every Piece** — after a render of several pieces the
   Studio took its opening view and the "Size" in Model Info from the largest piece alone. In
   26 of the 37 cartridges that render several pieces the size was too small, and in 4 the

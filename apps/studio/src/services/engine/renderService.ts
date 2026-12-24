@@ -43,7 +43,7 @@ interface Manifest {
   modes: ModeConfig[]
   parts: PartDef[]
   engine?: string
-  project?: { slug?: string; force_backend?: boolean }
+  project?: { slug?: string; engine?: string; force_backend?: boolean }
   force_backend?: boolean
   /**
    * HARD server pin. Unlike `project.force_backend` — which across the commons

@@ -18,6 +18,12 @@ describe('engineGateFor', () => {
     expect(engineGateFor({ engine: 'implicit' }, null, guest)).toEqual({ allowed: true, engine: 'implicit', feature: null })
   })
 
+  it('does not meter an implicit project as CadQuery', () => {
+    const lattice = { project: { engine: 'implicit' }, modes: [{ id: 'lattice', scad_file: 'lattice.py' }] }
+    expect(engineGateFor(lattice, 'lattice', { ...guest, commons_brep_renders_per_day: 3 }))
+      .toEqual({ allowed: true, engine: 'implicit', feature: null })
+  })
+
   it('allows when the feature is true', () => {
     expect(engineGateFor(gridfinity, 'bin', { cadquery_engine: true }).allowed).toBe(true)
   })

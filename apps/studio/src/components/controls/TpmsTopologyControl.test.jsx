@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { screen, fireEvent } from '@testing-library/react'
+import { renderWithProviders as render } from '../../test/render-with-providers'
 import TpmsTopologyControl from './TpmsTopologyControl'
 
 const defaultProps = {
@@ -23,11 +24,21 @@ describe('TpmsTopologyControl', () => {
     expect(screen.getByText('Schwarz P')).toBeInTheDocument()
   })
 
-  it('renders descriptions for each option', () => {
-    render(<TpmsTopologyControl {...defaultProps} />)
-    expect(screen.getByText('Labyrinthine lattice')).toBeInTheDocument()
-    expect(screen.getByText('High stiffness network')).toBeInTheDocument()
-    expect(screen.getByText('Cubic minimal surface')).toBeInTheDocument()
+  it('describes the chosen option', () => {
+    render(<TpmsTopologyControl {...defaultProps} value={1} />)
+    expect(screen.getByText('High-stiffness network')).toBeInTheDocument()
+    expect(screen.queryByText('Labyrinthine lattice')).not.toBeInTheDocument()
+  })
+
+  it('speaks the language of the Studio', () => {
+    render(<TpmsTopologyControl {...defaultProps} />, { language: 'es' })
+    expect(screen.getByRole('button', { name: 'Diamante' })).toBeInTheDocument()
+    expect(screen.getByText('Retícula laberíntica')).toBeInTheDocument()
+  })
+
+  it('names the group after the label, without the codes a slider needs', () => {
+    render(<TpmsTopologyControl {...defaultProps} getLabel={() => 'Topology: 0=Gyroid, 1=Diamond, 2=Schwarz P'} />)
+    expect(screen.getByRole('group', { name: 'Topology' })).toBeInTheDocument()
   })
 
   it('marks the active option with aria-pressed=true', () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { screen, fireEvent, waitFor } from '@testing-library/react'
+import { within, screen, fireEvent, waitFor } from '@testing-library/react'
 import { axe, toHaveNoViolations } from 'jest-axe'
 import Controls from './Controls'
 import { renderWithProviders } from '../../test/render-with-providers'
@@ -107,6 +107,36 @@ describe('Controls with a setting marked hidden', () => {
     manifestOverride.params = hidden
     renderControls({ params: {}, presets: [] })
     expect(await screen.findByText(/no .*parameters/i)).toBeInTheDocument()
+  })
+})
+
+describe('Controls with a widget from the manifest', () => {
+  const topology = {
+    id: 'topology_type', type: 'slider', widget: { type: 'custom' }, min: 0, max: 2, default: 0,
+    label: { en: 'Topology: 0=Gyroid, 1=Diamond, 2=Schwarz P' },
+  }
+
+  it('offers the lattice types of a project on the implicit engine', async () => {
+    manifestOverride.params = [topology]
+    // As the API sends it: the engine is on the project, not at the top level.
+    manifestOverride.manifest = { project: { slug: 'gridfinity', engine: 'implicit' } }
+    const setParams = vi.fn()
+    renderControls({ params: { topology_type: 0 }, setParams })
+    const group = await screen.findByRole('group', { name: 'Topology' })
+    expect(within(group).getByRole('button', { name: 'Gyroid' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(group).getByRole('button', { name: 'Diamond' }))
+    expect(setParams.mock.calls.at(-1)[0]({ frequency: 5 })).toEqual({ frequency: 5, topology_type: 1 })
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+  })
+
+  it('gives a setting its ordinary control when the Studio cannot draw the widget', async () => {
+    manifestOverride.params = [
+      { ...topology, id: 'twist', label: { en: 'Twist' } },
+      { id: 'motif', type: 'text', widget: { type: 'pattern-selector' }, default: 'dots', label: { en: 'Motif' } },
+    ]
+    renderControls({ params: { twist: 0, motif: 'dots' } })
+    expect(await screen.findByRole('slider', { name: 'Twist' })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('dots')).toBeInTheDocument()
   })
 })
 

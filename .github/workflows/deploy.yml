@@ -900,7 +900,8 @@ jobs:
     name: Post-Deploy Health Check
     runs-on: ${{ vars.DEPLOY_RUNNER_LABEL != '' && vars.DEPLOY_RUNNER_LABEL || (vars.ARC_BOOTSTRAP_COMPLETE == 'true' && 'madfam-runners-blue' || 'ubuntu-24.04') }}
     needs: [commit-digests, build-backend]
-    timeout-minutes: 10
+    # Above the 15 minutes wait_for_render_release.py may wait for a new API.
+    timeout-minutes: 20
     # A skipped build is normal for frontend-only publication.
     if: always() && needs.commit-digests.result == 'success'
     steps:

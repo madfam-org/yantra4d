@@ -42,6 +42,19 @@ def test_rollout_transport_failure_then_old_then_new(monkeypatch, clock):
     assert probe.call_count == 3
 
 
+def test_slowest_rollout_seen_is_accepted(monkeypatch, clock):
+    # Deploy run 51500957759: the new API was seen serving 7.5 minutes in; the check gave up at 6.
+    monkeypatch.setattr(release, "probe", lambda *_: (200, {
+        "status": "healthy", "render_revision": "new" if release.time.monotonic() >= 450 else "old"}))
+    assert release.wait_for_release("https://example.test/ready", "new") == 0
+
+
+def test_job_outlives_the_wait():
+    # Otherwise GitHub cancels the job before the check can say what went wrong.
+    workflow = yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text())
+    assert workflow["jobs"]["verify-deploy"]["timeout-minutes"] * 60 >= release.TIMEOUT + 120
+
+
 def test_frontend_only_publish_checks_availability(monkeypatch, clock):
     monkeypatch.setattr(release, "probe", lambda *_: (200, {"status": "healthy", "render_revision": "old"}))
     assert release.wait_for_release("https://example.test/ready", "") == 0

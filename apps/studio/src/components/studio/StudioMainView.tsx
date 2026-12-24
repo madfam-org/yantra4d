@@ -6,6 +6,7 @@ import WelcomeOverlay from '../feedback/WelcomeOverlay'
 import ShortcutHelpDialog from './ShortcutHelpDialog'
 import ModelInfoPanel from './ModelInfoPanel'
 import SweepStatusChip from './SweepStatusChip'
+import EstimateTools from './EstimateTools'
 import GraphViewFrame from './GraphViewFrame'
 import { modeDeclaresGraph } from '../../services/domain/graphViewService'
 import type { ManifestParameterLike } from '../../lib/graph/graphExpressions'
@@ -116,9 +117,8 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
     overhangData,
     shortcutHelpOpen, setShortcutHelpOpen,
     manifest, projectSlug, getLabel,
-    stressData, stressSimulationActive, handleRunFEA,
+    stressMap,
     physicsOffered, physicsJobId, physicsProgress, physicsFrames, physicsUnavailable, handleRunPhysics,
-    optimizationJobId, optimizationProgress, optimizationLogs, handleOptimizeTopology,
     sweep,
   } = useProject()
 
@@ -263,7 +263,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         environmentPreset={environmentPreset}
         thicknessData={thicknessData}
         overhangData={overhangData}
-        stressData={stressData}
+        stressData={stressMap}
         physicsFrames={physicsFrames}
         formatDimension={formatDim}
         unit={unit}
@@ -280,7 +280,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       {/* Simulation tools. The stress map and the parameter search are
           estimates; physics is offered once the server has a solver. */}
       {mode && parts.length > 0 && !loading && (
-        <div className="absolute bottom-4 left-28 sm:left-32 z-20 flex flex-col gap-2 max-w-[200px]">
+        <div className="absolute bottom-4 left-28 sm:left-32 z-20 flex w-[200px] flex-col gap-2">
           {physicsOffered && (
             <>
               {physicsJobId ? (
@@ -306,36 +306,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
             </>
           )}
 
-          <button
-            type="button"
-            onClick={handleRunFEA}
-            disabled={stressSimulationActive}
-            title={t('sim.stress_note')}
-            className={`min-h-[44px] lg:min-h-9 px-3 py-1.5 text-left text-xs font-medium rounded-md transition-colors ${stressSimulationActive ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted border border-border'}`}
-          >
-            {stressSimulationActive ? t('sim.stress_active') : t('sim.stress_run')}
-          </button>
-
-          {/* Heuristic parameter estimate */}
-          {optimizationJobId ? (
-            <div className="px-3 py-1.5 text-xs font-medium rounded-md bg-card border border-border flex flex-col gap-1 max-w-[200px]">
-              <div>{t('sim.optimize_running', { progress: Math.round(optimizationProgress) })}</div>
-              {optimizationLogs.length > 0 && (
-                <div className="text-xs text-muted-foreground truncate">
-                  {optimizationLogs[optimizationLogs.length - 1]}
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleOptimizeTopology}
-              title={t('sim.optimize_note')}
-              className="min-h-[44px] lg:min-h-9 px-3 py-1.5 text-left text-xs font-medium rounded-md bg-card text-foreground hover:bg-muted border border-border transition-colors"
-            >
-              {t('sim.optimize_run')}
-            </button>
-          )}
+          <EstimateTools />
         </div>
       )}
       {/* The figures describe the configuration; while a sweep frame is on

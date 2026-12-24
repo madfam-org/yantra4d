@@ -15,10 +15,15 @@ from flask import Blueprint, jsonify, request
 import rate_limits
 from extensions import limiter
 from middleware.auth import require_tier
-from services.core.project_access import require_project_access
-from services.engine.render_artifacts import find_latest_render_key
+from services.core.project_access import (
+    artifact_slug_candidates,
+    check_static_artifact_access,
+    require_project_access,
+)
+from services.engine.render_artifacts import MESH_EXTENSIONS, find_latest_render_key
 from services.geometry.stress_analyzer import compute_stress_field
 from services.storage import local_artifact
+from services.storage.base import InvalidArtifactKey, normalize_key
 from tasks.optimization_tasks import METHOD as OPTIMIZE_METHOD
 from tasks.optimization_tasks import get_opt_status, queue_optimization
 from tasks.simulation_tasks import (
@@ -36,6 +41,8 @@ simulate_bp = Blueprint('simulate', __name__)
 
 STRESS_METHOD = "geometry_proxy"
 PHYSICS_SOLVER_UNAVAILABLE = "physics_solver_unavailable"
+#: Meshes one stress request may name. The largest mode in the Commons has 7 parts.
+MAX_STRESS_MESHES = 32
 
 
 def _physics_unavailable_response():
@@ -46,6 +53,31 @@ def _physics_unavailable_response():
     )
 
 
+def _named_mesh_keys(slug: str, mesh_files) -> tuple[list[str], object]:
+    """The store keys a stress request names, or the refusal to answer with.
+
+    A name is the part of a render's URL after ``/static/``. It must be a mesh of
+    *slug*. A slug may itself contain the ``_preview_`` marker, so the name is also
+    held to the rule ``/static`` applies, which checks every project it could be from.
+    """
+    if not isinstance(mesh_files, list) or not 0 < len(mesh_files) <= MAX_STRESS_MESHES:
+        return [], error_response(f"mesh_files must list 1 to {MAX_STRESS_MESHES} render files.", 400)
+
+    keys = []
+    for name in mesh_files:
+        try:
+            key = normalize_key(name)
+        except InvalidArtifactKey:
+            return [], error_response("mesh_files names an invalid render file.", 400)
+        if slug not in artifact_slug_candidates(key) or not key.lower().endswith(MESH_EXTENSIONS):
+            return [], error_response(f"mesh_files names a file that is not a render of '{slug}'.", 400)
+        denied = check_static_artifact_access(key)
+        if denied:
+            return [], denied
+        keys.append(key)
+    return keys, None
+
+
 @simulate_bp.route('/api/projects/<slug>/simulate/stress', methods=['POST'])
 @require_valid_slug
 @require_tier("pro")
@@ -53,13 +85,29 @@ def _physics_unavailable_response():
 @handle_exceptions
 @require_project_access
 def simulate_stress(slug: str):
-    """Estimate a stress field for the latest render from its geometry (not FEA)."""
-    data = request.get_json(silent=True) or {}
-    
-    mesh_key = find_latest_render_key(slug)
-    if mesh_key is None:
-        return error_response(f"No rendered mesh found for project '{slug}'.", 409)
+    """Estimate stress fields from render geometry (not FEA).
 
+    With ``mesh_files`` it answers one field per named render, in ``meshes``: the
+    Studio names the parts on its stage. Without it, it answers the project's
+    latest render in ``simulation``, which may be any one part and may come from
+    another visitor's settings.
+    """
+    data = request.get_json(silent=True) or {}
+
+    mesh_files = data.get("mesh_files")
+    if mesh_files is not None:
+        mesh_keys, refusal = _named_mesh_keys(slug, mesh_files)
+        if refusal:
+            return refusal
+    else:
+        latest = find_latest_render_key(slug)
+        mesh_keys = [latest] if latest is not None else []
+
+    no_mesh = f"No rendered mesh found for project '{slug}'."
+    if not mesh_keys:
+        return error_response(no_mesh, 409)
+
+    fields = []
     try:
         force_x = data.get("force_x", 0.0)
         force_y = data.get("force_y", -10.0)
@@ -67,31 +115,39 @@ def simulate_stress(slug: str):
 
         # The solver reads a mesh file; `local_artifact` provides one on either
         # backend — the artifact itself on disk, a temporary copy from a bucket.
-        with local_artifact(mesh_key) as mesh_path:
-            if mesh_path is None:
-                return error_response(f"No rendered mesh found for project '{slug}'.", 409)
-            result = compute_stress_field(
-                str(mesh_path), force_vector=(force_x, force_y, force_z)
-            )
+        for mesh_key in mesh_keys:
+            with local_artifact(mesh_key) as mesh_path:
+                if mesh_path is None:
+                    return error_response(no_mesh, 409)
+                fields.append(compute_stress_field(
+                    str(mesh_path), force_vector=(force_x, force_y, force_z)
+                ))
     except FileNotFoundError:
         return error_response("Render file disappeared during the stress estimate", 404)
     except Exception as e:
         logger.exception("Stress estimate failed for %s", slug)
         return error_response(f"Stress estimate failed: {e!s}", 500)
 
-    return jsonify({
+    body = {
         "status": "success",
         "method": STRESS_METHOD,
         "approximation": True,
         "project": slug,
-        "mesh_file": mesh_key.rsplit("/", 1)[-1],
-        "simulation": result,
         "force_vector": {
             "x": force_x,
             "y": force_y,
             "z": force_z,
         },
-    })
+    }
+    if mesh_files is not None:
+        body["meshes"] = [
+            {"mesh_file": key, "simulation": field}
+            for key, field in zip(mesh_keys, fields, strict=True)
+        ]
+    else:
+        body["mesh_file"] = mesh_keys[0].rsplit("/", 1)[-1]
+        body["simulation"] = fields[0]
+    return jsonify(body)
 
 @simulate_bp.route('/api/projects/<slug>/simulate/physics', methods=['POST'])
 @require_valid_slug

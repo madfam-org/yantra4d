@@ -113,3 +113,71 @@ class TestOptimizationTasks:
         assert j1 != j2
         assert get_opt_status(j1)["slug"] == "proj-a"
         assert get_opt_status(j2)["slug"] == "proj-b"
+
+
+# ─── Jobs across API processes ────────────────────────────────────────────────
+
+class _SharedRedis:
+    """The two commands the job store uses, kept in a dict every "process" sees."""
+
+    def __init__(self):
+        self.data = {}
+
+    def set(self, key, value, ex):
+        assert ex > 0
+        self.data[key] = value.encode()
+
+    def get(self, key):
+        return self.data.get(key)
+
+
+class _BrokenRedis:
+    def __init__(self):
+        self.calls = 0
+
+    def set(self, *_args, **_kwargs):
+        import redis
+        self.calls += 1
+        raise redis.ConnectionError("down")
+
+    get = set
+
+
+class TestJobsAcrossProcesses:
+    def _finished_job(self, tasks):
+        job_id = tasks.queue_optimization("demo", {"blade_thickness": 2.0})
+        deadline = time.time() + 10
+        while tasks.get_opt_status(job_id)["status"] != "success" and time.time() < deadline:
+            time.sleep(0.05)
+        return job_id
+
+    def test_a_process_that_did_not_run_the_job_can_report_it(self, monkeypatch):
+        """gunicorn runs several workers; a poll reaches any of them."""
+        from tasks import optimization_tasks as tasks
+        monkeypatch.setattr(tasks, "_redis_client", _SharedRedis())
+        job_id = self._finished_job(tasks)
+        here = tasks.get_opt_status(job_id)
+        # The record is written to Redis just after this process marks it finished.
+        time.sleep(0.05)
+
+        monkeypatch.setattr(tasks, "_OPT_JOB_STORE", {})
+        assert tasks.get_opt_status(job_id) == here
+        assert here["status"] == "success"
+
+    def test_the_job_is_shared_before_its_id_is_answered(self, monkeypatch):
+        from tasks import optimization_tasks as tasks
+        shared = _SharedRedis()
+        monkeypatch.setattr(tasks, "_redis_client", shared)
+        monkeypatch.setattr(tasks, "_run_optimizer_loop", lambda *_args: None)
+        job_id = tasks.queue_optimization("demo", {"blade_thickness": 2.0})
+        monkeypatch.setattr(tasks, "_OPT_JOB_STORE", {})
+        assert tasks.get_opt_status(job_id)["status"] == "queued"
+
+    def test_a_redis_outage_leaves_the_job_working_and_is_not_retried_at_once(self, monkeypatch):
+        from tasks import optimization_tasks as tasks
+        broken = _BrokenRedis()
+        monkeypatch.setattr(tasks, "_redis_client", broken)
+        monkeypatch.setattr(tasks, "_redis_retry_at", 0.0)
+        job_id = self._finished_job(tasks)
+        assert tasks.get_opt_status(job_id)["best_params"]["blade_thickness"] > 0
+        assert broken.calls == 1

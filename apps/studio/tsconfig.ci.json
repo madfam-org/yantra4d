@@ -6,7 +6,9 @@
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "src/contexts/project/**/*.tsx",
+    "src/components/studio/EstimateTools.tsx"
   ],
   "exclude": [
     "node_modules",

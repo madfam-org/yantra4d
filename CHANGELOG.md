@@ -811,6 +811,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Stress Map and Parameter Estimate Work** (2026-12-24). The two buttons over the viewer did
+  nothing: each called a function that does not exist before it asked the server. Behind that, the
+  request carried no usable sign-in, a parameter estimate was lost whenever the next request reached
+  another API process (9 of 12 checks in a local run with four), and the stress values never matched
+  the drawn model. Now the stress map colours the parts on screen, on one scale, until it is hidden or
+  the model changes. The parameter estimate moves its slider, says what it changed, and Undo goes back.
+  Both show that they are working without touching the render's own progress. Both are Pro features:
+  other plans see a lock and the upgrade prompt, and a refusal or error shows a message. The
+  stress endpoint accepts `mesh_files`, the renders to read. CI's type check now covers the project
+  contexts, where it would have found the missing function. See docs/guides/physics-simulation.md.
 - **Previews No Longer Show Their Triangles** — a project opens on a ready-made preview, with
   every piece of an assembly in one mesh. Where two pieces share a face, the outline drew
   every triangle in it as white lines across flat faces: 81% of the outline of

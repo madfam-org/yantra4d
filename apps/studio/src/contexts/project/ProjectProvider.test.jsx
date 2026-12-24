@@ -24,17 +24,17 @@ vi.mock('../system/LanguageProvider', () => ({
 }))
 
 vi.mock('../../hooks/project/useProjectParams', () => ({
-  // The job handlers below call setLoading and read parts, so the stub has to
-  // carry them — otherwise handleRunPhysics throws before it reaches fetch.
+  // Only what the real hook returns: this stub once had a setLoading the hook does
+  // not, and hid that the provider's handlers threw on it. The stress map and the
+  // parameter estimate are tested with the real hook, in
+  // components/studio/StudioMainView.estimates.test.jsx.
   useProjectParams: () => ({
     mode: 'cup',
     params: {},
     setParams: vi.fn(),
     colors: {},
     parts: [{ type: 'body', url: 'blob:body' }],
-    setLoading: vi.fn(),
     setLogs: vi.fn(),
-    setParts: vi.fn(),
   }),
 }))
 
@@ -71,8 +71,6 @@ function Capture() {
       data-physics-progress={String(ctx.physicsProgress)}
       data-physics-unavailable={String(ctx.physicsUnavailable)}
       data-physics-offered={String(ctx.physicsOffered)}
-      data-opt-id={String(ctx.optimizationJobId)}
-      data-opt-progress={String(ctx.optimizationProgress)}
     />
   )
 }
@@ -163,8 +161,7 @@ describe('ProjectProvider', () => {
   })
 
   // --- Simulation jobs ------------------------------------------------------
-  // handleRunPhysics and handleOptimizeTopology each start a job and then poll
-  // for it. None of that ran: no test reached the provider at all.
+  // handleRunPhysics starts a job and then polls for it.
 
   const jobState = (attr) => screen.getByTestId('job-state').getAttribute(attr)
 
@@ -228,21 +225,4 @@ describe('ProjectProvider', () => {
     expect(jobState('data-physics-id')).toBe('null')
     spy.mockRestore()
   })
-
-  it('starting a topology optimization records its job id', async () => {
-    mockFetchSequence([{ body: { job_id: 'opt-1' } }])
-    renderProvider()
-
-    await act(async () => { await captured.ctx.handleOptimizeTopology() })
-    expect(jobState('data-opt-id')).toBe('opt-1')
-  })
-
-  it('running the stress estimate records the returned simulation', async () => {
-    mockFetchSequence([{ body: { status: 'success', simulation: { max_stress: 12 } } }])
-    renderProvider()
-
-    await act(async () => { await captured.ctx.handleRunFEA() })
-    expect(captured.ctx.stressData).toMatchObject({ max_stress: 12 })
-  })
 })
-

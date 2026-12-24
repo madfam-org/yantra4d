@@ -3,6 +3,9 @@ import { useProjectParams } from '../../hooks/project/useProjectParams'
 import { useProjectActions } from '../../hooks/project/useProjectActions'
 import { useAssemblyGuide } from '../../hooks/editor/useAssemblyGuide'
 import { useSweepPlayer, type SweepPlayer } from '../../hooks/render/useSweepPlayer'
+import { useSimulationEstimates, type SimulationEstimates } from '../../hooks/project/useSimulationEstimates'
+import { apiFetch } from '../../services/core/apiClient'
+import { getApiBase } from '../../services/core/backendDetection'
 import { useManifest } from './ManifestProvider'
 import { useLanguage } from '../system/LanguageProvider'
 import SplashScreen from '../../components/feedback/SplashScreen'
@@ -27,7 +30,7 @@ interface ViewerRefHandle {
   [key: string]: unknown
 }
 
-export interface ProjectContextValue {
+export interface ProjectContextValue extends SimulationEstimates {
   viewerRef: React.RefObject<ViewerRefHandle | null>
   consoleRef: ProjectParamsReturn['consoleRef']
 
@@ -78,13 +81,6 @@ export interface ProjectContextValue {
   overhangThreshold: ProjectParamsReturn['overhangThreshold']
   setOverhangThreshold: ProjectParamsReturn['setOverhangThreshold']
 
-  // Stress estimate (geometry-derived proxy, not a finite-element solve)
-  stressData: Record<string, unknown> | null
-  setStressData: React.Dispatch<React.SetStateAction<Record<string, unknown> | null>>
-  stressSimulationActive: boolean
-  setStressSimulationActive: React.Dispatch<React.SetStateAction<boolean>>
-  handleRunFEA: () => Promise<void>
-
   // Physics (PPF Contact Solver). Not offered until the server has a solver.
   physicsOffered: boolean
   physicsJobId: string | null
@@ -92,12 +88,6 @@ export interface ProjectContextValue {
   physicsFrames: boolean[] | null
   physicsUnavailable: boolean
   handleRunPhysics: () => Promise<void>
-
-  // Heuristic parameter estimate (no stress solver runs)
-  optimizationJobId: string | null
-  optimizationProgress: number
-  optimizationLogs: string[]
-  handleOptimizeTopology: () => Promise<void>
 
   // Parameter sweep playback (server-rendered frames shown in the viewer)
   sweep: SweepPlayer
@@ -180,7 +170,7 @@ export function useProject(): ProjectContextValue {
 function ProjectProviderContent({ children }: ProjectProviderProps) {
   const viewerRef = useRef<ViewerRefHandle | null>(null)
   const { projectSlug } = useManifest()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
 
   // 1. Core parametric state (mode, params, render loop, etc.)
   const projectParams = useProjectParams({ viewerRef: viewerRef as React.RefObject<never> })
@@ -212,36 +202,17 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
   // playing when the Design tab or the phone's controls sheet unmounts.
   const sweep = useSweepPlayer(projectSlug)
 
-  // 5. Stress estimate: a geometry-derived proxy, not a finite-element solve
-  const [stressData, setStressData] = useState<Record<string, unknown> | null>(null)
-  const [stressSimulationActive, setStressSimulationActive] = useState<boolean>(false)
-
-  const handleRunFEA = async () => {
-    try {
-      projectParams.setLoading(true)
-      const res = await fetch(`/api/projects/${projectSlug}/simulate/stress`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
-        },
-        body: JSON.stringify({ force_y: -50.0 })
-      })
-      const data = await res.json()
-      if (data.status === 'success' && data.simulation) {
-        setStressData(data.simulation)
-        setStressSimulationActive(true)
-      } else {
-        console.error('Stress estimate failed:', data.error)
-        setStressSimulationActive(false)
-        setStressData(null)
-      }
-    } catch (e) {
-      console.error(e)
-    } finally {
-      projectParams.setLoading(false)
-    }
-  }
+  // 5. The stress map and the heuristic parameter estimate
+  const estimates = useSimulationEstimates({
+    projectSlug,
+    mode: projectParams.mode,
+    parts: projectParams.parts,
+    params: projectParams.params,
+    parameters: projectParams.manifest?.parameters ?? [],
+    setParams: projectParams.setParams,
+    labelOf: parameter => projectParams.getLabel(parameter as unknown as Record<string, unknown>, 'label', language) || parameter.id,
+    t,
+  })
 
   // 6. Physics (PPF Contact Solver). The server refuses with
   // `physics_solver_unavailable` until a solver backend is configured; the
@@ -254,8 +225,7 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
   const handleRunPhysics = async () => {
     if (physicsUnavailable) return
     try {
-      projectParams.setLoading(true)
-      const res = await fetch(`/api/projects/${projectSlug}/simulate/physics`, {
+      const res = await apiFetch(`${getApiBase()}/api/projects/${projectSlug}/simulate/physics`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -278,8 +248,6 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
       }
     } catch (e) {
       console.error(e)
-    } finally {
-      projectParams.setLoading(false)
     }
   }
 
@@ -289,7 +257,7 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
 
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/projects/${projectSlug}/simulate/physics/${physicsJobId}`)
+        const res = await apiFetch(`${getApiBase()}/api/projects/${projectSlug}/simulate/physics/${physicsJobId}`)
         const data = await res.json()
         
         if (data.status === 'running') {
@@ -311,73 +279,6 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
 
     return () => clearInterval(interval)
   }, [physicsJobId, projectSlug])
-
-  // 7. Heuristic parameter estimate: a deterministic rule, not an optimization proof
-  const [optimizationJobId, setOptimizationJobId] = useState<string | null>(null)
-  const [optimizationProgress, setOptimizationProgress] = useState<number>(0)
-  const [optimizationLogs, setOptimizationLogs] = useState<string[]>([])
-
-  const handleOptimizeTopology = async () => {
-    try {
-      projectParams.setLoading(true)
-      const res = await fetch(`/api/projects/${projectSlug}/simulate/optimize`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ params: projectParams.params })
-      })
-      const data = await res.json()
-      if (res.ok && data.job_id) {
-        setOptimizationJobId(data.job_id)
-        setOptimizationProgress(0)
-        setOptimizationLogs([])
-      } else {
-        console.error("Failed to start optimization:", data.error)
-      }
-    } catch (e) {
-      console.error(e)
-    } finally {
-      projectParams.setLoading(false)
-    }
-  }
-
-  // Poll for optimization completion
-  useEffect(() => {
-    if (!optimizationJobId) return
-
-    const interval = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/projects/${projectSlug}/simulate/optimize/${optimizationJobId}`)
-        const data = await res.json()
-        
-        if (data.status === 'running') {
-          setOptimizationProgress(data.progress)
-          if (data.logs) setOptimizationLogs(data.logs)
-        } else if (data.status === 'success') {
-          setOptimizationProgress(100)
-          if (data.logs) setOptimizationLogs(data.logs)
-          
-          if (data.best_params) {
-            // Apply the estimate's parameters; the user can undo them
-            projectParams.setParams(data.best_params)
-            setTimeout(() => projectParams.handleGenerate(), 500)
-          }
-
-          setOptimizationJobId(null)
-          clearInterval(interval)
-        } else if (data.status === 'failed') {
-          console.error("Optimization failed:", data.error)
-          setOptimizationJobId(null)
-          clearInterval(interval)
-        }
-      } catch (e) {
-        console.error("Optimization polling fail:", e)
-      }
-    }, 1500)
-
-    return () => clearInterval(interval)
-  }, [optimizationJobId, projectSlug, projectParams])
 
   const value: ProjectContextValue = {
     // Refs
@@ -433,12 +334,8 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
     overhangThreshold: projectParams.overhangThreshold,
     setOverhangThreshold: projectParams.setOverhangThreshold,
 
-    // Stress estimate
-    stressData,
-    setStressData,
-    stressSimulationActive,
-    setStressSimulationActive,
-    handleRunFEA,
+    // Stress map and parameter estimate
+    ...estimates,
 
     // Physics
     physicsOffered: PHYSICS_OFFERED,
@@ -447,12 +344,6 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
     physicsFrames,
     physicsUnavailable,
     handleRunPhysics,
-
-    // Heuristic parameter estimate
-    optimizationJobId,
-    optimizationProgress,
-    optimizationLogs,
-    handleOptimizeTopology,
 
     // Sweep playback
     sweep,

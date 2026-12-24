@@ -41,6 +41,7 @@ class AppConfig:
     MULTI_PROJECT: bool = field(init=False)
     STATIC_DIR: Path = field(init=False)
     FONTS_DIR: Path = field(init=False)
+    BROWSER_FONTS_DIR: Path = field(init=False)
     VERIFY_SCRIPT: Path = field(init=False)
     DATA_DIR: Path = field(init=False)
     ANALYTICS_DB_PATH: Path = field(init=False)
@@ -237,6 +238,9 @@ class AppConfig:
         self.CARTRIDGES_DIRS = cartridge_paths
 
         default_libs = parent / "libs"
+        # `parent` is the repository root in a checkout but `/` in the image, where
+        # this file is /app/backend/config.py. The Dockerfile sets LIBS_DIR and
+        # FONTS_DIR for that reason.
         self.LIBS_DIR = Path(os.getenv("LIBS_DIR", default_libs))
         dotscad_src = default_libs / "dotSCAD" / "src"
         self.OPENSCADPATH = os.getenv(
@@ -257,6 +261,10 @@ class AppConfig:
 
         default_fonts = parent / "libs" / "yantra4d" / "fonts"
         self.FONTS_DIR = Path(os.getenv("FONTS_DIR", default_fonts))
+        # Liberation Sans, which the native binary gets from its operating system
+        # and a browser render has to be sent. It sits next to this file, so its
+        # place is the same in a checkout and in the image.
+        self.BROWSER_FONTS_DIR = self.BASE_DIR / "fonts"
 
         default_verify = self.BASE_DIR / "tests" / "scripts" / "verify_design.py"
         self.VERIFY_SCRIPT = Path(os.getenv("VERIFY_SCRIPT", default_verify))

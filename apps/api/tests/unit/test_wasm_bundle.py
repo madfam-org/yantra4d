@@ -16,13 +16,16 @@ from services.core.scad_analyzer import extract_dependencies
 from services.engine.wasm_bundle import (
     UNSUPPORTED_IMPORT,
     UNSUPPORTED_MISSING_INCLUDE,
+    UNSUPPORTED_NO_FONTS,
     UNSUPPORTED_SURFACE,
     Bundle,
     BundleTooLarge,
+    build_bundle,
     collect_fonts,
     compute_etag,
     confine,
     detect_unsupported,
+    get_bundle,
     resolve_sources,
     strip_comments,
     uses_text,
@@ -48,6 +51,7 @@ def tree(tmp_path, monkeypatch):
     monkeypatch.setattr(Config, "PROJECTS_DIR", projects)
     monkeypatch.setattr(Config, "LIBS_DIR", libs)
     monkeypatch.setattr(Config, "FONTS_DIR", tmp_path / "shared-fonts")
+    monkeypatch.setattr(Config, "BROWSER_FONTS_DIR", tmp_path / "system-fonts")
     monkeypatch.setattr(
         Config, "OPENSCADPATH",
         os.pathsep.join([str(libs), str(dotscad), str(projects)]),
@@ -60,6 +64,18 @@ def _entry(tree, name="main.scad", body="cube(10);\n"):
     path = tree["project"] / name
     path.write_text(body)
     return path
+
+
+def _manifest(tree, body):
+    """A one-mode OpenSCAD manifest for the cartridge, with ``body`` as its source."""
+    from manifest import ProjectManifest
+    _entry(tree, "main.scad", body)
+    return ProjectManifest({
+        "project": {"name": SLUG, "slug": SLUG, "version": "1.0.0", "engine": "openscad"},
+        "modes": [{"id": "main", "scad_file": "main.scad", "parts": ["main"]}],
+        "parts": [{"id": "main", "render_mode": 0}],
+        "parameters": [],
+    }, tree["project"])
 
 
 class TestRelativeResolution:
@@ -328,6 +344,30 @@ class TestFonts:
         assert f"<dir>/projects/{SLUG}/fonts</dir>" in conf
         assert "<dir>/fonts</dir>" in conf
         assert conf.startswith('<?xml version="1.0"?>')
+
+    def test_system_fonts_travel_with_text_and_keep_the_cache_warm(self, tree):
+        system = tree["root"] / "system-fonts"
+        system.mkdir()
+        (system / "Sans.ttf").write_bytes(b"ttf-system")
+        manifest = _manifest(tree, 'text("hi");\n')
+
+        bundle = get_bundle(manifest, SLUG)
+
+        assert set(bundle.fonts) == {"fonts.conf", "fonts/system/Sans.ttf"}
+        assert "<dir>/fonts/system</dir>" in bundle.fonts["fonts.conf"]
+        assert bundle.unsupported == []
+        assert get_bundle(manifest, SLUG) is bundle
+
+    def test_system_fonts_stay_behind_without_text(self, tree):
+        (tree["root"] / "system-fonts").mkdir()
+        (tree["root"] / "system-fonts" / "Sans.ttf").write_bytes(b"ttf-system")
+
+        assert build_bundle(_manifest(tree, "cube(1);\n"), SLUG).fonts == {}
+
+    def test_text_without_any_typeface_needs_the_server(self, tree):
+        # The browser kernel drops the lettering and still exits 0.
+        assert build_bundle(_manifest(tree, 'text("hi");\n'), SLUG).unsupported == [UNSUPPORTED_NO_FONTS]
+        assert build_bundle(_manifest(tree, "cube(1);\n"), SLUG).unsupported == []
 
     def test_no_fonts_means_no_fonts_conf(self, tree):
         fonts, raw_bytes, _ = collect_fonts(tree["project"], {"a.scad": 'text("hi");'})

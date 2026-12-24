@@ -1384,6 +1384,27 @@ describe('renderParts server-to-browser fallback', () => {
     warnSpy.mockRestore()
   })
 
+  it('keeps the server error when the bundle is too incomplete to render instead', async () => {
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 8 })
+    const Worker = vi.fn()
+    vi.stubGlobal('Worker', Worker)
+    const heavyManifest = {
+      modes: [{ id: 'grid', parts: ['a'], estimate: { base_units: 1 } }],
+      parts: [{ id: 'a', render_mode: '3D' }],
+      estimate_constants: { base_time: 500, per_unit: 1, per_part: 1 },
+    }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(url => (
+      String(url).includes('/wasm-bundle')
+        ? Promise.resolve(bundleResponse('__default__', { unsupported: ['unresolved_includes'] }))
+        : Promise.reject(new TypeError('Failed to fetch'))
+    ))
+    // Health check succeeds → server placement (estimate over the threshold)
+    fetchMock.mockResolvedValueOnce({ ok: true })
+
+    await expect(renderService.renderParts('grid', {}, heavyManifest, {})).rejects.toThrow('Failed to fetch')
+    expect(Worker).not.toHaveBeenCalled()
+  })
+
   it('falls back to the browser when the server reports its render worker unavailable', async () => {
     vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 8 })
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -1618,6 +1639,34 @@ describe('renderParts (browser mode)', () => {
     expect(render.entryPath).toBe('/projects/__default__/main.scad')
     expect(posted.find(m => m.type === 'init').bundle.files)
       .toHaveProperty('projects/__default__/main.scad')
+  })
+
+  it.each([
+    ['a library', { unresolved: ['projects/x/main.scad: ../../libs/BOSL2/std.scad'], unsupported: ['unresolved_includes'] }],
+    ['a typeface', { unsupported: ['fonts'] }],
+  ])('sends the FIRST render to the server when the bundle lacks %s', async (_what, missing) => {
+    const posted = []
+    workerThatReplies(msg => posted.push(msg))
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      if (String(url).includes('/wasm-bundle')) return Promise.resolve(bundleResponse('__default__', missing))
+      if (String(url).includes('/api/render-stream')) {
+        return Promise.resolve({
+          ok: true,
+          body: createSSEStream([
+            'data: {"event":"complete","parts":[{"type":"main","url":"http://x/a.stl"}],"progress":100}',
+            ''
+          ]),
+        })
+      }
+      return Promise.resolve({ ok: true })
+    })
+
+    const result = await renderService.renderParts('unit', {}, scad, {})
+
+    expect(result).toHaveLength(1)
+    expect(posted).toEqual([])
+    expect(renderService.getPlacementDecision('__default__')).toMatchObject({ placement: 'server', hard: true })
+    expect(fetchMock.mock.calls.filter(c => String(c[0]).includes('/wasm-bundle'))).toHaveLength(1)
   })
 
   it('falls back to the server when the worker cannot initialize', async () => {

@@ -59,18 +59,20 @@ export class YantraEngine {
         'floor', 'ceil', 'round', 'PI', 'E',
     ];
 
+    /** A whole name in a rule: a parameter, a math function or a literal. */
+    private static readonly NAME_PATTERN = /\b[A-Za-z_]\w*/g;
+
     private _evaluateRule(rule: string, params: Record<string, any>): boolean {
-        // Replace param names with values (longest-first to avoid partial matches)
+        // Swap whole names only, in one pass. Replacing plain text also hits a name
+        // inside a longer word: with a parameter `a`, `max(a, 3) <= 4` turned into
+        // `m5x(5, 3) <= 4`, which _safeEval refuses, so the rule was never checked.
         // Skip names that collide with math function names
-        let expr = rule;
         const mathNames = new Set(YantraEngine.MATH_FUNC_NAMES);
-        const sortedKeys = Object.keys(params).sort((a, b) => b.length - a.length);
-        for (const key of sortedKeys) {
-            if (mathNames.has(key)) continue;
-            const val = params[key];
-            const replacement = typeof val === 'string' ? `"${val}"` : String(val);
-            expr = expr.replaceAll(key, replacement);
-        }
+        const expr = rule.replace(YantraEngine.NAME_PATTERN, (name) => {
+            if (mathNames.has(name) || !Object.prototype.hasOwnProperty.call(params, name)) return name;
+            const val = params[name];
+            return typeof val === 'string' ? `"${val}"` : String(val);
+        });
 
         return this._safeEval(expr);
     }
@@ -103,8 +105,9 @@ export class YantraEngine {
     }
 
     private _extractParamIds(rule: string, parameters: YantraParameter[]): string[] {
+        const names = new Set(rule.match(YantraEngine.NAME_PATTERN) || []);
         return parameters
-            .filter(p => rule.includes(p.id))
+            .filter(p => names.has(p.id))
             .map(p => p.id);
     }
 

@@ -856,6 +856,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   project's own opening view, and three of those views were on the wrong side. The clamshell
   handheld and the book-fold phone opened from behind the raised half; they now face the screens.
   The machine guard shows the drum hood's cable slot and the box cover's notch.
+- **The Wall Tile Opens from Higher Up** (2026-12-24) — `multiboard` opened from 13° above the
+  board, almost edge-on, so its threaded holes were hidden. It now opens at 33°, like
+  `gridfinity-baseplate`.
 - **The Studio Says Where a Render Runs, and How Far It Is** — the sidebar went on saying
   "Rendering on our server" after the server had refused a render and the browser was doing the
   work, and "in your browser" when it was the other way round. It now follows the render and

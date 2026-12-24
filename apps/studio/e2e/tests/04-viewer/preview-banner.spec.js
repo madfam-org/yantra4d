@@ -29,12 +29,13 @@ function coveredControls(page) {
 test.describe('Prerendered preview banner', () => {
   test.beforeEach(async ({ page }) => {
     // Later routes win over the fixture's. The estimate is far over the warning
-    // threshold, so the page never renders by itself and the preview stays.
+    // threshold, so the page never renders by itself and the preview stays. It
+    // needs all three numbers: without one it is NaN, which stops no render.
     await page.route('**/api/projects/*/manifest', route => route.fulfill({
       json: {
         ...MOCK_MANIFEST,
         camera_views: VIEWS,
-        estimate_constants: { base_time: 6000, warning_threshold_seconds: 1 },
+        estimate_constants: { base_time: 6000, per_unit: 0, per_part: 0, warning_threshold_seconds: 1 },
       },
     }))
     await page.route('**/models/manifest.json', route => route.fulfill({

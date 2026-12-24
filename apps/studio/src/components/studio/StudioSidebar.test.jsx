@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react'
 
 vi.mock('../controls/Controls', () => ({
@@ -182,6 +182,19 @@ describe('StudioSidebar', () => {
     verifyBtns.forEach(btn => {
       expect(btn.closest('button')).not.toBeDisabled()
     })
+  })
+
+  it('the phone sheet has one full-size close button, in the page language', async () => {
+    render(<StudioSidebar variant="mobile" />)
+    fireEvent.click(screen.getByRole('button', { name: 'btn.open_controls' }))
+    const sheet = await screen.findByRole('dialog', { name: 'sidebar.controls' })
+    const close = screen.getByRole('button', { name: 'btn.close_controls' })
+    expect(close).toHaveClass('min-h-[44px]', 'min-w-[44px]')
+    // jsdom applies no CSS: the sheet's own small one is hidden by this class.
+    expect(sheet).toHaveClass('[&>button]:hidden')
+    expect(close.parentElement).not.toBe(sheet)
+    fireEvent.click(close)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('calls handleGenerate when clicking generate button', () => {

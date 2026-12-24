@@ -12,8 +12,8 @@ import PrintPanel from './PrintPanel'
 import AnimationPanel from './AnimationPanel'
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet"
-import { Square, RotateCcw, Menu, Wrench, Settings2, AreaChart, Download, Sparkles, CheckCircle2, Copy, PanelLeftClose } from 'lucide-react'
+import { Sheet, SheetClose, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet"
+import { Square, RotateCcw, Menu, Wrench, Settings2, AreaChart, Download, Sparkles, CheckCircle2, Copy, PanelLeftClose, X } from 'lucide-react'
 import { useProject } from '../../contexts/project/ProjectProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useTier } from '../../hooks/system/useTier'
@@ -260,7 +260,7 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
 
   return (
     <Tabs defaultValue="config" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden relative">
-      <div className="px-4 pt-4 pb-2 bg-background/95 backdrop-blur z-20">
+      <div className="px-4 pt-1 lg:pt-4 pb-2 bg-background/95 backdrop-blur z-20">
         {/* On desktop the collapse button sits at the end of this row. */}
         <TabsList className="grid w-full lg:w-[calc(100%-2.25rem)] grid-cols-4 h-auto min-h-[52px] bg-muted/60">
           <TabsTrigger value="config" className="flex flex-col gap-0.5 px-1 text-xs">
@@ -449,9 +449,18 @@ export default function StudioSidebar({ compareMode, onToggleCompare, variant, o
                 <span className="sr-only">{t('btn.open_controls')}</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="bottom" className="max-h-[90dvh] phone-landscape:max-h-[75dvh] p-0 flex flex-col gap-0 pb-safe">
-              <div className="mx-auto mt-3 mb-2 h-1 w-10 rounded-full bg-muted-foreground/30 shrink-0" aria-hidden="true" />
-              <SheetTitle className="sr-only">{t('sidebar.controls')}</SheetTitle>
+            {/* The sheet's own 16 px close button lay under the tab bar and is English only: hidden, with a full-size one in a row of its own. */}
+            <SheetContent side="bottom" className="max-h-[90dvh] phone-landscape:max-h-[75dvh] p-0 flex flex-col gap-0 pb-safe [&>button]:hidden">
+              <div className="relative flex shrink-0 items-center justify-between pl-4 pr-1 pt-2 phone-landscape:pt-0">
+                <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+                <SheetTitle className="text-sm">{t('sidebar.controls')}</SheetTitle>
+                <SheetClose asChild>
+                  <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]">
+                    <X className="h-5 w-5" aria-hidden="true" />
+                    <span className="sr-only">{t('btn.close_controls')}</span>
+                  </Button>
+                </SheetClose>
+              </div>
               <SheetDescription className="sr-only">
                 {t('a11y.controls_description')}
               </SheetDescription>

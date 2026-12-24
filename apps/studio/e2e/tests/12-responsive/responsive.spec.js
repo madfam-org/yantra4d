@@ -339,6 +339,23 @@ test.describe('Responsive Design', () => {
     await expect(generateBtn).toBeVisible({ timeout: 30_000 })
   })
 
+  test('mobile: the controls sheet has a close button a thumb can hit', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await goToStudioMobile(page)
+    const sheet = await openMobileSheet(page)
+    const close = sheet.getByRole('button', { name: /^close/i })
+    await expect(close).toHaveCount(1)
+    // Its corners too: the tab bar used to cover the lower half of it.
+    await expect.poll(() => close.evaluate(el => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      const free = [0.05, 0.95].every(fx => [0.05, 0.95].every(fy =>
+        el.contains(document.elementFromPoint(x + width * fx, y + height * fy))))
+      return free && Math.min(width, height)
+    })).toBeGreaterThanOrEqual(44)
+    await close.click()
+    await expect(sheet).toBeHidden()
+  })
+
   test('mobile: console expand/collapse works', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await goToStudioMobile(page)

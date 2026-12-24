@@ -684,6 +684,78 @@ describe('useRender', () => {
 })
 
 
+describe('a caller that waits for the result', () => {
+  const held = () => {
+    const jobs = []
+    return { jobs, impl: (mode, params, manifest, options) => new Promise((resolve, reject) => {
+      jobs.push({ resolve, reject, options })
+      options.abortSignal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+    }) }
+  }
+  const PARTS = [{ type: 'main', url: 'http://main.stl' }]
+
+  afterEach(async () => {
+    const { renderParts } = await import('../../services/engine/renderService')
+    renderParts.mockImplementation(() => Promise.resolve([{ type: 'main', url: 'blob:mock' }]))
+  })
+
+  it('joins the render that is already running, and gets its parts', async () => {
+    const { renderParts } = await import('../../services/engine/renderService')
+    const { jobs, impl } = held()
+    renderParts.mockImplementation(impl)
+    const { result } = renderUseRender()
+    let joined
+    await act(async () => { result.current.handleGenerate(false, null, { automatic: true }) })
+    await act(async () => { joined = result.current.handleGenerate(false, null, { confirmed: true, join: true }) })
+    expect(renderParts).toHaveBeenCalledTimes(1)
+    expect(jobs[0].options.abortSignal.aborted).toBe(false)
+    await act(async () => { jobs[0].resolve(PARTS) })
+    expect(await joined).toEqual({ parts: PARTS })
+  })
+
+  it('is not stopped by an automatic render that read the cache meanwhile', async () => {
+    const { renderParts } = await import('../../services/engine/renderService')
+    const cache = await import('../../services/cache/renderCache')
+    const { jobs, impl } = held()
+    renderParts.mockImplementation(impl)
+    let cacheRead
+    cache.get.mockImplementationOnce(() => new Promise(resolve => { cacheRead = resolve }))
+    const { result } = renderUseRender({ renderRevision: 'r1' })
+    let asked
+    await act(async () => { result.current.handleGenerate(false, null, { automatic: true }) })
+    await act(async () => { asked = result.current.handleGenerate(false, null, { confirmed: true, join: true }) })
+    await act(async () => { cacheRead(null) })
+    expect(renderParts).toHaveBeenCalledTimes(1)
+    await act(async () => { jobs[0].resolve(PARTS) })
+    expect(await asked).toEqual({ parts: PARTS })
+  })
+
+  it('gets the parts the page already holds', async () => {
+    const { renderParts } = await import('../../services/engine/renderService')
+    renderParts.mockResolvedValue(PARTS)
+    const { result } = renderUseRender()
+    let first, second
+    await act(async () => { first = await result.current.handleGenerate(false, null, { confirmed: true }) })
+    await act(async () => { second = await result.current.handleGenerate(false, null, { join: true }) })
+    expect(first).toEqual({ parts: PARTS })
+    expect(second).toEqual({ parts: PARTS })
+    expect(renderParts).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a failure without parts', new Error('Render failed'), {}],
+    ['nothing after the upgrade prompt', new Error('HTTP 403'), undefined],
+    ['nothing after a stop', Object.assign(new Error('x'), { name: 'AbortError' }), undefined],
+  ])('gets %s', async (_, error, expected) => {
+    const { renderParts } = await import('../../services/engine/renderService')
+    renderParts.mockRejectedValue(error)
+    const { result } = renderUseRender()
+    let outcome = 'unset'
+    await act(async () => { outcome = await result.current.handleGenerate(false, null, { confirmed: true, join: true }) })
+    expect(outcome).toEqual(expected)
+  })
+})
+
 describe('persistent render revision', () => {
   beforeEach(async () => {
     const { estimateRenderTime, renderParts } = await import('../../services/engine/renderService')

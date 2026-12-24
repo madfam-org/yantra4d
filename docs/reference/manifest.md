@@ -539,7 +539,7 @@ When the render will run in the **browser** — the default placement — the es
 
 If the estimate exceeds `warning_threshold_seconds` (default: 60), what happens next depends on **who asked for the render**:
 
-- **User-initiated** — the Generate button, Force re-render, `Ctrl+Enter`, save-and-render in the code editor, the storefront, the optimizer follow-up. A confirmation dialog is shown before rendering, as it always has been: confirm to render, cancel to do nothing.
+- **User-initiated** — the Generate button, Force re-render, `Ctrl+Enter`, save-and-render in the code editor, the optimizer follow-up. A confirmation dialog is shown before rendering, as it always has been: confirm to render, cancel to do nothing. The storefront's Download STL has no dialog: it renders at once and shows its progress on the button.
 - **Automatic** — the debounced render the studio runs on load and after every parameter change. Nothing is rendered and **no dialog is opened**. The studio raises a non-blocking notice instead (`toast.auto_render_skipped` — "Long render skipped — about N min. Press Generate to render.") and leaves the render waiting for an explicit Generate, which then confirms as above.
 
 Below the threshold both kinds render immediately, with no dialog and no notice.

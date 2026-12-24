@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo, RefObject, Dispatch, SetStateAction } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import type { GeometryStats, OverhangData, ThicknessData } from '../../components/viewer/Viewer'
+import type { Measurement } from '../../components/viewer/MeasureTool'
 import { useManifest } from '../../contexts/project/ManifestProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useUndoRedo } from '../editor/useUndoRedo'
@@ -18,8 +20,6 @@ import { useParameterPreviewCache } from '../render/useParameterPreviewCache'
 import { backgroundRendersAllowed } from '../../lib/serverRenderBudget'
 import { useTier } from '../system/useTier'
 import { sourceRevision } from '../../services/cache/sourceRevision'
-import type { GeometryStats, OverhangData, ThicknessData } from '../../components/viewer/Viewer'
-import type { Measurement } from '../../components/viewer/MeasureTool'
 
 const RENDER_DEBOUNCE_MS = 500
 

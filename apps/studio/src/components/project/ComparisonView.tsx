@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { Plus, X, Copy } from 'lucide-react'
+import type { PartData } from '../viewer/Viewer'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
-import Viewer, { type PartData } from '../viewer/Viewer'
+import Viewer from '../viewer/Viewer'
 
 export interface ComparisonSlot {
   id: string

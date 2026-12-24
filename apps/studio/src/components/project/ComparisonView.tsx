@@ -3,6 +3,7 @@ import { Plus, X, Copy } from 'lucide-react'
 import type { PartData } from '../viewer/Viewer'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import Viewer from '../viewer/Viewer'
+import type { MaterialLook } from '../../lib/materialLooks'
 
 export interface ComparisonSlot {
   id: string
@@ -20,6 +21,7 @@ interface ComparisonViewProps {
   /** False while there is no rendered model to snapshot (nothing rendered yet, or a render in flight). */
   canAddCurrent?: boolean
   colors: Record<string, string>
+  looks?: Record<string, MaterialLook>
   wireframe: boolean
   mode: string
 }
@@ -33,7 +35,7 @@ export const MAX_COMPARISON_SLOTS = 4
  * cameras are independent (owner ruling 2026-11-22: compare ships without a
  * one-camera promise, so there is no "sync camera" control).
  */
-export default function ComparisonView({ slots, onRemoveSlot, onAddCurrent, canAddCurrent = true, colors, wireframe, mode }: ComparisonViewProps) {
+export default function ComparisonView({ slots, onRemoveSlot, onAddCurrent, canAddCurrent = true, colors, looks, wireframe, mode }: ComparisonViewProps) {
   const { t } = useLanguage()
 
   if (!slots || slots.length === 0) {
@@ -117,6 +119,7 @@ export default function ComparisonView({ slots, onRemoveSlot, onAddCurrent, canA
                 <Viewer
                   parts={slot.parts}
                   colors={colors}
+                  looks={looks}
                   wireframe={wireframe}
                   loading={false}
                   mode={mode}

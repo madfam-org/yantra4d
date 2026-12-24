@@ -69,6 +69,8 @@ interface UseProjectActionsOptions {
   getDefaultColors: () => Record<string, string>
   setParams: (valueOrUpdater: Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)) => void
   setColors: (colors: Record<string, string>) => void
+  /** The looks the visitor chose; emptied, every part goes back to its default. */
+  setLooks: (looks: Record<string, never>) => void
   setWireframe: (val: boolean) => void
   copyShareUrl: () => Promise<boolean>
   exportFormat?: string
@@ -95,7 +97,7 @@ interface UseProjectActionsResult {
 export function useProjectActions({
   parts, mode, projectSlug, t,
   setLogs, getDefaultParams, getDefaultColors,
-  setParams, setColors, setWireframe,
+  setParams, setColors, setLooks, setWireframe,
   copyShareUrl, exportFormat,
   handleExportImage: exportImage,
   handleExportAllViews: exportAllViews,
@@ -191,8 +193,9 @@ export function useProjectActions({
   const handleReset = useCallback(() => {
     setParams(getDefaultParams())
     setColors(getDefaultColors())
+    setLooks({})
     setWireframe(false)
-  }, [getDefaultParams, getDefaultColors, setParams, setColors, setWireframe])
+  }, [getDefaultParams, getDefaultColors, setParams, setColors, setLooks, setWireframe])
 
   return {
     shareToast,

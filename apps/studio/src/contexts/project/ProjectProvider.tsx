@@ -42,6 +42,8 @@ export interface ProjectContextValue extends SimulationEstimates {
   setParams: ProjectParamsReturn['setParams']
   colors: ProjectParamsReturn['colors']
   setColors: ProjectParamsReturn['setColors']
+  looks: ProjectParamsReturn['looks']
+  setLooks: ProjectParamsReturn['setLooks']
   wireframe: ProjectParamsReturn['wireframe']
   setWireframe: ProjectParamsReturn['setWireframe']
   boundingBox: ProjectParamsReturn['boundingBox']
@@ -183,6 +185,7 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
     getDefaultColors: projectParams.getDefaultColors,
     setParams: projectParams.setParams,
     setColors: projectParams.setColors,
+    setLooks: projectParams.setLooks,
     setWireframe: projectParams.setWireframe,
     copyShareUrl: projectParams.copyShareUrl,
     exportFormat: projectParams.exportFormat,
@@ -294,7 +297,9 @@ function ProjectProviderContent({ children }: ProjectProviderProps) {
     params: projectParams.params,
     setParams: projectParams.setParams,
     colors: projectParams.colors,
+    looks: projectParams.looks,
     setColors: projectParams.setColors,
+    setLooks: projectParams.setLooks,
     wireframe: projectParams.wireframe,
     setWireframe: projectParams.setWireframe,
     boundingBox: projectParams.boundingBox,

@@ -75,6 +75,9 @@ vi.mock('./ViewerPerformance', () => ({
 const mockAsyncEdges = vi.hoisted(() => vi.fn())
 vi.mock('./AsyncEdges', () => ({ default: (props) => { mockAsyncEdges(props); return null } }))
 
+const mockPartMaterial = vi.hoisted(() => vi.fn())
+vi.mock('./PartMaterial', () => ({ default: (props) => { mockPartMaterial(props); return null } }))
+
 vi.mock('three/examples/jsm/loaders/STLLoader', () => ({
   STLLoader: class { },
 }))
@@ -727,28 +730,92 @@ describe('Viewer', () => {
   })
 
   // ────────────────────────────────────────
-  // Glass material branch
+  // Material looks
   // ────────────────────────────────────────
 
-  it('renders glass parts from manifest part definition', () => {
-    const fakeGeom = makeFakeGeometry()
-    mockUseWorkerLoader.mockReturnValue({ geometry: fakeGeom, scene: null })
+  describe('material looks', () => {
+    const geometry = makeFakeGeometry()
+    const show = (props = {}) => {
+      mockUseWorkerLoader.mockReturnValue({ geometry, scene: null })
+      return render(
+        <Viewer
+          {...defaultProps}
+          parts={[{ type: 'cover', url: '/api/render/cover.stl' }]}
+          colors={{ cover: '#88ccff' }}
+          looks={{ cover: 'wood' }}
+          {...props}
+        />
+      )
+    }
+    const worn = () => mockPartMaterial.mock.calls.at(-1)?.[0]
 
-    mockUseManifest.mockReturnValue({
-      ...defaultManifestMock,
-      manifest: {
-        parts: [{ id: 'cover', glass: true }],
-      },
+    it('dresses a part in its look and its colour, outlined as before', () => {
+      show()
+      expect(worn()).toMatchObject({ look: 'wood', color: '#88ccff', geometry, vertexColors: false, emissiveIntensity: 0 })
+      expect(mockAsyncEdges.mock.calls.at(-1)[0]).toMatchObject({ geometry, color: '#18181b' })
     })
 
-    render(
-      <Viewer
-        {...defaultProps}
-        parts={[{ type: 'cover', url: '/api/render/cover.stl' }]}
-        colors={{ cover: '#88ccff' }}
-      />
-    )
-    expect(screen.getByTestId('mock-canvas')).toBeInTheDocument()
+    it('leaves a part without a look on the plain surface', () => {
+      show({ looks: { other: 'wood' } })
+      expect(mockPartMaterial).not.toHaveBeenCalled()
+      expect(document.querySelector('meshstandardmaterial')).not.toBeNull()
+    })
+
+    it('covers a loaded GLB scene too, and keeps the colours a mesh brought with it', () => {
+      const child = { isMesh: true, geometry: { attributes: { color: {} } } }
+      mockUseWorkerLoader.mockReturnValue({ geometry, scene: { traverse: (visit) => visit(child) } })
+      render(<Viewer {...defaultProps} parts={[{ type: 'cover', url: '/static/cover.glb' }]} looks={{ cover: 'metal' }} />)
+      expect(worn()).toMatchObject({ look: 'metal', vertexColors: true })
+      expect(document.querySelector('primitive')).toBeNull()
+    })
+
+    it('keeps the highlight glow on a dressed part', () => {
+      show({ assemblyActive: true, visibleParts: ['cover'], highlightedParts: ['cover'] })
+      expect(worn()).toMatchObject({ look: 'wood', emissive: '#88ccff', emissiveIntensity: 0.15 })
+    })
+
+    it.each([
+      ['wireframe', { wireframe: true }],
+      ['ghosting', { assemblyActive: true, visibleParts: ['cover'] }],
+      ['the stress map', { stressData: { min: 0, max: 1, parts: {} } }],
+    ])('steps aside for %s', (_, props) => {
+      show(props)
+      expect(mockPartMaterial).not.toHaveBeenCalled()
+    })
+
+    it('leaves a clear part clear when the others are ghosted, outlined in its own colour', () => {
+      show({ looks: { cover: 'clear' }, assemblyActive: true, visibleParts: ['cover'] })
+      expect(worn()).toMatchObject({ look: 'clear' })
+      expect(mockAsyncEdges.mock.calls.at(-1)[0]).toMatchObject({ color: '#88ccff' })
+    })
+
+    it('turns the grain at the corners of a picture frame', () => {
+      mockUseManifest.mockReturnValue({ ...defaultManifestMock, projectSlug: 'framing-hyperobject' })
+      show({ parts: [{ type: 'frame_assembly', url: '/a.stl' }], looks: { frame_assembly: 'wood' } })
+      expect(worn()).toMatchObject({ grain: 'frame' })
+    })
+
+    it('dresses the frames of a parameter sweep', () => {
+      show({ parts: [], sweepFrames: [{ parts: [{ part: 'cover', url: '/static/f0.glb' }] }] })
+      expect(worn()).toMatchObject({ look: 'wood', color: '#88ccff' })
+    })
+
+    it('leaves the red and green of a version comparison plain', () => {
+      show({ headDiffMode: true, headParts: [{ type: 'cover', url: '/head.stl' }] })
+      expect(mockPartMaterial).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['one part: it wears that part\'s look and colour', ['cover'], { look: 'wood', color: '#88ccff' }],
+      ['several parts that share a look: it wears the look, in no part\'s colour', ['cover', 'body'], { look: 'wood', color: '#e5e7eb' }],
+      ['several parts with different looks: it stays plain', ['cover', 'lens'], undefined],
+      ['a part with no look: it stays plain', ['unknown'], undefined],
+    ])('prerendered preview of %s', (_, firstModeParts, expected) => {
+      mockUseManifest.mockReturnValue({ ...defaultManifestMock, manifest: { modes: [{ id: 'm', parts: firstModeParts }] } })
+      show({ parts: [], looks: { cover: 'wood', body: 'wood', lens: 'clear' }, prerenderedPreviewUrl: 'https://example.com/a.glb' })
+      if (expected) expect(worn()).toMatchObject(expected)
+      else expect(mockPartMaterial).not.toHaveBeenCalled()
+    })
   })
 
   // ────────────────────────────────────────

@@ -4,7 +4,7 @@ import ComparisonView from './ComparisonView'
 
 // Mock Viewer since it requires WebGL/Three.js context
 vi.mock('../viewer/Viewer', () => ({
-  default: ({ parts }) => <div data-testid="viewer-mock">Viewer Mock (Parts: {parts?.length})</div>
+  default: ({ parts, looks }) => <div data-testid="viewer-mock" data-looks={looks && JSON.stringify(looks)}>Viewer Mock (Parts: {parts?.length})</div>
 }))
 
 // Mock useLanguage hook directly
@@ -37,6 +37,11 @@ describe('ComparisonView', () => {
     )
     expect(screen.getByText('compare.empty')).toBeInTheDocument()
     expect(screen.getByText('compare.add_current')).toBeInTheDocument()
+  })
+
+  it('shows every variation in the looks the visitor chose', () => {
+    renderWithProviders(<ComparisonView slots={[{ id: 'a', parts: [], params: {} }, { id: 'b', parts: [], params: {} }]} looks={{ bin: 'metal' }} />)
+    for (const viewer of screen.getAllByTestId('viewer-mock')) expect(viewer).toHaveAttribute('data-looks', '{"bin":"metal"}')
   })
 
   it('calls onAddCurrent when add button clicked in empty state', () => {

@@ -31,6 +31,7 @@ vi.mock('./ViewerPerformance', () => ({
   default: () => null, KeepRendering: () => null, InvalidateOnCommit: () => null, CompileGate: ({ children }) => <>{children}</>,
 }))
 vi.mock('./AsyncEdges', () => ({ default: () => null }))
+vi.mock('./PartMaterial', () => ({ default: ({ look }) => <div data-testid="part-look">{look}</div> }))
 vi.mock('./SceneController', () => ({ default: React.forwardRef(() => null) }))
 vi.mock('./SceneEnvironment', () => ({ default: () => null }))
 vi.mock('./NumberedAxes', () => ({ default: () => null }))
@@ -50,12 +51,12 @@ function load() {
   return { geometry, mesh }
 }
 
-const stage = stressData => (
+const stage = (stressData, looks) => (
   <Viewer
     parts={[{ type: 'body', url: '/static/demo_preview_1_body.glb' }]}
     colors={{ body: '#ff0000' }} mode="box" params={{}} animating={false} setAnimating={() => {}}
     loading={false} progress={0} wireframe={false} boundingBox={false} assemblyActive={false}
-    stressData={stressData}
+    stressData={stressData} looks={looks}
   />
 )
 
@@ -75,6 +76,20 @@ describe('Viewer stress map', () => {
     expect(geometry.getAttribute('color')).toBeUndefined()
     expect(mesh.material.vertexColors).toBe(false)
     expect(mesh.material.color.equals(new Color('#ff0000'))).toBe(true)
+  })
+
+  it('takes the place of the part\'s look, which is back once the map is hidden', () => {
+    load()
+    const view = render(stage(null, { body: 'wood' }))
+    expect(view.getByTestId('part-look')).toHaveTextContent('wood')
+
+    view.rerender(stage(map(POINTS), { body: 'wood' }))
+    expect(view.getByTestId('stress-mesh')).toBeInTheDocument()
+    expect(view.queryByTestId('part-look')).toBeNull()
+
+    view.rerender(stage(null, { body: 'wood' }))
+    expect(view.queryByTestId('stress-mesh')).toBeNull()
+    expect(view.getByTestId('part-look')).toHaveTextContent('wood')
   })
 
   it('leaves the part as it is when the values are of another shape', () => {

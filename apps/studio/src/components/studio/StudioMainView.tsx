@@ -95,7 +95,7 @@ interface StudioMainViewProps {
 export default function StudioMainView({ compareMode, comparisonSlots, onAddComparisonSlot, onRemoveComparisonSlot, consoleSize, consoleCollapsed, onConsoleResize, onToggleConsole }: StudioMainViewProps) {
   const {
     viewerRef, consoleRef,
-    parts, colors, wireframe, boundingBox, loading, progress, progressPhase,
+    parts, colors, looks, wireframe, boundingBox, loading, progress, progressPhase,
     animating, setAnimating, mode, params,
     printEstimate, setPrintEstimate,
     assemblyActive, highlightedParts, visibleParts,
@@ -217,6 +217,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         onAddCurrent={onAddComparisonSlot!}
         canAddCurrent={!loading && Array.isArray(parts) && parts.length > 0}
         colors={colors}
+        looks={looks}
         wireframe={wireframe}
         mode={mode}
       />
@@ -227,6 +228,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         ref={viewerRef}
         parts={parts}
         colors={colors}
+        looks={looks}
         wireframe={wireframe}
         boundingBox={boundingBox}
         loading={loading}

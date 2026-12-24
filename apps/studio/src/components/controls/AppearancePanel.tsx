@@ -3,6 +3,7 @@ import { Switch } from "@/components/ui/switch"
 import type { Measurement } from "../viewer/MeasureTool"
 import { useLanguage } from "../../contexts/system/LanguageProvider"
 import { useManifest } from "../../contexts/project/ManifestProvider"
+import { MATERIAL_LOOKS, type MaterialLook } from "../../lib/materialLooks"
 
 import SliderControl from './SliderControl'
 import ViewerQualityPanel from '../viewer/ViewerQualityPanel'
@@ -11,6 +12,10 @@ interface AppearancePanelProps {
     mode: string
     colors: Record<string, string>
     setColors: React.Dispatch<React.SetStateAction<Record<string, string>>>
+    /** What each part is drawn as, defaults included. */
+    looks: Record<string, MaterialLook>
+    /** Records what the visitor chose, defaults left out. */
+    setLooks: React.Dispatch<React.SetStateAction<Record<string, MaterialLook>>>
     wireframe: boolean
     setWireframe: (val: boolean) => void
     boundingBox: boolean
@@ -38,7 +43,7 @@ interface AppearancePanelProps {
     setOverhangThreshold?: ((val: number) => void) | undefined
 }
 
-export default function AppearancePanel({ mode, colors, setColors, wireframe, setWireframe, boundingBox, setBoundingBox, clippingEnabled, setClippingEnabled, clippingAxis, setClippingAxis, clippingPosition, setClippingPosition, measureMode, setMeasureMode, measurements, setMeasurements, explodeFactor, setExplodeFactor, lightIntensity, setLightIntensity, environmentPreset, setEnvironmentPreset, partsCount = 0, overhangEnabled, setOverhangEnabled, overhangThreshold, setOverhangThreshold }: AppearancePanelProps) {
+export default function AppearancePanel({ mode, colors, setColors, looks, setLooks, wireframe, setWireframe, boundingBox, setBoundingBox, clippingEnabled, setClippingEnabled, clippingAxis, setClippingAxis, clippingPosition, setClippingPosition, measureMode, setMeasureMode, measurements, setMeasurements, explodeFactor, setExplodeFactor, lightIntensity, setLightIntensity, environmentPreset, setEnvironmentPreset, partsCount = 0, overhangEnabled, setOverhangEnabled, overhangThreshold, setOverhangThreshold }: AppearancePanelProps) {
     const { language, t } = useLanguage()
     const { getPartColors, getLabel } = useManifest()
 
@@ -46,6 +51,9 @@ export default function AppearancePanel({ mode, colors, setColors, wireframe, se
 
     const handleColorChange = (key: string, val: string) => {
         setColors(prev => ({ ...prev, [key]: val }))
+    }
+    const handleLookChange = (key: string, look: MaterialLook) => {
+        setLooks(prev => ({ ...prev, [key]: look }))
     }
 
     return (
@@ -226,21 +234,38 @@ export default function AppearancePanel({ mode, colors, setColors, wireframe, se
 
             <ViewerQualityPanel />
 
-            {/* Color Controls */}
+            {/* Color and finish, per part */}
             {partColors.length > 0 && (
                 <div className="space-y-4 border-t border-border pt-4">
-                    <Label className="text-base font-semibold">{t('ctrl.colors')}</Label>
-                    <div className={`grid gap-2 ${partColors.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+                    <div className="space-y-1">
+                        <Label className="text-base font-semibold">{t('ctrl.colors')}</Label>
+                        <p id="finish-note" className="text-xs text-muted-foreground">{t('ctrl.finish_note')}</p>
+                    </div>
+                    <div className="grid gap-3">
                         {partColors.map((part) => (
                             <div key={part.id} className="flex flex-col gap-1">
                                 <Label htmlFor={`color-${part.id}`} className="text-xs">{getLabel(part as unknown as Record<string, unknown>, 'label', language)}</Label>
-                                <input
-                                    id={`color-${part.id}`}
-                                    type="color"
-                                    className="w-full h-11 min-h-[44px] cursor-pointer"
-                                    value={colors[part.id] || part.default_color}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleColorChange(part.id, e.target.value)}
-                                />
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        id={`color-${part.id}`}
+                                        type="color"
+                                        className="w-14 shrink-0 h-11 min-h-[44px] cursor-pointer"
+                                        value={colors[part.id] || part.default_color}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleColorChange(part.id, e.target.value)}
+                                    />
+                                    <select
+                                        id={`finish-${part.id}`}
+                                        aria-label={t('ctrl.finish_of', { part: getLabel(part as unknown as Record<string, unknown>, 'label', language) })}
+                                        aria-describedby="finish-note"
+                                        className="min-w-0 flex-1 px-3 py-2 text-base md:text-sm min-h-[44px] rounded-md border border-border bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        value={looks[part.id] ?? 'plain'}
+                                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleLookChange(part.id, e.target.value as MaterialLook)}
+                                    >
+                                        {MATERIAL_LOOKS.map(look => (
+                                            <option key={look} value={look}>{t(`finish.${look}`)}</option>
+                                        ))}
+                                    </select>
+                                </div>
                             </div>
                         ))}
                     </div>

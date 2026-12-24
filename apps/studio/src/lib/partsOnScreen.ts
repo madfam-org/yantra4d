@@ -15,8 +15,9 @@ export function boxOfPartsOnScreen(scene: THREE.Object3D): THREE.Box3 | null {
   scene.traverseVisible((object) => {
     if (object.name !== PART_GROUP) return
     const reach = object.userData.reach as THREE.Box3 | undefined
-    if (reach) box.union(reach.clone().applyMatrix4(object.matrixWorld))
-    else box.expandByObject(object)
+    const part = reach ? reach.clone().applyMatrix4(object.matrixWorld) : new THREE.Box3().expandByObject(object)
+    // A part placed with a setting its project does not have stands nowhere, and one NaN would spoil the box.
+    if (Number.isFinite(part.min.length()) && Number.isFinite(part.max.length())) box.union(part)
   })
   return box.isEmpty() ? null : box
 }

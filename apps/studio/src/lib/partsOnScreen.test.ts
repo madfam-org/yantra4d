@@ -44,6 +44,16 @@ describe('boxOfPartsOnScreen', () => {
     expect(rounded(scene)).toEqual([[0, 0, 0], [10, 20, 30]])
   })
 
+  it('leaves out a part that stands nowhere', () => {
+    const scene = new Scene()
+    const lost = part(10, 20, 30)
+    lost.position.y = NaN
+    scene.add(lost)
+    expect(boxOfPartsOnScreen(scene)).toBeNull()
+    scene.add(part(10, 20, 30))
+    expect(rounded(scene)).toEqual([[0, 0, 0], [10, 20, 30]])
+  })
+
   it('takes a part that turns by itself at its full reach, where it stands', () => {
     const scene = new Scene()
     const cell = part(6, 8, 10)

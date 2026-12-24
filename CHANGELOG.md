@@ -61,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     moves, and only then does this change go green on `spec-conformance`.
 
 ### Changed
+- **`relief` renders on the server by default** (2026-12-24). In the browser, the plaque's opening
+  text could take longer than the 120 s limit on a busy computer. Its manifest now sets
+  `render.browser_max_estimate_seconds: 10`, so fast devices use the server too. A visitor can
+  still pick the browser. The `projects` pin moves by this one commit.
 - **Simulation endpoints report only what they computed** (Pro tier).
   - `POST /api/projects/<slug>/simulate/physics` answers **501** with
     `error_code: "physics_solver_unavailable"` and creates no job unless a physics

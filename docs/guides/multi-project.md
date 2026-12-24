@@ -45,8 +45,8 @@ Render, verify, and estimate endpoints accept an optional `project` field in the
 
 ## Frontend
 
-- **URL path**: `/project/{projectSlug}/{presetId}/{modeId}` (path-based routing via BrowserRouter)
-- **Legacy redirect**: Hash URLs (`#/{slug}/{preset}/{mode}`) auto-redirect to path equivalents via pre-mount script in `main.jsx`
+- **URL path**: `/project/{projectSlug}/{modeId}/{presetId}` (path-based routing via BrowserRouter). The mode is always in the path; the preset is left out when the project has none with an `id` or `slug`
+- **Legacy redirect**: Hash URLs (`#/{slug}/{mode}/{preset}`) auto-redirect to path equivalents via pre-mount script in `main.jsx`
 - **Project selector**: Dropdown appears in header when multiple projects are available. Includes "Import from GitHub…" option that navigates to the projects gallery.
 - **Per-project localStorage**: Parameters stored as `{slug}-params`, `{slug}-colors`, `{slug}-looks`, etc.
 

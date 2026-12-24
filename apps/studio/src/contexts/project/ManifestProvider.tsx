@@ -245,7 +245,7 @@ export function ManifestProvider({ children }: ManifestProviderProps) {
           setRenderRevision(data.revision)
           setManifestError(null)
           setManifestAuthRequired(false)
-          setManifest(data.manifest)
+          setManifest(withPresetIds(data.manifest))
           setSettledRequest({ slug: projectSlug, signedIn })
         }
       })
@@ -346,6 +346,20 @@ export function ManifestProvider({ children }: ManifestProviderProps) {
   }), [manifest, renderRevision, loading, ready, manifestError, manifestAuthRequired, projects, projectSlug, switchProject, getMode, getParametersForMode, getPartColors, getDefaultParams, getDefaultColors, getLabel, getCameraViews, getGroupLabel, getViewerConfig, getEstimateConstants])
 
   return <ManifestContext.Provider value={value}>{children}</ManifestContext.Provider>
+}
+
+/**
+ * The schema lets a preset carry a `slug` in place of an `id` (202 presets in 14
+ * cartridges do). The Studio knows presets by `id` alone: in the address, to mark
+ * the active one, and to tell a new preset from the one already applied. Filled
+ * in here, once, so no reader has to know there are two spellings.
+ */
+function withPresetIds(manifest: Manifest): Manifest {
+  if (!manifest.presets?.some(p => !p.id && p.slug)) return manifest
+  return {
+    ...manifest,
+    presets: manifest.presets.map(p => (p.id || !p.slug ? p : { ...p, id: String(p.slug) })),
+  }
 }
 
 function _getProjectSlug(location: Location): string | null {

@@ -113,7 +113,8 @@ def get_share_url(slug: str, preset_id: str):
         return error_response(f"Project '{slug}' not found", 404)
 
     presets = manifest.get("presets", [])
-    preset = next((p for p in presets if p.get("id") == preset_id), None)
+    # Some manifests name their presets with `slug` instead of `id`.
+    preset = next((p for p in presets if (p.get("id") or p.get("slug")) == preset_id), None)
     if not preset:
         return error_response(f"Preset '{preset_id}' not found in project '{slug}'", 404)
 

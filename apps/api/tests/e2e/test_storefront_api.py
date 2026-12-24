@@ -20,7 +20,8 @@ def _create_project(tmp_path, slug="store-test"):
             {"id": "normal_param"}
         ],
         "presets": [
-            {"id": "p1", "label": "Preset 1", "values": {"normal_param": 10}}
+            {"id": "p1", "label": "Preset 1", "values": {"normal_param": 10}},
+            {"slug": "by-slug", "label": "Preset by slug", "values": {"normal_param": 20}}
         ]
     }
     (project_dir / "project.json").write_text(json.dumps(manifest))
@@ -89,6 +90,13 @@ class TestStorefrontAPI:
         # Regression: URL must use path-based format, never hash fragment
         assert "/project/store-test?" in data["share_url"]
         assert "#" not in data["share_url"]
+
+    def test_get_share_url_for_a_preset_named_by_slug(self, client):
+        res = client.get("/api/projects/store-test/share/by-slug")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["preset_label"] == "Preset by slug"
+        assert "preset=by-slug" in data["share_url"]
 
     def test_get_share_url_not_found_project(self, client):
         res = client.get("/api/projects/missing/share/p1")

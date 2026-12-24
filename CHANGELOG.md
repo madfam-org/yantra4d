@@ -824,6 +824,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Switching Modes No Longer Crashes or Loops on 41 Projects** (2026-12-24) — on a project with
+  no presets, or whose presets have a `slug` and no `id`, clicking a mode tab swapped the old and
+  the new mode without end. `gamepad`, `disc-media`, `flange-plate` and
+  `clamshell-dual-screen-handheld` ended on the error screen (React error #185); others, such as
+  `jewel-case`, kept swapping tens of times a second. The address never named the new mode, and
+  the page followed the address after every render instead of only after a navigation. Now the
+  address always names the mode, so a reload, Back and a copied address work there too.
+  - On every project, a click no longer goes to the new mode, back, and there again. That
+    detour also overwrote values: a size the visitor had changed when the new mode needed another
+    preset (`custom-msh`), and the grid preset of `portacosas`.
+  - Presets named by a `slug` instead of an `id` (202 presets in 14 projects) now count as
+    presets everywhere: the address names them and the storefront marks only the active one.
+    On those projects a shared link, or a reload, lost its values to the first preset.
+    The storefront's share button works for them, and never copies the word "undefined".
+  - On a phone, one tap on a mode took two presses of Back to undo.
 - **The Storefront's "Download STL" Downloads** (2026-12-24) — on a shared `?mode=storefront` page the
   button started a render, forced past the cache, and delivered no file. It now makes the file for
   the selected configuration and saves it, waits for a render already on its way instead of

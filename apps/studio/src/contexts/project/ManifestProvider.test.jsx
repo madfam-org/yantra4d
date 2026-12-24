@@ -64,6 +64,7 @@ function TestConsumer() {
       <span data-testid="projects-count">{projects.length}</span>
       <span data-testid="export-formats">{JSON.stringify(manifest?.export_formats || 'undefined')}</span>
       <span data-testid="print-estimation">{JSON.stringify(manifest?.print_estimation || 'undefined')}</span>
+      <span data-testid="preset-ids">{(manifest?.presets || []).map(p => String(p.id)).join(',')}</span>
       <button data-testid="switch-btn" onClick={() => switchProject('other')}>switch</button>
     </div>
   )
@@ -83,6 +84,15 @@ describe('ManifestProvider', () => {
     const catalogueSignal = fetchMock.mock.calls[0][1].signal
     unmount()
     expect(catalogueSignal.aborted).toBe(true)
+  })
+
+  it('gives a preset that has only a slug that slug as its id', async () => {
+    const presets = [{ slug: 'by-slug', values: {} }, { id: 'by-id', slug: 'other', values: {} }, { values: {} }]
+    vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
+      ok: true, json: async () => url.endsWith('/api/projects') ? [] : { ...fallbackManifest, presets },
+    })))
+    render(<ManifestProvider><TestConsumer /></ManifestProvider>)
+    await waitFor(() => expect(screen.getByTestId('preset-ids').textContent).toBe('by-slug,by-id,undefined'))
   })
 
   it('keeps direct project loading independent of a failed catalogue', async () => {

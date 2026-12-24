@@ -510,6 +510,28 @@ describe('StorefrontView', () => {
       expect(mockClipboard.writeText).toHaveBeenCalledWith(window.location.href)
     })
 
+    it('falls back to copying current URL when the API answers without a link', async () => {
+      const mockClipboard = { writeText: vi.fn().mockResolvedValue(undefined) }
+      Object.assign(navigator, { clipboard: mockClipboard })
+
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: () => Promise.resolve({ status: 'error', error: "Preset 'small' not found" }),
+      })
+
+      render(<StorefrontView />)
+      fireEvent.click(screen.getByTestId('preset-card-small'))
+      fireEvent.click(screen.getByTestId('storefront-share'))
+
+      await waitFor(() => {
+        expect(screen.getByText('Link copied!')).toBeInTheDocument()
+      })
+
+      expect(mockClipboard.writeText).toHaveBeenCalledTimes(1)
+      expect(mockClipboard.writeText).toHaveBeenCalledWith(window.location.href)
+    })
+
     it('does not call fetch when no preset is active', () => {
       globalThis.fetch = vi.fn()
       render(<StorefrontView />)

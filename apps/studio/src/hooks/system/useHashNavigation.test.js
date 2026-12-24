@@ -452,6 +452,39 @@ describe('useHashNavigation', () => {
       })
     })
 
+    it('follows a navigation, not a re-render, and uses the newest handler and defaults', () => {
+      // The caller builds a new handler and re-reads the stored mode on every
+      // render. Calling it then undid a mode the visitor had just picked.
+      mockPathname = '/project/gridfinity'
+      const first = vi.fn()
+      const second = vi.fn()
+      const { rerender } = renderHook(props => useHashNavigation({ ...defaultProps, ...props }), {
+        initialProps: { onHashChange: first, defaultModeId: 'unit' },
+      })
+      expect(first).toHaveBeenCalledTimes(1)
+
+      rerender({ onHashChange: second, defaultModeId: 'grid' })
+      expect(first).toHaveBeenCalledTimes(1)
+      expect(second).not.toHaveBeenCalled()
+
+      mockPathname = '/project/gridfinity/'
+      rerender({ onHashChange: second, defaultModeId: 'grid' })
+      expect(second).toHaveBeenCalledTimes(1)
+      expect(second.mock.calls[0][0].mode.id).toBe('grid')
+    })
+
+    it('runs again when the manifest brings other modes', () => {
+      mockPathname = '/project/gridfinity/lid'
+      const onHashChange = vi.fn()
+      const { rerender } = renderHook(props => useHashNavigation({ ...defaultProps, onHashChange, ...props }), {
+        initialProps: { modes },
+      })
+      expect(onHashChange.mock.lastCall[0].mode.id).toBe('unit')
+
+      rerender({ modes: [{ id: 'bin' }, { id: 'lid' }] })
+      expect(onHashChange.mock.lastCall[0].mode.id).toBe('lid')
+    })
+
     it('does not call onHashChange for projects view', () => {
       mockPathname = '/'
       const onHashChange = vi.fn()
@@ -508,6 +541,16 @@ describe('useHashNavigation', () => {
         '/project/gridfinity/unit/default',
         { replace: true }
       )
+    })
+
+    it.each([
+      ['no presets', []],
+      ['presets without an id', [{ slug: 'first', values: {} }]],
+    ])('puts the mode in the path of a project with %s', (_, presets) => {
+      mockPathname = '/project/gridfinity'
+      renderNav({ presets })
+
+      expect(mockNavigate).toHaveBeenCalledWith('/project/gridfinity/unit', { replace: true })
     })
 
     it('does not navigate when path already matches canonical', () => {

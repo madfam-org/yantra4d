@@ -2,7 +2,8 @@ import React, { createRef } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render } from '@testing-library/react'
 import { useThree } from '@react-three/fiber'
-import { Box3, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
+import { Box3, BoxGeometry, Group, Mesh, OrthographicCamera, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { PART_GROUP } from '../../lib/partsOnScreen'
 
 // Capture useFrame callback
 let frameCallback = null
@@ -26,7 +27,7 @@ const mockCamera = {
 const mockTarget = { ...makeVec(), set: vi.fn(), copy: vi.fn(), clone: vi.fn(() => makeVec()), toArray: vi.fn(() => [0, 0, 0]) }
 const mockControls = { target: mockTarget, update: vi.fn() }
 const mockGl = { render: vi.fn(), domElement: { toDataURL: vi.fn(() => 'data:image/png;base64,mock') } }
-const mockScene = {}
+const mockScene = new Scene()
 const mockInvalidate = vi.fn()
 const mockThree = () => ({
   gl: mockGl,
@@ -150,6 +151,7 @@ describe('SceneController framing', () => {
   const DESKTOP = { width: 1079, height: 681 }
   const PHONE = { width: 390, height: 578 }
   const boxOf = (min, size) => new Box3(new Vector3(...min), new Vector3(...min).add(new Vector3(...size)))
+  const TINY = boxOf([0, 0, 0], [12, 8, 4])
   const SMALL = boxOf([-42, -21, 0], [84, 42, 30])
   const MEDIUM = boxOf([0, 0, 0], [400, 300, 60])
   const LARGE = boxOf([0, 0, 0], [800, 600, 60])
@@ -175,7 +177,7 @@ describe('SceneController framing', () => {
     perspective.position.copy(centreOf(box)).addScalar(offset)
     perspective.lookAt(centreOf(box))
 
-    const state = { camera: perspective, size }
+    const state = { camera: perspective, size, scene: new Scene() }
     // The part of OrbitControls that shows: it turns the camera to its target.
     state.controls = { target: centreOf(box), update: () => state.camera.lookAt(state.controls.target) }
     const props = { bounds: box, cameraViews: AUTHORED }
@@ -185,6 +187,15 @@ describe('SceneController framing', () => {
     const { rerender } = render(scene())
     return {
       perspective, orthographic, controls: state.controls, controller: () => ref.current,
+      /** Draw a part the size of `part` in the scene, `moved` from where its geometry is. */
+      draw(part, moved) {
+        const group = new Group()
+        group.name = PART_GROUP
+        const mesh = new Mesh(new BoxGeometry(...part.getSize(new Vector3()).toArray()))
+        mesh.position.copy(centreOf(part)).add(moved)
+        group.add(mesh)
+        state.scene.add(group)
+      },
       update({ camera, size: nextSize, ...nextProps }) {
         if (camera) state.camera = camera
         if (nextSize) state.size = nextSize
@@ -254,6 +265,8 @@ describe('SceneController framing', () => {
   it.each(PROJECTIONS.flatMap((projection) => VIEWS.flatMap(({ id, position }) => [
     [id, 'a large part', projection, 'desktop', position, LARGE, DESKTOP],
     [id, 'a large part', projection, 'phone', position, LARGE, PHONE],
+    [id, 'a tiny part', projection, 'desktop', position, TINY, DESKTOP],
+    [id, 'a tiny part', projection, 'phone', position, TINY, PHONE],
     [id, 'a part away from the origin', projection, 'desktop', position, FAR_OFF, DESKTOP],
   ])))('the %s view shows the whole of %s in %s on %s', (id, _part, projection, _screen, position, box, size) => {
     const viewer = openViewer(box, size)
@@ -264,10 +277,26 @@ describe('SceneController framing', () => {
     expect(viewer.controls.target.toArray()).toEqual(centreOf(box).toArray())
   })
 
-  it('keeps the distance a view was written with when the part already fits', () => {
+  it('shows a part equally large in every view, however far off the view was written', () => {
     const viewer = openViewer(SMALL, DESKTOP)
-    viewer.controller().setCameraView('back')
-    expect(viewer.perspective.position.distanceTo(centreOf(SMALL))).toBeCloseTo(900)
+    const distances = AUTHORED.map(({ id }) => {
+      viewer.controller().setCameraView(id)
+      expectWholePart(viewer.corners())
+      return viewer.perspective.position.distanceTo(centreOf(SMALL))
+    })
+    for (const distance of distances) expect(distance).toBeCloseTo(distances[0])
+  })
+
+  it.each(PROJECTIONS)('a view shows parts where they are now, not only where their geometry is, in %s', (projection) => {
+    const viewer = openViewer(SMALL, DESKTOP)
+    viewer.update({ camera: viewer[projection] })
+    const apart = new Vector3(400, 0, 0)
+    viewer.draw(SMALL, new Vector3())
+    viewer.draw(SMALL, apart)
+    viewer.controller().setCameraView('iso')
+    const onScreen = SMALL.clone().union(SMALL.clone().translate(apart))
+    expectWholePart(viewer.corners(onScreen))
+    expect(viewer.controls.target.distanceTo(centreOf(onScreen))).toBeLessThan(1e-6)
   })
 
   it('leaves a close-up as it was written in perspective, and shows the whole part in orthographic', () => {

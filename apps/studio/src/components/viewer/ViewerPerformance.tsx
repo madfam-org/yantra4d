@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type * as THREE from 'three'
 import { addAfterEffect, addEffect, useFrame, useThree } from '@react-three/fiber'
+import { PART_GROUP } from '../../lib/partsOnScreen'
 import { createRenderBudget } from '../../lib/renderBudget'
 import { getQualityMode, publishReadings, setRenderScale, subscribeQuality } from '../../lib/viewerQuality'
 
@@ -50,7 +51,7 @@ export function CompileGate({ signature, children }: { signature: string; childr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature])
 
-  return <group ref={ref} visible={ready === signature}>{children}</group>
+  return <group ref={ref} name={PART_GROUP} visible={ready === signature}>{children}</group>
 }
 
 /**

@@ -8,7 +8,7 @@
  * into its average as the camera moves away (`lookFade`).
  */
 import type { BufferGeometry, IUniform, WebGLProgramParametersWithUniforms } from 'three'
-import { Box3, Vector3 } from 'three'
+import { Box3, ShaderChunk, Vector3 } from 'three'
 import type { LookGrain, MaterialLook } from './materialLooks'
 
 export type TexturedLook = Exclude<MaterialLook, 'plain'>
@@ -97,10 +97,10 @@ void lookMetal(vec3 p, vec3 n, inout vec3 color, inout float rough, inout vec3 b
   float width = 0.2 * exp2(floor(level));
   float line = mix(lookLine(q, width), lookLine(q, width * 2.0), fract(level));
   float band = lookLine(q + 71.0, 9.0);
-  bump += cross(n, axis == 0 ? vec3(1, 0, 0) : axis == 1 ? vec3(0, 1, 0) : vec3(0, 0, 1)) * line * 0.18;
-  // Metal shows its surroundings more than itself, so a colour as picked would come out too dark.
-  color = pow(color, vec3(0.82)) * (1.0 + line * 0.30 + band * 0.08);
-  rough += line * 0.18 + band * 0.08;
+  // Faint on purpose: strong streaks read as wood grain.
+  bump += cross(n, axis == 0 ? vec3(1, 0, 0) : axis == 1 ? vec3(0, 1, 0) : vec3(0, 0, 1)) * line * 0.10;
+  color *= 1.0 + line * 0.12 + band * 0.04;
+  rough += line * 0.12 + band * 0.05;
 }
 `
 
@@ -159,6 +159,11 @@ uniform int uLookGrain;
 uniform mat3 normalMatrix;
 `
 
+// The lighting photos have the sky along +Y, and the viewer stands its parts on Z. Left alone, a
+// flat top mirrors the street and comes out brown and dark, which on metal reads as wood.
+const uprightReflections = () => ShaderChunk.envmap_physical_pars_fragment
+  .replace(/envMapRotation \*/g, 'envMapRotation * lookUpright *')
+
 /** What a pattern needs to know about the part, read once from its box. */
 export function lookUniforms(geometry: BufferGeometry, grain: LookGrain = 'longest'): Record<string, IUniform> {
   if (!geometry.boundingBox) geometry.computeBoundingBox()
@@ -199,6 +204,20 @@ export function applyLook(shader: WebGLProgramParametersWithUniforms, look: Text
     }`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + lookRough, 0.04, 1.0);')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + normalMatrix * lookBump);')
+  if (look === 'metal') {
+    fragment = fragment
+      .replace('#include <envmap_physical_pars_fragment>', `const mat3 lookUpright = mat3(1, 0, 0, 0, 0, -1, 0, 1, 0);\n${uprightReflections()}`)
+      // Most of the photo's own tint goes, so steel stays grey, and a side that looks down
+      // mirrors the viewer's pale floor and not the street. An even sky until the photo arrives.
+      .replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
+    float lookFloor = 1.0 - smoothstep(-0.35, 0.15, transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, geometryNormal), viewMatrix).z);
+    #ifdef USE_ENVMAP
+    radiance = mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.3);
+    #else
+    radiance = vec3(1.0 - lookFloor);
+    #endif
+    radiance += 0.35 * lookFloor;`)
+  }
   if (look === 'clear') {
     // Clear where it faces the camera, denser at a glancing angle, solid where it catches the light.
     fragment = fragment.replace('#include <opaque_fragment>', /* glsl */ `

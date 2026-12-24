@@ -34,6 +34,11 @@ The part's colour tints every look.
 - `clear` replaces the transmission material that `glass: true` used to select. That material drew
   the whole scene a second time in every frame.
 
+- `metal` turns the lighting photo upright for itself. The photos have the sky along Y and the
+  viewer stands its parts on Z, so a flat top mirrored the street: brown, dark, and easily taken for
+  wood. It also drops most of the photo's tint and mirrors the viewer's pale floor on sides that look
+  down. The other looks still take the photo as every part did before.
+
 The additions hang on `#include` lines of three's own shader. If an upgrade renames one, the look
 disappears without an error, so `lookShaders.test.ts` checks each of them.
 

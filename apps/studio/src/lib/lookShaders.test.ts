@@ -27,6 +27,17 @@ describe('applyLook', () => {
     expect(fragmentShader.includes('lookEdge')).toBe(look === 'clear')
   })
 
+  it('mirrors the lighting photo the right way up on metal, and only there', () => {
+    const metal = compile('metal').fragmentShader
+    // Both three's diffuse and its mirrored light, whose names an upgrade could change.
+    expect(metal).toContain('envMapRotation * lookUpright * worldNormal')
+    expect(metal).toContain('envMapRotation * lookUpright * reflectVec')
+    expect(metal).toContain('radiance = mix(')
+    // By columns: the part's Z goes to the photo's Y, which is its sky.
+    expect(metal).toContain('lookUpright = mat3(1, 0, 0, 0, 0, -1, 0, 1, 0)')
+    for (const look of TEXTURED.filter(look => look !== 'metal')) expect(compile(look).fragmentShader).not.toContain('lookUpright')
+  })
+
   it('adds its uniforms without dropping three\'s', () => {
     expect(Object.keys(compile('wood').uniforms).sort()).toEqual(['own', 'uLookCentre', 'uLookGrain', 'uLookHalf'])
   })

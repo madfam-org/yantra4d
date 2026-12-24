@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { ScrollControls, Scroll, useScroll, Environment, ContactShadows } from '@react-three/drei'
+import { ScrollControls, Scroll, useScroll, ContactShadows } from '@react-three/drei'
 import { useNavigate } from 'react-router-dom'
-import { ENVIRONMENT_HDRI_PATH, environmentFile } from '@/lib/environmentPresets'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import CarouselItem from './CarouselItem'
 import CarouselUIOverlay from './CarouselUIOverlay'
+import SceneEnvironment from '../viewer/SceneEnvironment'
 import * as THREE from 'three'
 
 interface ProjectData {
@@ -118,7 +118,7 @@ export default function ProjectCarousel3D({ projects = [] }: ProjectCarousel3DPr
                     </Scroll>
                 </ScrollControls>
 
-                <Environment files={environmentFile('city')} path={ENVIRONMENT_HDRI_PATH} />
+                <SceneEnvironment preset="city" />
                 <ContactShadows position={[0, -2, 0]} opacity={0.4} scale={20} blur={2} far={4.5} />
             </Canvas>
         </div>

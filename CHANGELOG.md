@@ -839,6 +839,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   side. The opening distance follows from the lens and the canvas, so it fits on a phone and
   shows a flat or long part larger. Rendering the same size again leaves the camera where
   the user put it; it used to jump back as the pieces came in one by one.
+- **The Model Shows Without Its Lighting File** — the 3D view took its light from one 1.5 MB
+  file and waited for it before showing anything. When the file did not load, "Something
+  went wrong" took the place of the model, and of the whole projects page in its 3D
+  preview. Both now show at once under a plain light close to the file's, and change to the
+  file's own when it arrives. If it does not, the plain light stays.
 - **The SDK Builds Again** — `packages/sdk` calls `String.replaceAll`, which the ES2020 type
   library in its `tsconfig.json` does not declare, so the type check failed and the build
   stopped while writing the type declarations. The library is now ES2021; the syntax

@@ -27,7 +27,7 @@ vi.mock('../viewer/Viewer', () => ({
 
 vi.mock('../export/PrintEstimateOverlay', () => ({
   default: function MockOverlay(props) {
-    return props.volumeMm3 ? <div data-testid="print-overlay" /> : null
+    return props.volumeMm3 ? <div data-testid="print-overlay" data-height={props.boundingBox?.height} /> : null
   },
 }))
 
@@ -487,6 +487,14 @@ describe('StudioMainView', () => {
     withContext({ printEstimate: { total: { volumeMm3: 900, boundingBox: { width: 1, depth: 2, height: 3 } } } })
     render(<StudioMainView />)
     expect(screen.getAllByTestId('print-overlay').length).toBeGreaterThan(0)
+  })
+
+  it('estimates the print from the largest part, not from the height the parts are stacked to', () => {
+    withContext({ printEstimate: { total: {
+      volumeMm3: 900, boundingBox: { width: 10, depth: 10, height: 80 }, largestPart: { width: 10, depth: 10, height: 30 },
+    } } })
+    render(<StudioMainView />)
+    for (const overlay of screen.getAllByTestId('print-overlay')) expect(overlay).toHaveAttribute('data-height', '30')
   })
 
   it('a part quantity given as a formula string is coerced to a number', () => {

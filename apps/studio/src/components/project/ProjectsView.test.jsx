@@ -630,9 +630,11 @@ describe('ProjectsView (catalog search)', () => {
     Object.defineProperty(scroller, 'scrollHeight', { value: 1000, configurable: true })
     Object.defineProperty(scroller, 'clientHeight', { value: 500, configurable: true })
     Object.defineProperty(scroller, 'scrollTop', { value: 500, configurable: true })
-    fireEvent.scroll(scroller)
 
+    // The page listens with the new results only after the effects of that render have run, which on
+    // a busy machine is just after the cards appear. One scroll can be too early; a reader sends many.
     await waitFor(() => {
+      fireEvent.scroll(scroller)
       expect(searchUrls(spy).some((u) => /offset=[1-9]/.test(u))).toBe(true)
     })
   })

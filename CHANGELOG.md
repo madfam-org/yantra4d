@@ -971,6 +971,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     renders made in the browser.
   - The Studio renders again when a material is picked. It used to show the model it already
     had, because its cache ignored a setting the project's manifest does not declare.
+- **The API Reference Describes the Materials List as It Is** (2026-12-25). `GET /api/materials`
+  answers a plain list; `openapi.yaml`, also served as `/api/openapi.json`, said an object with a
+  `materials` key.
+  - A change to `packages/commons-sandbox` now redeploys the API, which installs that package. It
+    rebuilt the web apps only. A test compares the deploy filter with what the API image copies.
 - **Choosing TPU No Longer Distorts the Lattice** — `implicit-lattice-hyperobject` came out stretched
   tenfold along its height with TPU chosen, without anybody asking for heat. The implicit engine
   compared 0 °C with TPU's glass transition, -40 °C, and took the part for molten. A material that is

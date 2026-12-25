@@ -92,7 +92,7 @@ _ALLOWED_TOP_KEYS = frozenset({
     "version", "units", "nodes", "outputs", "meta", "parameters", "derived",
 })
 _ALLOWED_NODE_KEYS = frozenset({"id", "type", "params", "inputs", "meta"})
-_ALLOWED_PARAMETER_KEYS = frozenset({"default", "map"})
+_ALLOWED_PARAMETER_KEYS = frozenset({"default", "map", "measure"})
 _ALLOWED_DERIVED_KEYS = frozenset({"id", "expr"})
 # A select option value (manifest `options[].value`) as a graph may name it: the
 # charset is closed so json.dumps of it is always a plain Python string literal.
@@ -246,6 +246,13 @@ def _emit_tube(v, i, p):
     return (
         f"{v} = _g_tube({p['count']}, {p['sides']}, {p['radius']}, "
         f"lambda _g_i: ({p['x']}, {p['y']}, {p['z']}), {json.dumps(v[3:])})"
+    )
+
+
+def _emit_bent_bar(v, i, p):
+    return (
+        f"{v} = _g_bar({p['count']}, {p['wide']}, {p['high']}, "
+        f"lambda _g_i: ({p['radius']}, {p['angle']}, {p['z']}), {json.dumps(v[3:])})"
     )
 
 
@@ -525,6 +532,21 @@ NODE_TYPES = {
         "inputs": {},
         "output": "solid",
         "emit": _emit_tube,
+    },
+    "bent_bar": {
+        # A flat bar bent round Z: at each station a formula gives how far out it stands,
+        # how far round (degrees) and how high, and a smooth curve joins the stations. For
+        # coil springs, gongs and the groove cut round a cone.
+        "params": {
+            "count": ("samples", 25),
+            "radius": ("series", {"expr": "8 + i * 0.25"}),
+            "angle": ("series", {"expr": "i * 30"}),
+            "z": ("series", 0.0),
+            "wide": ("float", 1.0), "high": ("float", 2.0),
+        },
+        "inputs": {},
+        "output": "solid",
+        "emit": _emit_bent_bar,
     },
     # ── 2D profiles (consumed by extrude) ─────────────────────────────────────
     "profile_rect": {
@@ -1306,6 +1328,10 @@ def _compile_parameters(doc: dict, scope: _ExprScope, where: str) -> list:
         unknown = set(spec) - _ALLOWED_PARAMETER_KEYS
         if unknown:
             raise GraphError(f"{loc}: unknown keys: {sorted(unknown)}")
+        if "measure" in spec:
+            lines.append(_measured(pid, spec, loc))
+            scope.variables[pid] = f"_g_p_{pid}"
+            continue
         table = spec.get("map")
         table_literal = "None"
         if table is not None:
@@ -1335,6 +1361,19 @@ def _compile_parameters(doc: dict, scope: _ExprScope, where: str) -> list:
             f"{json.dumps(pid)}, {table_literal})"
         )
     return lines
+
+
+def _measured(pid: str, spec: dict, loc: str) -> str:
+    """The line that reads a text setting as the number of its letters.
+
+    A formula holds numbers, so this is all it can know of a text: enough to choose a letter
+    size that fits. The text itself reaches a `text` node through the manifest's binding.
+    """
+    default = spec["default"]
+    if spec["measure"] != "length" or "map" in spec:
+        raise GraphError(f"{loc}: 'measure' is \"length\", and goes without a 'map'")
+    return (f"_g_p_{pid} = _g_length(_param(lambda: {pid}, None), "
+            f"{_text_literal(default, f'{loc} default')})")
 
 
 def _compile_derived(doc: dict, scope: _ExprScope, where: str) -> list:
@@ -1444,7 +1483,14 @@ _SAMPLES_HELPER = '''def _g_samples(value, where):
 '''.replace("{max_samples}", str(MAX_SAMPLES))
 
 
-_CALL_HELPER = '''def _g_call(name, *values):
+_CALL_HELPER = '''_G_CALLS = {
+    "sqrt": math.sqrt, "sin": math.sin, "cos": math.cos, "tan": math.tan, "asin": math.asin,
+    "acos": math.acos, "atan": math.atan, "atan2": math.atan2, "hypot": math.hypot,
+    "abs": abs, "exp": math.exp, "log": math.log, "pow": math.pow,
+}
+
+
+def _g_call(name, *values):
     values = [float(value) for value in values]
     if name in ("min", "max"):
         if any(value != value for value in values):
@@ -1455,14 +1501,12 @@ _CALL_HELPER = '''def _g_call(name, *values):
             return values[0]
         whole = {"floor": math.floor, "ceil": math.ceil, "round": round}[name]
         return float(whole(values[0]))
-    named = {
-        "abs": abs, "sqrt": math.sqrt, "sin": math.sin, "cos": math.cos, "tan": math.tan,
-        "asin": math.asin, "acos": math.acos, "atan": math.atan, "exp": math.exp,
-        "log": math.log, "atan2": math.atan2, "hypot": math.hypot, "pow": math.pow,
-    }[name]
+    # Looked up here and not by `getattr`, which the sandbox does not have: inside the
+    # `try` a missing name would pass for a value outside the function's domain.
+    run = _G_CALLS[name]
     try:
-        return float(named(*values))
-    except Exception:  # the sandbox names few exceptions, and math raises only its own
+        return float(run(*values))
+    except Exception:  # the sandbox names few exceptions, and these raise only their own
         return math.nan
 '''
 
@@ -1561,6 +1605,11 @@ _GEAR_HELPER = '''def _g_gear(teeth, module, pressure_angle, addendum, dedendum,
 '''
 
 
+_LENGTH_HELPER = '''def _g_length(value, default):
+    return float(len(str(default if value is None else value).strip()))
+'''
+
+
 _TEXT_HELPER = '''def _g_text(words, instead, trim, limit, size, depth, font, style, centred, where):
     words = "" if words is None else str(words)
     words = words if words.strip() else instead
@@ -1645,6 +1694,27 @@ _TUBE_HELPER = '''def _g_tube(count, sides, radius, place, where):
             faces.extend([(a, b, d), (a, d, c)])
     return _g_faceted(points, faces, where)
 '''.replace("{limit}", str(MAX_SKIN_POINTS))
+
+
+_BAR_HELPER = '''def _g_bar(count, wide, high, place, where):
+    stations = []
+    for index in range(count):
+        radius, angle, z = place(float(index))
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        near, far = radius - wide / 2.0, radius + wide / 2.0
+        low, top = z - high / 2.0, z + high / 2.0
+        stations.append([cq.Vector(r * c, r * s, up)
+                         for r, up in ((near, low), (far, low), (far, top), (near, top))])
+    along = [k / (count - 1.0) for k in range(count)]
+    edges = [cq.Edge.makeSpline([at[k] for at in stations], parameters=along) for k in range(4)]
+    faces = [cq.Face.makeRuledSurface(edges[k], edges[(k + 1) % 4]) for k in range(4)]
+    faces.extend(cq.Face.makeFromWires(cq.Wire.makePolygon(at, close=True))
+                 for at in (stations[0], stations[-1]))
+    solid = cq.Solid.makeSolid(cq.Shell.makeShell(faces))
+    if not solid.isValid():
+        raise ValueError(where + ": the bar runs into itself")
+    return cq.Workplane("XY").newObject([solid])
+'''
 
 
 _STACK_HELPER = '''def _g_stack(lower, upper, height):
@@ -2060,6 +2130,7 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
     used = {node["type"] for node in by_id.values()}
     for wanted, helper in (
         (any("_g_call(" in line for line in (*declaration_lines, *body)), _CALL_HELPER),
+        (any("_g_length(" in line for line in declaration_lines), _LENGTH_HELPER),
         (any("_g_samples(" in line for line in body), _SAMPLES_HELPER),
         (used & {"profile_path", "sweep_path"}, _DRAW_HELPER),
         ("profile_path" in used, _PATH_HELPER),
@@ -2072,6 +2143,7 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
         (used & {"polyhedron", "skin", "tube"}, _FACETED_HELPER),
         ("skin" in used, _SKIN_HELPER),
         ("tube" in used, _TUBE_HELPER),
+        ("bent_bar" in used, _BAR_HELPER),
         ("profile_stack" in used, _STACK_HELPER),
         ("revolve" in used, _REVOLVE_HELPER),
         ("repeat" in used, _REPEAT_HELPER),

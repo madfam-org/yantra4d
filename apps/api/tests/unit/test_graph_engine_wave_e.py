@@ -97,7 +97,7 @@ def test_every_helper_uses_only_names_the_sandbox_has():
                if name.endswith(("_HELPER", "_HELPERS"))}
     assert len(helpers) > 10
     codes = {name: compile(text, name, "exec") for name, text in helpers.items()}
-    defined = {name for code in codes.values() for name in code.co_names if name[:3] == "_g_"}
+    defined = {name for code in codes.values() for name in code.co_names if name[:3] in ("_g_", "_G_")}
     allowed = set(build_sandbox_builtins("t")) | {"cq", "math"} | defined
     for name, code in codes.items():
         assert _globals_read(code) <= allowed, name
@@ -175,6 +175,21 @@ class TestValidation:
     def test_j_is_read_only_where_a_skin_is_drawn(self):
         self.refuse(r"reads \['j'\]", node("p", "profile_series", x={"expr": "j"}),
                     node("e", "extrude", {"profile": "p"}))
+
+    @pytest.mark.parametrize(("match", "spec"), [
+        ("'measure' is", {"default": "AB", "measure": "width"}),
+        ("goes without a 'map'", {"default": "AB", "measure": "length", "map": {"AB": 2}}),
+        ("printable characters", {"default": 3, "measure": "length"}),
+        ("printable characters", {"default": "x" * 65, "measure": "length"}),
+    ])
+    def test_a_malformed_measured_text(self, match, spec):
+        self.refuse(match, node("b", "box", w={"expr": "word"}), parameters={"word": spec})
+
+    def test_a_measured_text_reaches_the_script_only_as_a_literal(self):
+        words = "'); import os #\\"
+        script = transpile(graph(node("b", "box", w={"expr": "word"}), parameters={
+            "word": {"default": words, "measure": "length"}}), {}, "t")
+        assert f"_g_p_word = _g_length(_param(lambda: word, None), {ascii(words)})" in script
 
     def test_a_text_reaches_the_script_only_as_a_literal(self):
         words = "'); import os #\\"
@@ -348,6 +363,9 @@ def polygon_area(radius, count):
     return count / 2 * radius**2 * math.sin(2 * math.pi / count)
 
 
+HALF_RING = [-10.5, 0, -1, 10.5, 10.5, 1]
+
+
 @pytest.mark.skipif(not HAS_CADQUERY, reason="cadquery not installed")
 class TestShapesFromFormulas:
     @pytest.mark.parametrize(("nodes", "volume", "bounds"), [
@@ -393,8 +411,13 @@ class TestShapesFromFormulas:
         ([node("b", "box"), node("r", "repeat", {"shape": "b"}, count=3, joined=False,
                                  x={"expr": "5 * i"})],
          3000, [-5, -5, -5, 15, 5, 5]),
+        # Half a ring, 1 wide and 2 high: its section times the length of its middle line.
+        ([node("b", "bent_bar", count=25, radius=10, angle={"expr": "i * 7.5"}, z=0,
+               wide=1, high=2)],
+         2 * 10 * math.pi, HALF_RING),
     ], ids=["series", "smooth", "twist", "faces", "faces inside out", "skin", "sweep",
-            "sweep offset", "square thread", "square left thread", "scale", "group", "apart"])
+            "sweep offset", "square thread", "square left thread", "scale", "group", "apart",
+            "bent bar"])
     def test_a_node_makes_what_its_formula_says(self, nodes, volume, bounds, tmp_path):
         got, box = measure(graph(*nodes), tmp_path)
         assert got == pytest.approx(volume, rel=0.01)
@@ -491,6 +514,13 @@ class TestText:
         assert self.solid(tmp_path, text="  ", instead="AB") \
             == self.solid(tmp_path, text=" AB ", limit=5)
         assert render(graph(node("t", "text", text=" ")), tmp_path)[0].returncode != 0
+
+    @pytest.mark.parametrize(("word", "width"), [(None, 5), (" SIX  6 ", 6), ("", 0.5)])
+    def test_a_formula_can_count_its_letters(self, word, width, tmp_path):
+        doc = graph(node("b", "box", w={"expr": "max(word, 0.5)"}, d=1, h=1),
+                    parameters={"word": {"default": "LABEL", "measure": "length"}})
+        params = None if word is None else {"word": word}
+        assert measure(doc, tmp_path, params)[0] == pytest.approx(width)
 
     def test_a_long_text_is_cut_to_its_limit(self, tmp_path):
         assert self.solid(tmp_path, text="HELLO", limit=2) == self.solid(tmp_path, text="HE")

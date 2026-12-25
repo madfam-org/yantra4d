@@ -25,26 +25,34 @@
     "parameters": {
       "type": "object",
       "maxProperties": 128,
-      "description": "The manifest parameters this graph's expressions read, keyed by manifest parameter id. The render injects the manifest value; `default` is used when nothing is injected. `map` turns non-numeric select options into numbers (a numeric option such as \"608\" reads as a number without one). Every declared parameter must be read by some expression.",
+      "description": "The manifest parameters this graph's expressions read, keyed by manifest parameter id. The render injects the manifest value; `default` is used when nothing is injected. `map` turns non-numeric select options into numbers (a numeric option such as \"608\" reads as a number without one). `measure: \"length\"` reads a text setting as its number of letters, the blanks at both ends left out. Every declared parameter must be read by some expression.",
       "propertyNames": { "$ref": "#/$defs/identifier" },
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
         "required": ["default"],
         "properties": {
-          "default": {
-            "oneOf": [
-              { "type": "number" },
-              { "type": "boolean" },
-              { "$ref": "#/$defs/optionValue" }
-            ]
-          },
+          "default": {},
           "map": {
             "type": "object",
             "minProperties": 1,
             "maxProperties": 64,
             "propertyNames": { "$ref": "#/$defs/optionValue" },
             "additionalProperties": { "type": "number" }
+          },
+          "measure": { "type": "string", "enum": ["length"] }
+        },
+        "if": { "required": ["measure"] },
+        "then": { "properties": { "default": { "$ref": "#/$defs/text" }, "map": false } },
+        "else": {
+          "properties": {
+            "default": {
+              "oneOf": [
+                { "type": "number" },
+                { "type": "boolean" },
+                { "$ref": "#/$defs/optionValue" }
+              ]
+            }
           }
         }
       }
@@ -209,6 +217,7 @@
             "polyhedron",
             "skin",
             "tube",
+            "bent_bar",
             "profile_rect",
             "profile_circle",
             "profile_polygon",
@@ -892,6 +901,26 @@
                   "z": { "$ref": "#/$defs/float" },
                   "radius": { "$ref": "#/$defs/float" },
                   "sides": { "$ref": "#/$defs/samples" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "bent_bar" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "count": { "$ref": "#/$defs/samples" },
+                  "radius": { "$ref": "#/$defs/float" },
+                  "angle": { "$ref": "#/$defs/float" },
+                  "z": { "$ref": "#/$defs/float" },
+                  "wide": { "$ref": "#/$defs/float" },
+                  "high": { "$ref": "#/$defs/float" }
                 }
               },
               "inputs": { "$ref": "#/$defs/noInputs" }

@@ -137,6 +137,52 @@
     "YZ"
   ],
   "nodes": {
+    "bent_bar": {
+      "output": "solid",
+      "inputs": {},
+      "params": {
+        "angle": {
+          "kind": "series",
+          "default": {
+            "expr": "i * 30"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "count": {
+          "kind": "samples",
+          "default": 25,
+          "bindable": true,
+          "expr": true
+        },
+        "high": {
+          "kind": "float",
+          "default": 2.0,
+          "bindable": true,
+          "expr": true
+        },
+        "radius": {
+          "kind": "series",
+          "default": {
+            "expr": "8 + i * 0.25"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "wide": {
+          "kind": "float",
+          "default": 1.0,
+          "bindable": true,
+          "expr": true
+        },
+        "z": {
+          "kind": "series",
+          "default": 0.0,
+          "bindable": false,
+          "expr": true
+        }
+      }
+    },
     "box": {
       "output": "solid",
       "inputs": {},

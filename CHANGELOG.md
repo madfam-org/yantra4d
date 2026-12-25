@@ -949,6 +949,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Upgrade Message Always Names the Feature** (2026-12-24). Closing it and pressing another
   locked feature within about 0.3 seconds opened a message that read "Upgrade your plan to access: ."
   and had lost its free alternatives. Closing the message no longer clears the text of the next one.
+- **The Clamshell Handheld Has Its D-Pad on the Left** (2026-12-25). Facing the screens, the D-pad was
+  under the right thumb and the face buttons under the left, in the default model and in all 15
+  presets. The two groups swap sides, and the stored previews are drawn again.
+- **`relief` Renders Three Times Faster in the Browser** (2026-12-25). A guest who has used up the
+  hourly server renders gets the same model for about 11 s of processor time instead of 30.
 - **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
   offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
   and the API looked for it one folder too high there. The folder is now in the image and its

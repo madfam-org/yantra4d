@@ -191,7 +191,7 @@ describe('InsidePanel: selecting a node shows what drives its inputs', () => {
     }
     renderPanel({ state: ready(doc), bindings: {} })
     fireEvent.click(screen.getByTestId('rf-node-outline'))
-    expect(screen.getByTestId('inside-param-r')).toHaveTextContent('25 mminside.source_reads(Plate radius)plate_radius / 2')
+    expect(screen.getByTestId('inside-param-r')).toHaveTextContent('25 mminside.source_reads(Plate radius)plate radius / 2')
   })
 
   it('lists wired inputs and follows one to its node', () => {
@@ -252,7 +252,7 @@ describe('InsidePanel: by keyboard and by voice', () => {
 
   it('names every node by its place, its name and what it does, and says whether it is selected', () => {
     renderPanel()
-    expect(screen.getByRole('button', { name: /^4\. Drilled\. cut\. inside\.produces\(flange\)$/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /^4\. Drilled\. graph\.type\.cut\. inside\.produces\(flange\)$/ })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('follows the wires with the arrow keys', () => {
@@ -281,9 +281,11 @@ describe('InsidePanel: one mode of a graph with several parts', () => {
     expect(screen.getAllByTestId(/^graph-node-/)).toHaveLength(1)
     expect(screen.getByTestId('graph-node-cap')).toHaveTextContent('inside.produces(The lid)')
     expect(screen.getByTestId('inside-summary')).toHaveTextContent('inside.node_count_mode(1,5)')
-    fireEvent.click(screen.getByRole('button', { name: 'inside.show_all(5)' }))
+    const show = screen.getByLabelText('graph.show_label')
+    expect([...show.options].map((o) => o.textContent)).toEqual(['The lid', 'flange', 'graph.show_all(5)'])
+    fireEvent.change(show, { target: { value: 'all' } })
     expect(screen.getAllByTestId(/^graph-node-/)).toHaveLength(5)
-    fireEvent.click(screen.getByRole('button', { name: 'inside.show_mode' }))
+    fireEvent.change(show, { target: { value: 'part:lid' } })
     expect(screen.getAllByTestId(/^graph-node-/)).toHaveLength(1)
   })
 
@@ -344,5 +346,85 @@ describe('InsidePanel: accessibility', () => {
     expect(await axe(container)).toHaveNoViolations()
     fireEvent.click(screen.getByRole('radio', { name: /inside.layout_list/ }))
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('InsidePanel: a large graph', () => {
+  // Thirty pins, each moved into place, joined one after another: 89 nodes, one finished part.
+  const LARGE = { version: '1.0.0', nodes: [], outputs: { flange: 'join_30' } }
+  for (let n = 1; n <= 30; n += 1) {
+    LARGE.nodes.push({ id: `pin_${n}`, type: 'cylinder', params: { r: n, h: 5 } })
+    LARGE.nodes.push({ id: `place_${n}`, type: 'translate', inputs: { shape: `pin_${n}` }, params: { x: n * 10, y: 0, z: 0 } })
+    if (n > 1) LARGE.nodes.push({ id: `join_${n}`, type: 'union', inputs: { a: n === 2 ? 'place_1' : `join_${n - 1}`, b: `place_${n}` } })
+  }
+  const drawn = () => rf.props.nodes.map((n) => n.id)
+
+  it('folds what is only a step of something larger, and says how many steps', () => {
+    renderPanel({ state: ready(LARGE) })
+    expect(drawn().length).toBeLessThan(30)
+    const card = rf.props.nodes.find((n) => n.data.steps?.folded)
+    expect(card.ariaLabel).toContain(`graph.steps(${card.data.steps.count})`)
+    expect(card.domAttributes['aria-expanded']).toBe(false)
+  })
+
+  it('opens and folds a card from the keyboard', () => {
+    renderPanel({ state: ready(LARGE) })
+    const { id } = rf.props.nodes.find((n) => n.data.steps?.folded)
+    const before = drawn().length
+    fireEvent.keyDown(screen.getByTestId(`rf-node-${id}`), { key: '+' })
+    expect(drawn().length).toBeGreaterThan(before)
+    fireEvent.keyDown(screen.getByTestId(`rf-node-${id}`), { key: '-' })
+    expect(drawn()).toHaveLength(before)
+  })
+
+  it('finds a node that is folded away and shows it with its details', () => {
+    renderPanel({ state: ready(LARGE) })
+    const find = screen.getByRole('combobox', { name: 'graph.find' })
+    fireEvent.focus(find)
+    fireEvent.change(find, { target: { value: 'pin 17' } })
+    fireEvent.click(screen.getByRole('option'))
+    expect(drawn()).toContain('pin_17')
+    expect(screen.getByTestId('inside-node-details')).toHaveTextContent('pin_17')
+  })
+
+  it('shows only what makes one node, and everything again', () => {
+    renderPanel({ state: ready(LARGE) })
+    const find = screen.getByRole('combobox', { name: 'graph.find' })
+    fireEvent.focus(find)
+    fireEvent.change(find, { target: { value: 'join 5' } })
+    fireEvent.click(screen.getAllByRole('option')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'graph.only_this' }))
+    expect(drawn().sort()).toEqual(['join_2', 'join_3', 'join_4', 'join_5', 'pin_1', 'pin_2', 'pin_3', 'pin_4', 'pin_5', 'place_1', 'place_2', 'place_3', 'place_4', 'place_5'])
+    fireEvent.change(screen.getByLabelText('graph.show_label'), { target: { value: 'all' } })
+    expect(drawn().length).toBeGreaterThan(14)
+  })
+})
+
+describe('InsidePanel: a limit and a type it does not know', () => {
+  it('says when the settings break a limit', () => {
+    const doc = {
+      version: '1.1.0',
+      parameters: { plate_radius: { default: 45 } },
+      nodes: [{ id: 'plate', type: 'box' }, { id: 'fits', type: 'require', inputs: { shape: 'plate' }, params: { when: { expr: 'plate_radius <= 48' } } }],
+      outputs: { flange: 'fits' },
+    }
+    const { unmount } = renderPanel({ state: ready(doc), bindings: {} })
+    expect(screen.getByTestId('graph-node-fits')).toHaveTextContent('graph.limit_broken')
+    fireEvent.click(screen.getByTestId('rf-node-fits'))
+    expect(screen.getByText('inside.limit_broken')).toBeInTheDocument()
+    unmount()
+    renderPanel({ state: ready(doc), bindings: {}, values: { plate_radius: 40 } })
+    expect(screen.getByTestId('graph-node-fits')).not.toHaveTextContent('graph.limit_broken')
+  })
+
+  it('draws a type it does not know with the inputs and settings it has', () => {
+    renderPanel({ state: ready({
+      version: '1.0.0',
+      nodes: [{ id: 'plate', type: 'box' }, { id: 'bent', type: 'bend_sheet', inputs: { shape: 'plate' }, params: { radius: 4 } }],
+      outputs: { flange: 'bent' },
+    }) })
+    expect(screen.getByTestId('graph-node-bent')).toHaveTextContent('bend sheet')
+    fireEvent.click(screen.getByTestId('rf-node-bent'))
+    expect(screen.getByTestId('inside-param-radius')).toHaveTextContent('4')
   })
 })

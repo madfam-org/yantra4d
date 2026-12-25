@@ -65,7 +65,6 @@ export default function GraphInspector(props: GraphInspectorProps) {
   const { t } = useLanguage()
   const { doc, node, issues, bindings, words, partLabel, view } = props
   const heading = useId()
-  const known = NODE_TYPES[node.type] !== undefined
   const spec = NODE_TYPES[node.type] ?? specFromNode(node)
   const nameOf = useMemo(() => distinctNames(doc.nodes, words), [doc, words])
   const refusalOf = useMemo(() => connectionRules(doc, node.id), [doc, node.id])
@@ -123,7 +122,6 @@ export default function GraphInspector(props: GraphInspectorProps) {
           </button>
         </div>
         <p className="max-w-[65ch] text-pretty"><span className="font-medium">{words.typeName(node.type)}.</span> {words.does(node.type)}</p>
-        {!known && <p className="text-destructive-readable">{t('graph.unknown_type', { type: node.type })}</p>}
         {props.limitBroken && (
           <p className="flex gap-1.5 font-medium text-destructive-readable">
             <OctagonX className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t('graph.limit_broken_standard')}

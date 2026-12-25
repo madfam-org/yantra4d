@@ -89,7 +89,7 @@ describe('bindingConflicts', () => {
       outputs: { part: 'body' },
     }
     expect(B.bindingConflicts(doc, { width: ['body.w'], height: ['body.h', 'ghost.r'] })).toEqual([
-      expect.objectContaining({ nodeId: 'body', param: 'w', message: expect.stringMatching(/"width".*one or the other/) }),
+      expect.objectContaining({ nodeId: 'body', param: 'w', message: expect.stringMatching(/setting width.*Keep one of them/) }),
     ])
   })
 })

@@ -446,12 +446,14 @@ export function connectionRules(doc: GraphDoc, targetId: string): (socket: strin
   const users = consumersOf(doc.nodes)
   return (socket, sourceId) => {
     if (!target) return { reason: 'no_node', id: targetId }
-    const needed = NODE_TYPES[target.type]?.inputs[socket]
+    const spec = NODE_TYPES[target.type]
+    // Of a type the catalog lacks, only the inputs it already has are known, and not what they take.
+    const needed = spec ? spec.inputs[socket] : target.inputs?.[socket] !== undefined ? 'any' : undefined
     if (!needed) return { reason: 'no_socket', type: target.type, socket }
     const source = byId.get(sourceId)
     if (!source) return { reason: 'no_node', id: sourceId }
     const given = NODE_TYPES[source.type]?.output
-    if (given !== needed) return { reason: 'kind', socket, needed, given: given ?? '' }
+    if (needed !== 'any' && given !== needed) return { reason: 'kind', socket, needed, given: given ?? '' }
     if (below.has(sourceId)) return { reason: 'loop' }
     const stack = stackRefusal(source.type, target.type, socket)
     if (stack) return stack

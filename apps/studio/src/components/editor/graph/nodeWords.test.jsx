@@ -59,7 +59,7 @@ describe('useNodeWords', () => {
   it('puts selectors and conditions in words, and shows one it has no words for as written', () => {
     const words = wordsIn('en')
     expect(words.value('fillet', 'edges', '|Z')).toBe('upright edges')
-    expect(words.value('fillet', 'edges', '|X')).toBe('|X')
+    expect(words.value('fillet', 'edges', '|X')).toBe('edges along X')
     expect(words.value('select', 'when', true)).toBe('yes')
   })
 

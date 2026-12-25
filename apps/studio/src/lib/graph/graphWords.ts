@@ -23,7 +23,8 @@ const isSaid = (value: SaidValue): value is Said => typeof value === 'object' &&
 export function say(said: SaidValue, t: Translate): string {
   if (Array.isArray(said)) return said.map((s) => say(s, t)).join(', ')
   if (!isSaid(said)) return String(said)
-  const values = Object.entries(said.values ?? {}).map(([name, value]) => [name, typeof value === 'number' ? value : say(value, t)] as const)
+  if (!said.values) return t(said.key)
+  const values = Object.entries(said.values).map(([name, value]) => [name, typeof value === 'number' ? value : say(value, t)] as const)
   return t(said.key, Object.fromEntries(values))
 }
 

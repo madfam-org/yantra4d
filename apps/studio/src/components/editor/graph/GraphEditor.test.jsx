@@ -229,7 +229,7 @@ describe('GraphEditor edits', () => {
 
     act(() => rf.props.onConnect(wrongType))
     expect(spy).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('graph.refused_kind(b,graph.kind.solid,Outline,graph.kind.profile)')
+    expect(screen.getByRole('alert')).toHaveTextContent('graph.refused_kind(graph.socket.cut.b,graph.kind.solid,Outline,graph.kind.profile)')
     fireEvent.click(screen.getByRole('button', { name: 'graph.dismiss' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
@@ -334,7 +334,7 @@ describe('GraphEditor: wires let go somewhere else than on a dot', () => {
     const spy = vi.fn()
     render(<Harness spy={spy} />)
     drop('plate')
-    expect(screen.getByRole('alert')).toHaveTextContent('graph.refused_kind(profile,graph.kind.profile,Bore,graph.kind.solid)')
+    expect(screen.getByRole('alert')).toHaveTextContent('graph.refused_kind(graph.socket.profile,graph.kind.profile,Bore,graph.kind.solid)')
     drop(null)
     expect(spy).not.toHaveBeenCalled()
   })
@@ -459,7 +459,7 @@ describe('GraphEditor inspector', () => {
 
   it('edits a literal and resets it to the catalog default', () => {
     const { spy } = select('bore')
-    fireEvent.change(screen.getByLabelText('graph.param_value(h)'), { target: { value: '55' } })
+    fireEvent.change(screen.getByLabelText('graph.param_value(graph.param.h)'), { target: { value: '55' } })
     expect(lastDoc(spy).nodes[2].params.h).toBe(55)
     fireEvent.click(screen.getAllByText('graph.reset_default')[0])
     expect(lastDoc(spy).nodes[2].params).not.toHaveProperty('h')
@@ -467,14 +467,14 @@ describe('GraphEditor inspector', () => {
 
   it('binds a param to a manifest parameter', () => {
     const { onBindingsChange } = select('bore')
-    fireEvent.change(screen.getByLabelText('graph.param_mode(r)'), { target: { value: 'bound' } })
+    fireEvent.change(screen.getByLabelText('graph.param_mode(graph.param.r)'), { target: { value: 'bound' } })
     // the first bindable manifest parameter is offered first; one driver per node param
     expect(onBindingsChange).toHaveBeenCalledWith({ plate_radius: ['outline.r', 'bore.r'] })
   })
 
   it('disconnects a socket and deletes the node', () => {
     const { spy } = select('drilled')
-    fireEvent.click(screen.getByLabelText('graph.disconnect(b)'))
+    fireEvent.click(screen.getByLabelText('graph.disconnect(graph.socket.cut.b)'))
     expect(lastDoc(spy).nodes[3].inputs).toEqual({ a: 'plate' })
     fireEvent.click(screen.getByLabelText('graph.delete_node(drilled)'))
     expect(lastDoc(spy).nodes.map((n) => n.id)).not.toContain('drilled')
@@ -499,7 +499,7 @@ describe('GraphEditor inspector', () => {
   it('says why bindings are unavailable on a project that is not a fork', () => {
     select('bore', { bindBlockedReason: 'graph.bind_blocked_not_fork' })
     expect(screen.getByText('graph.bind_blocked_not_fork')).toBeInTheDocument()
-    const option = screen.getByLabelText('graph.param_mode(h)').querySelector('option[value="bound"]')
+    const option = screen.getByLabelText('graph.param_mode(graph.param.h)').querySelector('option[value="bound"]')
     expect(option.disabled).toBe(true)
   })
 })
@@ -555,5 +555,93 @@ describe('GraphEditor save and export', () => {
     render(<Harness />)
     fireEvent.click(screen.getByRole('button', { name: /graph.declarations/ }))
     expect(screen.getByTestId('graph-declarations')).toBeInTheDocument()
+  })
+})
+
+describe('GraphEditor on a large graph', () => {
+  // Thirty pins, each moved into place, joined one after another: 89 nodes, one finished part.
+  const LARGE = { version: '1.0.0', nodes: [], outputs: { flange: 'join_30' } }
+  for (let n = 1; n <= 30; n += 1) {
+    LARGE.nodes.push({ id: `pin_${n}`, type: 'cylinder', params: { r: n, h: 5 } })
+    LARGE.nodes.push({ id: `place_${n}`, type: 'translate', inputs: { shape: `pin_${n}` }, params: { x: n * 10, y: 0, z: 0 } })
+    if (n > 1) LARGE.nodes.push({ id: `join_${n}`, type: 'union', inputs: { a: n === 2 ? 'place_1' : `join_${n - 1}`, b: `place_${n}` } })
+  }
+  const drawn = () => rf.props.nodes.map((n) => n.id)
+  const steps = (id) => rf.props.nodes.find((n) => n.id === id)?.data.steps
+
+  it('opens on a handful of cards, and draws every step when asked', () => {
+    render(<Harness initial={LARGE} />)
+    expect(drawn().length).toBeLessThan(30)
+    fireEvent.click(screen.getByTestId('graph-fold-all'))
+    expect(drawn()).toHaveLength(89)
+    expect(rf.props.onlyRenderVisibleElements).toBe(true)
+    fireEvent.click(screen.getByTestId('graph-fold-all'))
+    expect(drawn().length).toBeLessThan(30)
+  })
+
+  it('finds a node that is folded away, by name, size or id, and shows it', () => {
+    render(<Harness initial={LARGE} />)
+    expect(drawn()).not.toContain('pin_17')
+    const find = screen.getByRole('combobox', { name: 'graph.find' })
+    fireEvent.focus(find)
+    fireEvent.change(find, { target: { value: 'pin 17' } })
+    expect(screen.getAllByRole('option')).toHaveLength(1)
+    fireEvent.keyDown(find, { key: 'Enter' })
+    expect(drawn()).toContain('pin_17')
+    expect(screen.getByTestId('graph-inspector')).toHaveTextContent('pin_17')
+  })
+
+  it('shows and folds the steps of one card on the card itself', () => {
+    render(<Harness initial={LARGE} />)
+    const card = rf.props.nodes.find((n) => n.data.steps?.folded).id
+    const before = drawn().length
+    fireEvent.click(screen.getByTestId(`graph-steps-${card}`))
+    expect(steps(card).folded).toBe(false)
+    expect(drawn().length).toBeGreaterThan(before)
+    fireEvent.click(screen.getByTestId(`graph-steps-${card}`))
+    expect(drawn()).toHaveLength(before)
+  })
+
+  it('removes a folded card with the steps that are only there for it, says so, and changes nothing else', () => {
+    const spy = vi.fn()
+    render(<Harness initial={LARGE} spy={spy} />)
+    const card = rf.props.nodes.find((n) => n.data.steps?.folded)
+    const inside = card.data.steps.count
+    act(() => rf.props.onNodesDelete([card]))
+    expect(lastDoc(spy).nodes).toHaveLength(89 - inside - 1)
+    expect(screen.getByTestId('graph-notice')).toHaveTextContent('graph.removed_steps')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('moves the steps with the card they are folded into', () => {
+    const spy = vi.fn()
+    const placed = structuredClone(LARGE)
+    for (const node of placed.nodes) node.meta = { position: { x: 100, y: 100 } }
+    render(<Harness initial={placed} spy={spy} />)
+    // An arrangement of the author's own is shown as it is, until they fold it.
+    expect(drawn()).toHaveLength(89)
+    fireEvent.click(screen.getByTestId('graph-fold-all'))
+    const card = rf.props.nodes.find((n) => n.data.steps?.folded)
+    act(() => rf.props.onNodeDragStop({}, card, [{ ...card, position: { x: 140, y: 90 } }]))
+    const moved = lastDoc(spy).nodes.filter((n) => n.meta.position.x === 140 && n.meta.position.y === 90)
+    expect(moved).toHaveLength(card.data.steps.count + 1)
+    expect(lastOpts(spy)).toEqual({ layoutOnly: true })
+  })
+})
+
+describe('GraphEditor and a type of node this Studio does not know', () => {
+  it('draws it with the inputs it has, and says so', () => {
+    render(<Harness initial={{
+      version: '1.0.0',
+      nodes: [{ id: 'plate', type: 'box' }, { id: 'bent', type: 'bend_sheet', inputs: { shape: 'plate' }, params: { radius: 4 } }],
+      outputs: { flange: 'bent' },
+    }} />)
+    const card = screen.getByTestId('graph-node-bent')
+    expect(card).toHaveTextContent('Bent')
+    expect(card).toHaveTextContent('bend sheet')
+    expect(screen.getByTestId('handle-target-shape')).toBeInTheDocument()
+    expect(screen.getByTestId('rf').dataset.edges).toBe('plate->bent.shape')
+    selectNode('bent')
+    expect(screen.getByText('graph.unknown_type(bend_sheet)')).toBeInTheDocument()
   })
 })

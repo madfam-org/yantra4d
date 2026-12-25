@@ -108,8 +108,11 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
   const [jsonError, setJsonError] = useState<string | null>(null)
   const id = `graph-param-${nodeId}-${name}`
   const label = t('graph.param_value', { name: title })
+  // A kind this editor does not know yet (the engine grows faster than the UI)
+  // is edited by what it holds: a number, yes or no, a word; anything else as JSON.
+  const kind = KNOWN_KINDS.has(spec.kind) ? spec.kind : ({ number: 'float', boolean: 'condition', string: 'text' }[typeof value as string] ?? 'json')
 
-  if (spec.kind === 'condition') {
+  if (kind === 'condition') {
     return (
       <select id={id} aria-label={label} className={wordFieldClass} value={String(value === true)}
         onChange={(e) => onLiteral(e.target.value === 'true')}>
@@ -132,7 +135,7 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
     )
   }
 
-  if (spec.kind === 'float' || spec.kind === 'count' || spec.kind === 'series') {
+  if (kind === 'float' || kind === 'count' || kind === 'series') {
     return (
       <span className="relative block">
       <input
@@ -140,14 +143,14 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
         aria-label={label}
         type="number"
         inputMode="decimal"
-        step={spec.kind === 'count' ? 1 : 'any'}
+        step={kind === 'count' ? 1 : 'any'}
         className={`${fieldClass} ${unit ? 'pr-9' : ''}`}
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value)
           const parsed = Number(e.target.value)
           if (e.target.value.trim() !== '' && Number.isFinite(parsed)) {
-            onLiteral(spec.kind === 'count' ? Math.trunc(parsed) : parsed)
+            onLiteral(kind === 'count' ? Math.trunc(parsed) : parsed)
           }
         }}
       />
@@ -160,8 +163,12 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
     return <SelectorInput id={id} name={name} label={label} value={value} onLiteral={onLiteral} />
   }
 
-  // A kind this editor does not know yet (the engine grows faster than the UI):
-  // edit it as JSON, committed only when it parses.
+  if (kind === 'text') {
+    return <input id={id} aria-label={label} type="text" autoCapitalize="none" spellCheck={false} className={fieldClass} value={draft}
+      onChange={(e) => { setDraft(e.target.value); onLiteral(e.target.value) }} />
+  }
+
+  // Committed only when it parses.
   return (
     <div>
       <textarea
@@ -294,6 +301,8 @@ export default function GraphParamField(props: GraphParamFieldProps) {
     </div>
   )
 }
+
+const KNOWN_KINDS = new Set<string>(['float', 'count', 'plane', 'axis', 'selector', 'condition', 'points', 'path', 'series'])
 
 /** Kinds whose editor needs the whole width of the panel. */
 const WIDE = new Set(['points', 'path', 'series'])

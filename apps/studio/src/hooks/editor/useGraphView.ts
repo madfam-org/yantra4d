@@ -97,11 +97,13 @@ export function useGraphView(doc: GraphDoc | null, { shownParts, selectedId, onS
   const large = nodes.length > FOLD_FROM && tree !== null
 
   // What is kept is the closed ones, so a node the author adds is never born folded.
-  const closedAtFirst = () => {
-    if (!tree || !large || (editing && nodes.every((n) => nodePosition(n)))) return NONE
+  const allFolded = () => {
+    if (!tree || !large) return NONE
     const open = openedAtFirst(tree)
     return new Set([...tree.steps.keys()].filter((id) => !open.has(id)))
   }
+  // A graph whose author placed every node opens as they arranged it.
+  const closedAtFirst = () => (editing && nodes.every((n) => nodePosition(n)) ? NONE : allFolded())
   const [fold, setFold] = useState(() => ({ scope, closed: closedAtFirst(), opened: NONE, epoch: 0 }))
   let { closed } = fold
   if (fold.scope !== scope) {
@@ -154,7 +156,7 @@ export function useGraphView(doc: GraphDoc | null, { shownParts, selectedId, onS
     },
     openAll: () => setFold({ scope, closed: NONE, opened: NONE, epoch: fold.epoch + 1 }),
     foldAll: () => {
-      const closed = closedAtFirst()
+      const closed = allFolded()
       setFold({ scope, closed, opened: NONE, epoch: fold.epoch + 1 })
       if (tree && selectedId && reveal(tree, new Set([...tree.steps.keys()].filter((id) => !closed.has(id))), selectedId).size > tree.steps.size - closed.size) onSelect(null)
     },

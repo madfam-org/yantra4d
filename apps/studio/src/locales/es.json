@@ -162,6 +162,7 @@
   "auth.sign_in_failed": "No se pudo iniciar sesión",
   "print.title": "Estimación de Impresión",
   "print.material": "Material",
+  "print.no_target_profile": "No hay estimación de impresión para el material del modelo. Estas cifras son para {material}.",
   "print.infill": "Relleno",
   "print.time": "Tiempo",
   "print.weight": "Peso",

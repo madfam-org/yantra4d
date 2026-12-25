@@ -949,6 +949,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Upgrade Message Always Names the Feature** (2026-12-24). Closing it and pressing another
   locked feature within about 0.3 seconds opened a message that read "Upgrade your plan to access: ."
   and had lost its free alternatives. Closing the message no longer clears the text of the next one.
+- **The Print Estimate Follows the Material Picked for the Model** (2026-12-25). It kept its own,
+  usually PLA, so a model set to TPU showed PLA's weight, time and cost. Another material can still
+  be chosen in the estimate to compare; it holds until the model's material changes.
+  - Resins, powders and Markforged Onyx have no estimate. The panel says so, and names the material
+    its figures are for.
+- **The Projects Page No Longer Offers "Adapts tolerances to material"** (2026-12-25). About 510
+  projects declare it and three changed with the material when tested, so the filter led to projects
+  that do not do it. The API still counts the flag; the filter returns when the manifests are right.
 - **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
   offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
   and the API looked for it one folder too high there. The folder is now in the image and its

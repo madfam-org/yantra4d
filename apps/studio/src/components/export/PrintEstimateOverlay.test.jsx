@@ -440,5 +440,48 @@ describe('PrintEstimateOverlay', () => {
     expect(screen.queryByText(/\dh \d+m/)).not.toBeInTheDocument()
   })
 
-})
 
+  describe('follows the material picked for the model', () => {
+    const box = { width: 20, depth: 20, height: 15 }
+    const overlay = (targetMaterial) => (
+      <MemoryRouter>
+        <LanguageProvider defaultLanguage="en">
+          <ManifestProvider>
+            <PrintEstimateOverlay volumeMm3={5000} boundingBox={box} inline targetMaterial={targetMaterial} />
+          </ManifestProvider>
+        </LanguageProvider>
+      </MemoryRouter>
+    )
+    const select = () => screen.getByLabelText('Material:')
+    const note = () => screen.queryByText(/no print estimate for the model's material/)
+
+    it('starts from it, and moves with it', () => {
+      const { rerender } = render(overlay('bambu-tpu-95a'))
+      expect(select()).toHaveValue('tpu')
+      rerender(overlay('polymaker-polylite-petg'))
+      expect(select()).toHaveValue('petg')
+      rerender(overlay(undefined))
+      expect(select()).toHaveValue('pla')
+      expect(note()).toBeNull()
+    })
+
+    it('keeps a material chosen to compare until the model gets another one', () => {
+      const { rerender } = render(overlay('bambu-tpu-95a'))
+      fireEvent.change(select(), { target: { value: 'abs' } })
+      rerender(overlay('bambu-tpu-95a'))
+      expect(select()).toHaveValue('abs')
+      rerender(overlay('polymaker-polylite-petg'))
+      expect(select()).toHaveValue('petg')
+    })
+
+    it('says so when the material has no estimate', () => {
+      const { rerender } = render(overlay('elegoo-abs-like-resin'))
+      expect(note()).toHaveTextContent('These figures are for PLA.')
+      fireEvent.change(select(), { target: { value: 'petg' } })
+      expect(note()).toHaveTextContent('These figures are for PETG.')
+      rerender(overlay('bambu-abs-gf'))
+      expect(note()).toBeNull()
+      expect(select()).toHaveValue('abs')
+    })
+  })
+})

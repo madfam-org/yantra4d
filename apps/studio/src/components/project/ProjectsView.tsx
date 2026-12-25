@@ -37,6 +37,15 @@ const PAGE_SIZE = 60
 /** Facet sections whose (potentially long) value lists collapse behind a "show more". */
 const LONG_FACET_SECTIONS = new Set(['standard', 'tag'])
 const LONG_FACET_VISIBLE = 12
+/**
+ * Facet values the API counts but the page does not offer, because the
+ * projects they lead to do not do what the label says. About 510 manifests
+ * declare `tolerance_by_material`; a check on 2026-12-24 found three projects
+ * that change with the material. Take a value out once the manifests are right.
+ */
+const WITHHELD_FACET_VALUES: Partial<Record<FacetKey, ReadonlySet<string>>> = {
+  material: new Set(['tolerance_by_material']),
+}
 /** Debounce for the search box, in ms. */
 const SEARCH_DEBOUNCE_MS = 250
 /** Estimated row height (card + gap) used by the virtualizer before measurement. */
@@ -171,7 +180,8 @@ function FacetSection({ facetKey, title, values, active, onToggle }: FacetSectio
 
   // Post-filter counts already exclude zero-count values, but guard anyway so we
   // never render a chip that yields no results.
-  const visibleValues = values.filter((v) => v.count > 0 || active.includes(v.value))
+  const visibleValues = values.filter((v) => (v.count > 0 || active.includes(v.value))
+    && !WITHHELD_FACET_VALUES[facetKey]?.has(v.value))
   if (visibleValues.length === 0) return null
 
   const collapsible = LONG_FACET_SECTIONS.has(facetKey) && visibleValues.length > LONG_FACET_VISIBLE

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { computeVolumeMm3, computeBoundingBox, computeCentroid, estimatePrint, getMaterialProfiles, buildMaterialLookup } from './printEstimator'
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { computeVolumeMm3, computeBoundingBox, computeCentroid, estimatePrint, getMaterialProfiles, buildMaterialLookup, profileForTargetMaterial } from './printEstimator'
 
 describe('printEstimator', () => {
   describe('computeVolumeMm3', () => {
@@ -324,6 +326,33 @@ describe('printEstimator', () => {
       ]
       const lookup = buildMaterialLookup(manifestMaterials)
       expect(lookup.resin.speed).toBe(50) // 50 * 1 (default factor)
+    })
+  })
+
+  describe('profileForTargetMaterial', () => {
+    // A new folder in materials/ has to be placed here, on purpose.
+    const EXPECTED = {
+      'bambu-abs-gf': 'abs',
+      'bambu-tpu-95a': 'tpu',
+      'elegoo-abs-like-resin': null, // a resin, whatever its name says
+      'formlabs-clear-v4': null,
+      'formlabs-tough-2000': null,
+      'markforged-onyx': null,
+      'polymaker-polylite-petg': 'petg',
+      'polymaker-polylite-pla': 'pla',
+      'polymaker-polyterra-pla': 'pla',
+      'sinterit-pa12-smooth': null,
+    }
+
+    it('places every material the repository ships', () => {
+      const materials = join(import.meta.dirname, '../../../../materials')
+      const slugs = readdirSync(materials).filter((name) => existsSync(join(materials, name, 'material.json'))).sort()
+      expect(Object.fromEntries(slugs.map((slug) => [slug, profileForTargetMaterial(slug)]))).toEqual(EXPECTED)
+    })
+
+    it('names profiles the estimate has', () => {
+      const profiles = buildMaterialLookup(null)
+      for (const id of Object.values(EXPECTED)) if (id) expect(profiles).toHaveProperty(id)
     })
   })
 })

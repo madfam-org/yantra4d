@@ -12,7 +12,7 @@
  * ("608" → 608), and anything else needs the declaration's `map` (option →
  * number), which the author supplies. The editor never invents those numbers.
  */
-import { graphIssue } from './graphDocument'
+import { COUNTERS, HAS_TEXT, LIMITS, graphIssue } from './graphDocument'
 import type { DeclaredParameter, DerivedValue, GraphDoc, GraphIssue } from './graphDocument'
 import { FormulaError, evaluateTree, namesIn, parseFormula, readFormula } from './graphFormula'
 import { english } from './graphWords'
@@ -24,7 +24,7 @@ const IDENT_RE = /^[A-Za-z][A-Za-z0-9_]*$/
 // Names the generated script already uses, and Python keywords: the engine
 // refuses both as parameter or derived ids (graph_engine.py _identifier_rules).
 const RESERVED = new Set([
-  'cq', 'math', 'result', 'assembly', 'part', 'show_object', 'target_part', 'i',
+  'cq', 'math', 'result', 'assembly', 'part', 'show_object', 'target_part', ...COUNTERS,
   'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class',
   'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global',
   'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise',
@@ -32,7 +32,14 @@ const RESERVED = new Set([
 ])
 // A map key / option value the engine accepts (graph_engine.py _OPTION_RE).
 const OPTION_RE = /^[A-Za-z0-9_./ -]{0,64}$/
-const DECLARATION_KEYS = new Set(['default', 'map'])
+const DECLARATION_KEYS = new Set(['default', 'map', ...(HAS_TEXT ? ['measure'] : [])])
+
+const UNPRINTABLE = /[\p{C}\p{Z}]/u
+/** Why a text cannot be lettering, or null: the engine takes up to 64 letters, all of which can be printed. */
+export function textProblem(value: unknown): Said | null {
+  const max = LIMITS.max_text_length
+  return typeof value === 'string' && [...value].length <= max && !UNPRINTABLE.test(value.replaceAll(' ', '')) ? null : { key: 'graph.wrong.text', values: { max } }
+}
 
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key)
 
@@ -73,6 +80,7 @@ export function declaredValue(
   manifestDefault?: unknown,
 ): number | boolean | undefined {
   const raw = manifestDefault !== undefined ? manifestDefault : decl.default
+  if (decl.measure !== undefined) return [...String(raw).trim()].length
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined
   if (typeof raw === 'boolean') return raw
   if (typeof raw === 'string') {
@@ -91,6 +99,9 @@ export function declaredValue(
  * are option values and map values finite numbers.
  */
 export function declarationProblem(decl: DeclaredParameter): Said | null {
+  if (HAS_TEXT && 'measure' in decl) {
+    return decl.measure === 'length' && !('map' in decl) ? textProblem(decl.default) : { key: 'graph.wrong.measure' }
+  }
   if (decl.map !== undefined) {
     if (typeof decl.map !== 'object' || decl.map === null || Object.keys(decl.map).length === 0) return { key: 'graph.wrong.map' }
     for (const [option, number] of Object.entries(decl.map)) {
@@ -219,6 +230,31 @@ export function checkExpression(
       undeclared,
     }
   }
+}
+
+/**
+ * One formula at many places: what it gives at each, in order, and the first
+ * one it gives nothing at. The names it may read have already been checked.
+ */
+export function evaluateAt(source: string, scope: Record<string, number | boolean>, places: Array<Record<string, number>>): Array<number | boolean | Said> {
+  const tree = readFormula(source)
+  if (!tree) return []
+  const here = { ...scope }
+  return places.map((place) => {
+    try {
+      return evaluateTree(tree, Object.assign(here, place))
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error
+      return { key: `graph.formula.${error.code}`, values: error.values }
+    }
+  })
+}
+
+/** How a graph declares a setting that a formula starts to read: a text is read as how many letters it has. */
+export function declarationFor(parameter: ManifestParameterLike | undefined): DeclaredParameter {
+  const fallback = parameter?.default
+  if (HAS_TEXT && parameter?.type === 'text') return { default: String(fallback ?? ''), measure: 'length' }
+  return { default: typeof fallback === 'number' || typeof fallback === 'boolean' || typeof fallback === 'string' ? fallback : 0 }
 }
 
 /** Version a document must declare given what it uses. */

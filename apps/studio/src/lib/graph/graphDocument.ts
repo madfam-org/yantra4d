@@ -27,7 +27,7 @@ import type { Said } from './graphWords'
  * equality, so a new socket type needs no change here.
  */
 export type SocketType = string
-/** `float`, `count`, `selector`, `axis`, `plane`, `condition`, `points`, `path` and `series` today; unknown kinds are edited as JSON. */
+/** `float`, `count`, `condition`, `points`, `path`, `series` and more: the catalog lists them. One the Studio does not know is edited by what it holds. */
 export type ParamKind = string
 
 export interface ParamSpec {
@@ -69,6 +69,8 @@ export interface DeclaredParameter {
   default: number | string | boolean
   /** String option → number, for select parameters whose options are not numeric. */
   map?: Record<string, number>
+  /** `length`: the parameter is a text, and formulas read how many letters it has. */
+  measure?: string
 }
 
 /** A named intermediate value (graph version 1.1), evaluated in list order. */
@@ -98,17 +100,22 @@ const rawCatalog = catalog as unknown as {
     max_map_entries?: number
     max_polyline_points?: number
     max_revolve_extent_mm?: number
+    max_samples?: number
+    max_faces?: number
+    max_text_length?: number
   }
   planes: string[]
-  param_kinds?: Record<string, { reads?: string[] }>
+  param_kinds?: Record<string, { reads?: string[]; literal?: string }>
 }
 
 export const NODE_TYPES = rawCatalog.nodes
 
 /** The order people name settings in: how many, how large, turned how, placed where, and which corners last. */
-const FIRST = ['when', 'count', 'segments', 'points', 'w', 'width', 'd', 'length', 'diameter', 'r', 'rx', 'ry', 'r1', 'r2', 'major', 'minor',
-  'radius', 'distance', 'thickness', 'h', 'height', 'pitch', 'sides', 'taper', 'x', 'y', 'z', 'dx', 'dy', 'dz', 'angle', 'axis']
-const LAST = ['plane', 'face', 'edges', 'faces', 'if_possible']
+const FIRST = ['when', 'text', 'count', 'around', 'rings', 'teeth', 'path', 'segments', 'points', 'w', 'width', 'd', 'length', 'diameter', 'size', 'module',
+  'r', 'rx', 'ry', 'r1', 'r2', 'major', 'minor', 'radius', 'distance', 'thickness', 'factor', 'h', 'height', 'depth', 'pitch', 'sides', 'taper',
+  'x', 'y', 'z', 'dx', 'dy', 'dz', 'angle', 'axis', 'wide', 'high']
+const LAST = ['smooth', 'closed', 'font', 'style', 'centred', 'plane', 'corners', 'frenet', 'face', 'edges', 'faces', 'pick', 'rank', 'point', 'corner',
+  'if_possible', 'trim', 'limit', 'instead', 'flank_points']
 
 /** The names of a node's settings in reading order. The catalogue lists them by the alphabet; one it adds later goes in between. */
 export function paramNames(spec: NodeTypeSpec | undefined): string[] {
@@ -119,10 +126,35 @@ export function paramNames(spec: NodeTypeSpec | undefined): string[] {
 export function kindReads(kind: ParamKind): string[] {
   return rawCatalog.param_kinds?.[kind]?.reads ?? []
 }
+/** Every name that counts places somewhere, so no setting may be called that. */
+export const COUNTERS = new Set(Object.keys(rawCatalog.param_kinds ?? {}).flatMap(kindReads))
+const literalOf = (kind: ParamKind) => rawCatalog.param_kinds?.[kind]?.literal ?? ''
+/** The words a value of this kind is one of, as the catalog lists them (`right | round`), or null for a kind that is no choice. */
+export function kindChoices(kind: ParamKind): string[] | null {
+  const literal = literalOf(kind)
+  return literal.includes(' | ') ? literal.split(' | ') : null
+}
+/** Whether a path may also curve through several points or follow an ellipse. */
+export const LONG_PIECES = literalOf('path').includes('through')
+/** Whether a setting may be a text, whose letters a formula can count. */
+export const HAS_TEXT = rawCatalog.param_kinds?.text !== undefined
+
+/** Settings that matter only for some choices of another one. */
+const ONLY_FOR: Record<string, [string, string[]]> = {
+  rank: ['pick', ['by_radius']], point: ['pick', ['nearest', 'inside']], corner: ['pick', ['inside']],
+}
+/** Whether a setting does nothing with what the node has chosen: a box to look in, when every edge is taken. */
+export function isIdle(node: GraphNode, param: string): boolean {
+  const [by, choices] = ONLY_FOR[param] ?? []
+  const spec = by === undefined ? undefined : paramSpec(node.type, by)
+  if (by === undefined || choices === undefined || !spec) return false
+  return !choices.includes(String(node.params?.[by] ?? spec.default))
+}
 /**
  * The engine's limits as the catalog states them. The Wave D limits fall back to
  * the engine's own constants (graph_engine.py MAX_GRAPH_PARAMETERS, MAX_DERIVED,
- * MAX_MAP_ENTRIES, MAX_POLYLINE_POINTS, MAX_REVOLVE_EXTENT) for a catalog
+ * MAX_MAP_ENTRIES, MAX_POLYLINE_POINTS, MAX_REVOLVE_EXTENT, MAX_SAMPLES,
+ * MAX_FACES, MAX_TEXT_LENGTH) for a catalog
  * generated before they were exported.
  */
 export const LIMITS = {
@@ -131,6 +163,9 @@ export const LIMITS = {
   max_map_entries: 64,
   max_polyline_points: 256,
   max_revolve_extent_mm: 1000,
+  max_samples: 2000,
+  max_faces: 512,
+  max_text_length: 64,
   ...rawCatalog.limits,
 } as Required<typeof rawCatalog.limits>
 export const PLANES = rawCatalog.planes

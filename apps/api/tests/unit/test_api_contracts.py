@@ -155,6 +155,22 @@ class TestProjectsListContract:
 
 
 # ---------------------------------------------------------------------------
+# GET /api/materials
+# ---------------------------------------------------------------------------
+
+class TestMaterialsListContract:
+    def test_matches_the_documented_schema(self, client):
+        """The reference described `{"materials": [...]}`; the API answers the list itself."""
+        res = client.get("/api/materials")
+        assert res.status_code == 200
+        body = res.get_json()
+        assert body, "an empty list would match any array schema"
+        schema = OPENAPI_SPEC["paths"]["/api/materials"]["get"]["responses"]["200"]["content"][
+            "application/json"]["schema"]
+        validate(instance=body, schema=schema)
+
+
+# ---------------------------------------------------------------------------
 # /api/projects/<slug>/manifest
 # ---------------------------------------------------------------------------
 

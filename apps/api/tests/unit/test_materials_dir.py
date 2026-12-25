@@ -91,11 +91,28 @@ def test_the_image_layout_serves_every_material(tmp_path):
     assert json.loads(proc.stdout) == SLUGS, proc.stderr
 
 
-def test_a_material_change_rebuilds_the_image():
+def _backend_filter() -> list[str]:
+    """The paths whose change makes the deploy rebuild this image."""
     workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "deploy.yml").read_text())
     steps = workflow["jobs"]["detect-changes"]["steps"]
     filters = next(s["with"]["filters"] for s in steps if s.get("id") == "filter")
-    assert "materials/**" in yaml.safe_load(filters)["backend"]
+    return yaml.safe_load(filters)["backend"]
+
+
+def test_a_material_change_rebuilds_the_image():
+    assert "materials/**" in _backend_filter()
+
+
+def test_a_change_to_anything_the_image_copies_rebuilds_it():
+    """`packages/commons-sandbox` was copied and installed, but not watched."""
+    copied = [parts[1].rstrip("/") for parts in map(str.split, DOCKERFILE.read_text().splitlines())
+              if parts[:1] == ["COPY"] and len(parts) == 3]
+    assert "packages/commons-sandbox" in copied, "the Dockerfile is no longer read as expected"
+
+    watched = _backend_filter()
+    folders = tuple(w.removesuffix("**") for w in watched if w.endswith("/**"))
+    missed = [c for c in copied if c not in watched and not f"{c}/".startswith(folders)]
+    assert missed == []
 
 
 def test_dev_compose_mounts_the_folder_where_its_env_points():

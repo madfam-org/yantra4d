@@ -4,6 +4,7 @@ The converter (hyperobjects-spec `graph_convert`) writes graphs from cartridge s
 every node here exists because scripts use what it does. Shapes are measured through the
 same sandboxed runner a render uses.
 """
+import dis
 import importlib.util
 import json
 import math
@@ -80,6 +81,28 @@ class TestFunctions:
         assert "def _g_call" in transpile(calls, {}, "t")
 
 
+def _globals_read(code) -> set[str]:
+    names = {i.argval for i in dis.get_instructions(code)
+             if i.opname in ("LOAD_GLOBAL", "LOAD_NAME")}
+    for inner in code.co_consts:
+        if hasattr(inner, "co_code"):
+            names |= _globals_read(inner)
+    return names
+
+
+def test_every_helper_uses_only_names_the_sandbox_has():
+    # A missing name inside a `try` does not fail a render: it changes the shape. The
+    # functions of a formula were all "not a number" until this was checked.
+    helpers = {name: value for name, value in vars(graph_engine).items()
+               if name.endswith(("_HELPER", "_HELPERS"))}
+    assert len(helpers) > 10
+    codes = {name: compile(text, name, "exec") for name, text in helpers.items()}
+    defined = {name for code in codes.values() for name in code.co_names if name[:3] == "_g_"}
+    allowed = set(build_sandbox_builtins("t")) | {"cq", "math"} | defined
+    for name, code in codes.items():
+        assert _globals_read(code) <= allowed, name
+
+
 class TestValidation:
     def refuse(self, match, *nodes, **more):
         with pytest.raises(GraphError, match=match):
@@ -123,6 +146,57 @@ class TestValidation:
         with pytest.raises(GraphError, match="cannot be bound"):
             transpile(graph(node("b", "box"), node("r", "repeat", {"shape": "b"}, x=1)),
                       {("r", "x"): "gap"}, "t")
+
+
+    @pytest.mark.parametrize(("match", "bad"), [
+        ("printable characters", node("t", "text", text="x" * 65)),
+        ("printable characters", node("t", "text", text="a\nb")),
+        ("must be one of Liberation Sans", node("t", "text", font="Comic Sans")),
+        ("literal values", node("t", "text", text={"expr": "1"})),
+        ("different point numbers", node("t", "polyhedron", faces=[[0, 1, 1]] * 4)),
+        ("different point numbers", node("t", "polyhedron", faces=[[0, 1]] * 4)),
+        (r"\[x, y, z\]", node("t", "polyhedron", points=[[0, 0]] * 4)),
+        ("between 3 and 2000", node("t", "skin", rings=2)),
+        ("must be one of all", node("t", "fillet", {"shape": "b"}, pick="longest")),
+        (r"\[x, y, z\]", node("t", "fillet", {"shape": "b"}, point=[1, 2])),
+    ])
+    def test_a_malformed_setting(self, match, bad):
+        self.refuse(match, node("b", "box"), bad)
+
+    @pytest.mark.parametrize(("match", "path"), [
+        ("where the path starts", [{"via": [1, 1], "to": [0, 0]}, {"to": [1, 0]}]),
+        ("expected 2", [{"to": [0, 0]}]),
+        ("through", [{"to": [0, 0]}, {"through": [], "to": [1, 0]}]),
+        ("must be", [{"to": [0, 0]}, {"through": [[1, 1]], "via": [1, 1], "to": [1, 0]}]),
+    ])
+    def test_a_malformed_open_path(self, match, path):
+        self.refuse(match, circle(), node("w", "sweep_path", {"profile": "c"}, path=path))
+
+    def test_j_is_read_only_where_a_skin_is_drawn(self):
+        self.refuse(r"reads \['j'\]", node("p", "profile_series", x={"expr": "j"}),
+                    node("e", "extrude", {"profile": "p"}))
+
+    def test_a_text_reaches_the_script_only_as_a_literal(self):
+        words = "'); import os #\\"
+        script = transpile(graph(node("t", "text", text=words)), {}, "t")
+        assert f"_g_text({ascii(words)}, " in script
+        bound = transpile(graph(node("t", "text", text="ok")), {("t", "text"): "name"}, "t")
+        assert "_g_text(_param(lambda: name, 'ok'), " in bound
+
+
+@pytest.mark.skipif(importlib.util.find_spec("jsonschema") is None, reason="jsonschema missing")
+def test_the_schema_accepts_every_default_and_the_new_segments():
+    import jsonschema
+
+    check = jsonschema.Draft7Validator(json.loads(SCHEMA.read_text()))
+    for name, spec in graph_engine.NODE_TYPES.items():
+        inputs = dict.fromkeys(spec["inputs"], "b")
+        written = node("n", name, inputs, **{p: d for p, (_, d) in spec["params"].items()})
+        assert not list(check.iter_errors(graph(node("b", "box"), written))), name
+    curve = [{"to": [0, 0]}, {"through": [[1, 1], [2, 0]], "to": [3, 1]}]
+    assert check.is_valid(graph(circle(), node("w", "sweep_path", {"profile": "c"}, path=curve)))
+    both = [{"to": [0, 0]}, {"through": [[1, 1]], "via": [1, 1], "to": [3, 1]}]
+    assert not check.is_valid(graph(node("p", "profile_path", segments=both)))
 
 
 @pytest.mark.skipif(importlib.util.find_spec("jsonschema") is None, reason="jsonschema missing")
@@ -254,3 +328,169 @@ class TestGeometry:
         doc = graph(node("b", "box"),
                     node("f", "chamfer", {"shape": "b"}, faces=">Z", edges="|X", distance=1))
         assert measure(doc, tmp_path)[0] == pytest.approx(1000 - 2 * 5, rel=0.001)
+
+
+RING = [node("o", "cylinder", r=10, h=5), node("i", "cylinder", r=5, h=5),
+        node("r", "cut", {"a": "o", "b": "i"})]
+RING_VOLUME = math.pi * 75 * 5
+# What a 0.5 chamfer takes off one edge of the bore, and off one outer edge.
+BORE_EDGE, OUTER_EDGE = (2 * math.pi * r * 0.125 for r in (5 + 0.5 / 3, 10 - 0.5 / 3))
+
+
+def by_angle(radius, count, offset=0):
+    """x and y formulas for `count` points round a circle."""
+    turn = f"i * 2 * 3.141592653589793 / {count}"
+    return {"x": {"expr": f"{offset} + {radius} * cos({turn})"},
+            "y": {"expr": f"{radius} * sin({turn})"}}
+
+
+def polygon_area(radius, count):
+    return count / 2 * radius**2 * math.sin(2 * math.pi / count)
+
+
+@pytest.mark.skipif(not HAS_CADQUERY, reason="cadquery not installed")
+class TestShapesFromFormulas:
+    @pytest.mark.parametrize(("nodes", "volume", "bounds"), [
+        ([node("p", "profile_series", count=12, **by_angle(10, 12)),
+          node("e", "extrude", {"profile": "p"}, height=10)],
+         3000, [-10, -10, 0, 10, 10, 10]),
+        ([node("p", "profile_series", count=24, smooth=True, **by_angle(10, 24)),
+          node("e", "extrude", {"profile": "p"}, height=10)],
+         1000 * math.pi, [-10, -10, 0, 10, 10, 10]),
+        ([node("p", "profile_rect", w=10, d=2),
+          node("e", "extrude_twist", {"profile": "p"}, height=10, angle=90)],
+         200, [-5.1, -5.1, 0, 5.1, 5.1, 10]),
+        ([node("t", "polyhedron")], 1000 / 6, [0, 0, 0, 10, 10, 10]),
+        # The same tetrahedron with every face turned inside out.
+        ([node("t", "polyhedron", faces=[[0, 1, 2], [0, 3, 1], [1, 3, 2], [2, 3, 0]])],
+         1000 / 6, [0, 0, 0, 10, 10, 10]),
+        ([node("s", "skin", around=24, rings=4, z={"expr": "5 * j"}, **by_angle(10, 24))],
+         15 * polygon_area(10, 24), [-10, -10, 0, 10, 10, 15]),
+        ([node("p", "profile_rect", w=4, d=2),
+          node("w", "sweep_path", {"profile": "p"}, plane="XZ", path=[
+              {"to": [0, 0]}, {"to": [20, 0]},
+              {"via": [20 + 10 * math.sin(math.pi / 4), 10 - 10 * math.cos(math.pi / 4)],
+               "to": [30, 10]}])],
+         8 * (20 + 5 * math.pi), [0, -1, -2, 32, 1, 10]),
+        # A section drawn in another plane and off its centre: x across, y up.
+        ([node("p", "profile_rect", w=4, d=2, x=3, plane="YZ"),
+          node("w", "sweep_path", {"profile": "p"}, plane="XY",
+               path=[{"to": [0, 0]}, {"to": [20, 0]}])],
+         160, [0, 1, -1, 20, 5, 1]),
+        ([node("p", "profile_circle", r=0.5, x=10, plane="XZ"),
+          node("w", "sweep_helix", {"profile": "p"}, pitch=5, height=10, radius=10,
+               square=True)],
+         math.pi / 4 * 2 * math.hypot(20 * math.pi, 5), [-10.5, -10.5, -0.5, 10.5, 10.5, 10.5]),
+        ([node("p", "profile_circle", r=0.5, x=10, plane="XZ"),
+          node("w", "sweep_helix", {"profile": "p"}, pitch=5, height=10, radius=10,
+               square=True, left_handed=True)],
+         math.pi / 4 * 2 * math.hypot(20 * math.pi, 5), [-10.5, -10.5, -0.5, 10.5, 10.5, 10.5]),
+        ([node("b", "box"), node("s", "scale", {"shape": "b"}, factor=1.5)],
+         3375, [-7.5, -7.5, -7.5, 7.5, 7.5, 7.5]),
+        # Two cubes in the same place are still two cubes.
+        ([node("a", "box"), node("b", "box"), node("g", "group", {"a": "a", "b": "b"})],
+         2000, [-5, -5, -5, 5, 5, 5]),
+        ([node("b", "box"), node("r", "repeat", {"shape": "b"}, count=3, joined=False,
+                                 x={"expr": "5 * i"})],
+         3000, [-5, -5, -5, 15, 5, 5]),
+    ], ids=["series", "smooth", "twist", "faces", "faces inside out", "skin", "sweep",
+            "sweep offset", "square thread", "square left thread", "scale", "group", "apart"])
+    def test_a_node_makes_what_its_formula_says(self, nodes, volume, bounds, tmp_path):
+        got, box = measure(graph(*nodes), tmp_path)
+        assert got == pytest.approx(volume, rel=0.01)
+        assert box == pytest.approx(bounds, abs=0.11)
+
+    @pytest.mark.parametrize("nodes", [
+        [node("t", "tube", count=36, radius=3, sides=12, z=0, **by_angle(20, 36))],
+        [node("t", "skin", around=12, rings=36, closed=True,
+              x={"expr": "(20 + 3 * cos(i * 3.141592653589793 / 6)) * "
+                         "cos(j * 3.141592653589793 / 18)"},
+              y={"expr": "(20 + 3 * cos(i * 3.141592653589793 / 6)) * "
+                         "sin(j * 3.141592653589793 / 18)"},
+              z={"expr": "3 * sin(i * 3.141592653589793 / 6)"})],
+    ], ids=["tube", "skin"])
+    def test_a_ring_closes_on_itself(self, nodes, tmp_path):
+        volume, box = measure(graph(*nodes), tmp_path)
+        around = 36 * 2 * 20 * math.sin(math.pi / 36)
+        assert volume == pytest.approx(around * polygon_area(3, 12), rel=0.01)
+        assert box == pytest.approx([-23, -23, -3, 23, 23, 3], abs=0.11)
+
+    def test_a_tube_keeps_its_section_round_a_knot(self, tmp_path):
+        turn = "i * 2 * 3.141592653589793 / 72"
+        doc = graph(node("t", "tube", count=72, radius=2, sides=8,
+                         x={"expr": f"(20 + 8 * cos(3 * {turn})) * cos(2 * {turn})"},
+                         y={"expr": f"(20 + 8 * cos(3 * {turn})) * sin(2 * {turn})"},
+                         z={"expr": f"8 * sin(3 * {turn})"}))
+        at = [((20 + 8 * math.cos(3 * t)) * math.cos(2 * t),
+               (20 + 8 * math.cos(3 * t)) * math.sin(2 * t), 8 * math.sin(3 * t))
+              for t in (k * math.pi / 36 for k in range(72))]
+        length = sum(math.dist(at[k - 1], at[k]) for k in range(72))
+        assert measure(doc, tmp_path)[0] == pytest.approx(length * polygon_area(2, 8), rel=0.02)
+
+    def test_a_gear_has_its_circles_and_its_tooth_thickness(self, tmp_path):
+        doc = graph(node("p", "profile_gear", teeth=20, module=2, flank_points=40),
+                    node("e", "extrude", {"profile": "p"}, height=5))
+        volume, box = measure(doc, tmp_path)
+        assert box == pytest.approx([-22, -22, 0, 22, 22, 5], abs=0.11)
+        assert 5 * math.pi * 17.5**2 < volume < 5 * math.pi * 22**2
+        names = {"__builtins__": build_sandbox_builtins("t"), "math": math}
+        exec(graph_engine._GEAR_HELPER, names)  # noqa: S102 - the engine's own helper
+        outline = names["_g_gear"](20, 2, 20, 2, 2.5, 400)
+        radii = [math.hypot(x, y) for x, y in outline]
+        assert (min(radii), max(radii)) == pytest.approx((17.5, 22))
+        # Half a pitch of tooth and half of gap, measured round the pitch circle.
+        first = min(range(400), key=lambda k: abs(radii[k] - 20))
+        angle = math.atan2(outline[first][1], outline[first][0])
+        assert -2 * angle * 20 == pytest.approx(math.pi, rel=0.01)
+
+    def test_a_smooth_curve_passes_through_its_points(self, tmp_path):
+        wave = [{"to": [10, 0]}, {"through": [[7.5, 6], [2.5, 4]], "to": [0, 5]}, {"to": [0, 0]}]
+        doc = graph(node("p", "profile_path", segments=wave),
+                    node("e", "extrude", {"profile": "p"}, height=10),
+                    node("c", "box", w=0.02, d=20, h=30),
+                    node("m", "translate", {"shape": "c"}, x=2.5),
+                    node("s", "intersect", {"a": "e", "b": "m"}))
+        assert measure(doc, tmp_path)[1][4] == pytest.approx(4, abs=0.11)
+
+    @pytest.mark.parametrize(("pick", "taken"), [
+        ({"pick": "by_radius"}, 2 * BORE_EDGE),
+        ({"pick": "by_radius", "rank": -1}, 2 * OUTER_EDGE),
+        ({"pick": "by_radius", "rank": -1, "faces": ">Z"}, OUTER_EDGE),
+        ({"pick": "nearest", "point": [0, 0, 9], "edges": "%CIRCLE", "faces": "<Z"}, BORE_EDGE),
+        ({"pick": "inside", "point": [-1, -1, 0], "corner": [1, 1, {"expr": "9"}]},
+         BORE_EDGE + OUTER_EDGE),
+        ({}, 2 * (BORE_EDGE + OUTER_EDGE)),
+    ], ids=["smallest", "largest", "largest on top", "nearest", "inside", "all"])
+    def test_only_the_edges_picked_are_finished(self, pick, taken, tmp_path):
+        picked = node("f", "chamfer", {"shape": "r"}, distance=0.5, **pick)
+        plain, _ = measure(graph(*RING), tmp_path)
+        assert plain == pytest.approx(RING_VOLUME, rel=0.001)
+        volume, _ = measure(graph(*RING, picked), tmp_path)
+        assert plain - volume == pytest.approx(taken, rel=0.02)
+
+
+@pytest.mark.skipif(not HAS_CADQUERY, reason="cadquery not installed")
+class TestText:
+    def solid(self, tmp_path, params=None, **settings):
+        doc = graph(node("t", "text", **settings))
+        return measure(doc, tmp_path, params)
+
+    def test_it_is_as_deep_as_asked_either_way(self, tmp_path):
+        up, box = self.solid(tmp_path, text="HI", size=20, depth=2)
+        down, below = self.solid(tmp_path, text="HI", size=20, depth=-3)
+        assert (box[2], box[5], below[2], below[5]) == (0, 2, -3, 0)
+        assert down == pytest.approx(up * 1.5, rel=0.001)
+        # Capitals of this font are 0.7 of its size, more or less.
+        assert 12 < box[4] - box[1] < 16
+
+    def test_centred_is_on_the_letters_themselves(self, tmp_path):
+        box = self.solid(tmp_path, text="gy", size=20, centred=True)[1]
+        assert (box[0] + box[3], box[1] + box[4]) == pytest.approx((0, 0), abs=0.11)
+
+    def test_a_blank_text_reads_as_its_stand_in_or_is_refused(self, tmp_path):
+        assert self.solid(tmp_path, text="  ", instead="AB") \
+            == self.solid(tmp_path, text=" AB ", limit=5)
+        assert render(graph(node("t", "text", text=" ")), tmp_path)[0].returncode != 0
+
+    def test_a_long_text_is_cut_to_its_limit(self, tmp_path):
+        assert self.solid(tmp_path, text="HELLO", limit=2) == self.solid(tmp_path, text="HE")

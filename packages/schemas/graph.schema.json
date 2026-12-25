@@ -78,10 +78,7 @@
     }
   },
   "$defs": {
-    "nodeId": {
-      "type": "string",
-      "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
-    },
+    "nodeId": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
     "identifier": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
     "optionValue": { "type": "string", "pattern": "^[A-Za-z0-9_./\\- ]{0,64}$" },
     "exprSource": {
@@ -98,10 +95,7 @@
     },
     "float": { "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/expr" }] },
     "count": {
-      "oneOf": [
-        { "type": "integer", "minimum": 1, "maximum": 200 },
-        { "$ref": "#/$defs/expr" }
-      ]
+      "oneOf": [{ "type": "integer", "minimum": 1, "maximum": 200 }, { "$ref": "#/$defs/expr" }]
     },
     "condition": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/expr" }] },
     "points": {
@@ -115,24 +109,78 @@
         "items": { "$ref": "#/$defs/float" }
       }
     },
-    "pair": {
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
-      "items": { "$ref": "#/$defs/float" }
+    "pair": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/float" } },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["to"],
+      "not": { "required": ["via", "through"] },
+      "properties": {
+        "via": { "$ref": "#/$defs/pair" },
+        "through": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": { "$ref": "#/$defs/pair" }
+        },
+        "to": { "$ref": "#/$defs/pair" }
+      }
     },
     "path": {
       "type": "array",
       "minItems": 2,
       "maxItems": 256,
-      "description": "A closed outline as segments: `to` alone is a straight line, `via` and `to` an arc through `via`. The last segment ends where the first begins.",
+      "description": "A closed outline as segments: `to` alone is a straight line, `via` and `to` an arc through `via`, `through` and `to` a smooth curve through every point. The last segment ends where the first begins.",
+      "items": { "$ref": "#/$defs/segment" }
+    },
+    "samples": {
+      "oneOf": [{ "type": "integer", "minimum": 3, "maximum": 2000 }, { "$ref": "#/$defs/expr" }]
+    },
+    "triple": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/float" }
+    },
+    "points3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/triple" }
+    },
+    "faces": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 512,
+      "description": "Each face is three or more point numbers, counted from 0.",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["to"],
-        "properties": { "via": { "$ref": "#/$defs/pair" }, "to": { "$ref": "#/$defs/pair" } }
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 256,
+        "uniqueItems": true,
+        "items": { "type": "integer", "minimum": 0 }
       }
     },
+    "openPath": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 256,
+      "description": "An open path: the first entry is where it starts, only `to`; the rest are segments as in a closed outline.",
+      "additionalItems": { "$ref": "#/$defs/segment" },
+      "items": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["to"],
+          "properties": { "to": { "$ref": "#/$defs/pair" } }
+        }
+      ]
+    },
+    "text": { "type": "string", "maxLength": 64 },
+    "font": { "type": "string", "enum": ["Liberation Sans", "Arial", "DejaVu Sans"] },
+    "textStyle": { "type": "string", "enum": ["regular", "bold", "italic"] },
+    "corners": { "type": "string", "enum": ["right", "round", "transformed"] },
+    "pick": { "type": "string", "enum": ["all", "by_radius", "nearest", "inside"] },
     "plane": { "type": "string", "enum": ["XY", "XZ", "YZ"] },
     "selector": { "type": "string", "maxLength": 120 },
     "shapeInput": {
@@ -150,23 +198,56 @@
         "id": { "$ref": "#/$defs/nodeId" },
         "type": {
           "type": "string",
-          "description": "Node types produce either a solid or a profile. Profiles (profile_*) are 2D sketches, each consumed by exactly one node: extrude, extrude_taper, revolve or sweep_helix, or a profile_stack, whose sections a loft joins.",
+          "description": "Node types produce either a solid or a profile. Profiles (profile_*) are 2D sketches, each consumed by exactly one node: extrude, extrude_taper, extrude_twist, revolve, sweep_helix or sweep_path, or a profile_stack, whose sections a loft joins.",
           "enum": [
-            "box", "cylinder", "sphere", "cone", "torus",
-            "profile_rect", "profile_circle", "profile_polygon", "profile_polyline",
-            "profile_slot", "profile_ellipse", "profile_path", "profile_stack",
-            "extrude", "extrude_taper", "loft", "sweep_helix", "revolve",
-            "union", "cut", "intersect",
-            "translate", "rotate", "mirror", "reflect", "select", "require",
-            "pattern_linear", "pattern_polar", "repeat",
-            "fillet", "chamfer", "shell", "hole"
+            "box",
+            "cylinder",
+            "sphere",
+            "cone",
+            "torus",
+            "text",
+            "polyhedron",
+            "skin",
+            "tube",
+            "profile_rect",
+            "profile_circle",
+            "profile_polygon",
+            "profile_polyline",
+            "profile_slot",
+            "profile_ellipse",
+            "profile_path",
+            "profile_series",
+            "profile_gear",
+            "profile_stack",
+            "extrude",
+            "extrude_taper",
+            "extrude_twist",
+            "loft",
+            "sweep_helix",
+            "sweep_path",
+            "revolve",
+            "union",
+            "cut",
+            "intersect",
+            "group",
+            "translate",
+            "rotate",
+            "mirror",
+            "reflect",
+            "scale",
+            "select",
+            "require",
+            "pattern_linear",
+            "pattern_polar",
+            "repeat",
+            "fillet",
+            "chamfer",
+            "shell",
+            "hole"
           ]
         },
         "params": { "type": "object" },
-        "inputs": {
-          "type": "object",
-          "additionalProperties": { "$ref": "#/$defs/nodeId" }
-        },
+        "inputs": { "type": "object", "additionalProperties": { "$ref": "#/$defs/nodeId" } },
         "meta": { "type": "object" }
       },
       "allOf": [
@@ -175,7 +256,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "w": { "$ref": "#/$defs/float" },
                   "d": { "$ref": "#/$defs/float" },
@@ -191,7 +273,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "r": { "$ref": "#/$defs/float" },
                   "h": { "$ref": "#/$defs/float" }
@@ -206,7 +289,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": { "r": { "$ref": "#/$defs/float" } }
               },
               "inputs": { "$ref": "#/$defs/noInputs" }
@@ -218,7 +302,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "w": { "$ref": "#/$defs/float" },
                   "d": { "$ref": "#/$defs/float" },
@@ -236,7 +321,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "r": { "$ref": "#/$defs/float" },
                   "x": { "$ref": "#/$defs/float" },
@@ -253,7 +339,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "sides": { "$ref": "#/$defs/count" },
                   "diameter": { "$ref": "#/$defs/float" },
@@ -271,11 +358,13 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": { "height": { "$ref": "#/$defs/float" } }
               },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["profile"],
                 "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
               }
@@ -287,7 +376,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "points": { "$ref": "#/$defs/points" },
                   "plane": { "$ref": "#/$defs/plane" }
@@ -302,14 +392,16 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "angle": { "$ref": "#/$defs/float" },
                   "axis": { "type": "string", "enum": ["x", "y", "z"] }
                 }
               },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["profile"],
                 "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
               }
@@ -321,7 +413,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": { "plane": { "$ref": "#/$defs/plane" } }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -333,11 +426,13 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": { "when": { "$ref": "#/$defs/condition" } }
               },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["if_true", "if_false"],
                 "properties": {
                   "if_true": { "$ref": "#/$defs/nodeId" },
@@ -353,7 +448,8 @@
             "properties": {
               "params": { "type": "object", "additionalProperties": false },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["a", "b"],
                 "properties": {
                   "a": { "$ref": "#/$defs/nodeId" },
@@ -368,7 +464,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "x": { "$ref": "#/$defs/float" },
                   "y": { "$ref": "#/$defs/float" },
@@ -384,7 +481,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "axis": { "type": "string", "enum": ["x", "y", "z"] },
                   "angle": { "$ref": "#/$defs/float" }
@@ -399,7 +497,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": { "plane": { "$ref": "#/$defs/plane" } }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -411,7 +510,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "count": { "$ref": "#/$defs/count" },
                   "dx": { "$ref": "#/$defs/float" },
@@ -428,7 +528,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "count": { "$ref": "#/$defs/count" },
                   "angle": { "$ref": "#/$defs/float" }
@@ -443,12 +544,17 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "edges": { "$ref": "#/$defs/selector" },
                   "radius": { "$ref": "#/$defs/float" },
                   "faces": { "$ref": "#/$defs/selector" },
-                  "if_possible": { "$ref": "#/$defs/condition" }
+                  "if_possible": { "$ref": "#/$defs/condition" },
+                  "pick": { "$ref": "#/$defs/pick" },
+                  "rank": { "$ref": "#/$defs/float" },
+                  "point": { "$ref": "#/$defs/triple" },
+                  "corner": { "$ref": "#/$defs/triple" }
                 }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -460,12 +566,17 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "edges": { "$ref": "#/$defs/selector" },
                   "distance": { "$ref": "#/$defs/float" },
                   "faces": { "$ref": "#/$defs/selector" },
-                  "if_possible": { "$ref": "#/$defs/condition" }
+                  "if_possible": { "$ref": "#/$defs/condition" },
+                  "pick": { "$ref": "#/$defs/pick" },
+                  "rank": { "$ref": "#/$defs/float" },
+                  "point": { "$ref": "#/$defs/triple" },
+                  "corner": { "$ref": "#/$defs/triple" }
                 }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -477,7 +588,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "thickness": { "$ref": "#/$defs/float" },
                   "face": { "$ref": "#/$defs/selector" }
@@ -492,7 +604,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": { "diameter": { "$ref": "#/$defs/float" } }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -504,14 +617,16 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "count": { "$ref": "#/$defs/count" },
                   "x": { "$ref": "#/$defs/float" },
                   "y": { "$ref": "#/$defs/float" },
                   "z": { "$ref": "#/$defs/float" },
                   "angle": { "$ref": "#/$defs/float" },
-                  "axis": { "type": "string", "enum": ["x", "y", "z"] }
+                  "axis": { "type": "string", "enum": ["x", "y", "z"] },
+                  "joined": { "$ref": "#/$defs/condition" }
                 }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -523,7 +638,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "r1": { "$ref": "#/$defs/float" },
                   "r2": { "$ref": "#/$defs/float" },
@@ -539,7 +655,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "major": { "$ref": "#/$defs/float" },
                   "minor": { "$ref": "#/$defs/float" }
@@ -554,7 +671,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "length": { "$ref": "#/$defs/float" },
                   "width": { "$ref": "#/$defs/float" },
@@ -573,7 +691,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "rx": { "$ref": "#/$defs/float" },
                   "ry": { "$ref": "#/$defs/float" },
@@ -592,7 +711,8 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "segments": { "$ref": "#/$defs/path" },
                   "plane": { "$ref": "#/$defs/plane" }
@@ -607,15 +727,18 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
-                "properties": {
-                  "height": { "$ref": "#/$defs/float" }
-                }
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "height": { "$ref": "#/$defs/float" } }
               },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["lower", "upper"],
-                "properties": { "lower": { "$ref": "#/$defs/nodeId" }, "upper": { "$ref": "#/$defs/nodeId" } }
+                "properties": {
+                  "lower": { "$ref": "#/$defs/nodeId" },
+                  "upper": { "$ref": "#/$defs/nodeId" }
+                }
               }
             }
           }
@@ -625,14 +748,16 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "height": { "$ref": "#/$defs/float" },
                   "taper": { "$ref": "#/$defs/float" }
                 }
               },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["profile"],
                 "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
               }
@@ -644,13 +769,13 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
-                "properties": {
-                  "ruled": { "$ref": "#/$defs/condition" }
-                }
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "ruled": { "$ref": "#/$defs/condition" } }
               },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["profile"],
                 "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
               }
@@ -662,16 +787,19 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "pitch": { "$ref": "#/$defs/float" },
                   "height": { "$ref": "#/$defs/float" },
                   "radius": { "$ref": "#/$defs/float" },
-                  "left_handed": { "$ref": "#/$defs/condition" }
+                  "left_handed": { "$ref": "#/$defs/condition" },
+                  "square": { "$ref": "#/$defs/condition" }
                 }
               },
               "inputs": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
                 "required": ["profile"],
                 "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
               }
@@ -683,10 +811,202 @@
           "then": {
             "properties": {
               "params": {
-                "type": "object", "additionalProperties": false,
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "when": { "$ref": "#/$defs/condition" } }
+              },
+              "inputs": { "$ref": "#/$defs/shapeInput" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "text" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
                 "properties": {
-                  "when": { "$ref": "#/$defs/condition" }
+                  "text": { "$ref": "#/$defs/text" },
+                  "instead": { "$ref": "#/$defs/text" },
+                  "size": { "$ref": "#/$defs/float" },
+                  "depth": { "$ref": "#/$defs/float" },
+                  "font": { "$ref": "#/$defs/font" },
+                  "style": { "$ref": "#/$defs/textStyle" },
+                  "centred": { "$ref": "#/$defs/condition" },
+                  "trim": { "$ref": "#/$defs/condition" },
+                  "limit": { "$ref": "#/$defs/count" }
                 }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "polyhedron" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "points": { "$ref": "#/$defs/points3" },
+                  "faces": { "$ref": "#/$defs/faces" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "skin" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "around": { "$ref": "#/$defs/samples" },
+                  "rings": { "$ref": "#/$defs/samples" },
+                  "x": { "$ref": "#/$defs/float" },
+                  "y": { "$ref": "#/$defs/float" },
+                  "z": { "$ref": "#/$defs/float" },
+                  "closed": { "$ref": "#/$defs/condition" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "tube" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "count": { "$ref": "#/$defs/samples" },
+                  "x": { "$ref": "#/$defs/float" },
+                  "y": { "$ref": "#/$defs/float" },
+                  "z": { "$ref": "#/$defs/float" },
+                  "radius": { "$ref": "#/$defs/float" },
+                  "sides": { "$ref": "#/$defs/samples" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "profile_series" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "count": { "$ref": "#/$defs/samples" },
+                  "x": { "$ref": "#/$defs/float" },
+                  "y": { "$ref": "#/$defs/float" },
+                  "smooth": { "$ref": "#/$defs/condition" },
+                  "plane": { "$ref": "#/$defs/plane" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "profile_gear" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "teeth": { "$ref": "#/$defs/count" },
+                  "module": { "$ref": "#/$defs/float" },
+                  "pressure_angle": { "$ref": "#/$defs/float" },
+                  "addendum": { "$ref": "#/$defs/float" },
+                  "dedendum": { "$ref": "#/$defs/float" },
+                  "flank_points": { "$ref": "#/$defs/count" },
+                  "plane": { "$ref": "#/$defs/plane" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "extrude_twist" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "height": { "$ref": "#/$defs/float" },
+                  "angle": { "$ref": "#/$defs/float" }
+                }
+              },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["profile"],
+                "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "sweep_path" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": { "$ref": "#/$defs/openPath" },
+                  "plane": { "$ref": "#/$defs/plane" },
+                  "corners": { "$ref": "#/$defs/corners" },
+                  "frenet": { "$ref": "#/$defs/condition" }
+                }
+              },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["profile"],
+                "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "group" } } },
+          "then": {
+            "properties": {
+              "params": { "type": "object", "additionalProperties": false },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["a", "b"],
+                "properties": {
+                  "a": { "$ref": "#/$defs/nodeId" },
+                  "b": { "$ref": "#/$defs/nodeId" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "scale" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "factor": { "$ref": "#/$defs/float" } }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
             }

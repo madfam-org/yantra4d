@@ -61,6 +61,12 @@ MAX_GRAPH_PARAMETERS = 128
 MAX_DERIVED = 256
 MAX_MAP_ENTRIES = 64
 MAX_POLYLINE_POINTS = 256
+# Points a formula may place round one outline, and on one skin or tube. Each skin point
+# is two triangles the kernel sews, so this bounds a render, not only a document.
+MAX_SAMPLES = 2000
+MAX_SKIN_POINTS = 40000
+MAX_FACES = 512
+MAX_TEXT_LENGTH = 64
 # Bounded revolve (G-NODES-2). Engine convention, not a sourced fact: a revolve
 # profile may reach at most this far from the origin along the axis or across it.
 # Commons parts are print-bed scale; anything larger is refused before the kernel
@@ -79,7 +85,7 @@ _SELECTOR_RE = re.compile(r"^[\w|<>%#()+.\- ]*$")
 # Identifiers the generated script defines or cq_runner injects; parameter
 # bindings may not shadow them.
 _RESERVED_IDENTIFIERS = frozenset({
-    "cq", "math", "result", "assembly", "part", "show_object", "target_part", "i",
+    "cq", "math", "result", "assembly", "part", "show_object", "target_part", "i", "j",
 })
 
 _ALLOWED_TOP_KEYS = frozenset({
@@ -97,6 +103,16 @@ _NUMERIC_TEXT_RE = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
 
 _AXIS_TUPLES = {"x": "(1, 0, 0)", "y": "(0, 1, 0)", "z": "(0, 0, 1)"}
 _PLANES = frozenset({"XY", "XZ", "YZ"})
+# Params that take one word of a fixed list.
+_CHOICES = {
+    # Fonts the render image installs, or that it answers for (Arial).
+    "font": ("Liberation Sans", "Arial", "DejaVu Sans"),
+    "text_style": ("regular", "bold", "italic"),
+    # How a section turns a corner of its path.
+    "corners": ("right", "round", "transformed"),
+    # Which of the selected edges are finished.
+    "pick": ("all", "by_radius", "nearest", "inside"),
+}
 # Which world axes lie in each workplane: a revolve axis must lie in its profile's
 # plane, or the result is a zero-volume solid that still reports itself valid.
 _PLANE_AXES = {"XY": frozenset({"x", "y"}), "XZ": frozenset({"x", "z"}), "YZ": frozenset({"y", "z"})}
@@ -124,6 +140,10 @@ class GraphError(ValueError):
 # reach at most MAX_REVOLVE_EXTENT from the origin. All of that is checked before
 # the kernel is called (see _REVOLVE_HELPER), and the result must be a valid solid
 # with positive volume before anything consumes it.
+
+# Nodes whose helper needs `math` even in a graph without a formula.
+_MATH_NODES = frozenset({"profile_gear", "sweep_helix", "tube"})
+
 
 def _emit_box(v, i, p):
     return f"{v} = cq.Workplane(\"XY\").box({p['w']}, {p['d']}, {p['h']})"
@@ -174,6 +194,20 @@ def _emit_profile_path(v, i, p):
     return f"{v} = _g_path({p['plane']}, {p['segments']})"
 
 
+def _emit_profile_series(v, i, p):
+    return (
+        f"{v} = _g_outline({p['plane']}, {p['count']}, {p['smooth']}, "
+        f"lambda _g_i: ({p['x']}, {p['y']}))"
+    )
+
+
+def _emit_profile_gear(v, i, p):
+    return (
+        f"{v} = cq.Workplane({p['plane']}).polyline(_g_gear({p['teeth']}, {p['module']}, "
+        f"{p['pressure_angle']}, {p['addendum']}, {p['dedendum']}, {p['flank_points']})).close()"
+    )
+
+
 def _emit_profile_stack(v, i, p):
     return f"{v} = _g_stack({i['lower']}, {i['upper']}, {p['height']})"
 
@@ -186,6 +220,35 @@ def _emit_extrude_taper(v, i, p):
     return f"{v} = {i['profile']}.extrude({p['height']}, taper={p['taper']})"
 
 
+def _emit_extrude_twist(v, i, p):
+    return f"{v} = {i['profile']}.twistExtrude({p['height']}, {p['angle']})"
+
+
+def _emit_text(v, i, p):
+    return (
+        f"{v} = _g_text({p['text']}, {p['instead']}, {p['trim']}, {p['limit']}, {p['size']}, "
+        f"{p['depth']}, {p['font']}, {p['style']}, {p['centred']}, {json.dumps(v[3:])})"
+    )
+
+
+def _emit_polyhedron(v, i, p):
+    return f"{v} = _g_faceted({p['points']}, {p['faces']}, {json.dumps(v[3:])})"
+
+
+def _emit_skin(v, i, p):
+    return (
+        f"{v} = _g_skin({p['rings']}, {p['around']}, {p['closed']}, "
+        f"lambda _g_i, _g_j: ({p['x']}, {p['y']}, {p['z']}), {json.dumps(v[3:])})"
+    )
+
+
+def _emit_tube(v, i, p):
+    return (
+        f"{v} = _g_tube({p['count']}, {p['sides']}, {p['radius']}, "
+        f"lambda _g_i: ({p['x']}, {p['y']}, {p['z']}), {json.dumps(v[3:])})"
+    )
+
+
 def _emit_require(v, i, p):
     # The check itself runs before anything is built (see `wants` in `transpile`).
     return f"{v} = {i['shape']}"
@@ -195,9 +258,20 @@ def _emit_loft(v, i, p):
     return f"{v} = {i['profile']}.loft(ruled={p['ruled']})"
 
 
-def _emit_sweep_helix(v, i, p):
+def _emit_sweep_path(v, i, p):
     return (
-        f"{v} = {i['profile']}.sweep(cq.Workplane(\"XY\").newObject([cq.Wire.makeHelix("
+        f"{v} = _g_sweep({i['profile']}, {p['plane']}, {p['path']}, {p['corners']}, "
+        f"{p['frenet']})"
+    )
+
+
+def _emit_sweep_helix(v, i, p):
+    profile = i["profile"]
+    if p["square"] != "False":
+        profile = (f"_g_square({profile}, {p['square']}, {p['pitch']}, {p['radius']}, "
+                   f"{p['left_handed']})")
+    return (
+        f"{v} = {profile}.sweep(cq.Workplane(\"XY\").newObject([cq.Wire.makeHelix("
         f"{p['pitch']}, {p['height']}, {p['radius']}, lefthand={p['left_handed']})]), "
         f"isFrenet=True)"
     )
@@ -270,9 +344,25 @@ def _emit_pattern_polar(v, i, p):
 
 
 def _emit_repeat(v, i, p):
+    apart = "" if p["joined"] == "True" else f", {p['joined']}"
     return (
         f"{v} = _g_repeat({i['shape']}, {p['count']}, {p['axis']}, "
-        f"lambda _g_i: ({p['angle']}, ({p['x']}, {p['y']}, {p['z']})))"
+        f"lambda _g_i: ({p['angle']}, ({p['x']}, {p['y']}, {p['z']})){apart})"
+    )
+
+
+def _emit_group(v, i, p):
+    # Both, each a body of its own: nothing is fused, so parts that touch stay separate.
+    return (
+        f"{v} = cq.Workplane(\"XY\").newObject([cq.Compound.makeCompound("
+        f"{i['a']}.vals() + {i['b']}.vals())])"
+    )
+
+
+def _emit_scale(v, i, p):
+    return (
+        f"{v} = cq.Workplane(\"XY\").newObject([_g_s.scale({p['factor']}) "
+        f"for _g_s in {i['shape']}.vals()])"
     )
 
 
@@ -299,7 +389,16 @@ def _emit_rotate(v, i, p):
 def _emit_finish(v, i, p, method, size):
     shape = i["shape"]
     picked = f"{shape}.faces({p['faces']})" if p["faces"] else shape
-    call = f"{picked}.edges({p['edges']}).{method}({p[size]})"
+    edges = f"{picked}.edges({p['edges']})"
+    picker = {
+        '"all"': "",
+        '"by_radius"': f"cq.selectors.RadiusNthSelector(int({p['rank']}))",
+        '"nearest"': f"cq.selectors.NearestToPointSelector({p['point']})",
+        '"inside"': f"cq.selectors.BoxSelector({p['point']}, {p['corner']})",
+    }[p["pick"]]
+    if picker:
+        edges = f"{edges if p['edges'] else picked}.edges({picker})"
+    call = f"{edges}.{method}({p[size]})"
     if p["if_possible"] == "False":
         return f"{v} = {call}"
     # A rounding that does not fit fails, or comes back as a broken body with no error.
@@ -323,6 +422,15 @@ def _emit_fillet(v, i, p):
 
 def _emit_chamfer(v, i, p):
     return _emit_finish(v, i, p, "chamfer", "distance")
+
+
+# Which of the selected edges to finish: all of them, the circles of one size (`rank` 0 is
+# the smallest, -1 the largest), the one nearest `point`, or those whose middle lies in
+# the box from `point` to `corner`.
+_PICK_PARAMS = {
+    "pick": ("pick", "all"), "rank": ("float", 0.0),
+    "point": ("point", [0.0, 0.0, 0.0]), "corner": ("point", [10.0, 10.0, 10.0]),
+}
 
 
 # Param kinds: "float" (finite number), "count" (int, clamped 1..MAX_PATTERN_COUNT
@@ -363,6 +471,60 @@ NODE_TYPES = {
         "inputs": {},
         "output": "solid",
         "emit": _emit_torus,
+    },
+    "text": {
+        # Raised or cut lettering, centred on the origin and `depth` thick (downward when
+        # negative). `instead` is what a blank text reads as.
+        "params": {
+            "text": ("text", "TEXT"), "instead": ("text", ""),
+            "size": ("float", 10.0), "depth": ("float", 1.0),
+            "font": ("font", "Liberation Sans"), "style": ("text_style", "regular"),
+            "centred": ("condition", False), "trim": ("condition", True),
+            "limit": ("count", MAX_TEXT_LENGTH),
+        },
+        "inputs": {},
+        "output": "solid",
+        "emit": _emit_text,
+    },
+    "polyhedron": {
+        # Flat faces between named points, each face a list of point numbers from 0.
+        "params": {
+            "points": ("points3", [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 10.0, 0.0],
+                                   [0.0, 0.0, 10.0]]),
+            "faces": ("faces", [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]),
+        },
+        "inputs": {},
+        "output": "solid",
+        "emit": _emit_polyhedron,
+    },
+    "skin": {
+        # A surface over rings of points, every point placed by formula: `i` counts round
+        # a ring, `j` counts the rings. The end rings are closed flat; with `closed` the
+        # last ring joins the first instead.
+        "params": {
+            "around": ("samples", 24), "rings": ("samples", 8),
+            "x": ("grid", {"expr": "(10 + 2 * sin(j * 0.9)) * cos(i * 0.2617993877991494)"}),
+            "y": ("grid", {"expr": "(10 + 2 * sin(j * 0.9)) * sin(i * 0.2617993877991494)"}),
+            "z": ("grid", {"expr": "j * 4"}),
+            "closed": ("condition", False),
+        },
+        "inputs": {},
+        "output": "solid",
+        "emit": _emit_skin,
+    },
+    "tube": {
+        # A round tube along a closed curve whose points a formula places, without the
+        # twist a sweep gives at an inflection. For knots, loops and wreaths.
+        "params": {
+            "count": ("samples", 60),
+            "x": ("series", {"expr": "20 * cos(i * 0.10471975511965977)"}),
+            "y": ("series", {"expr": "20 * sin(i * 0.10471975511965977)"}),
+            "z": ("series", {"expr": "3 * sin(i * 0.3141592653589793)"}),
+            "radius": ("float", 3.0), "sides": ("samples", 24),
+        },
+        "inputs": {},
+        "output": "solid",
+        "emit": _emit_tube,
     },
     # ── 2D profiles (consumed by extrude) ─────────────────────────────────────
     "profile_rect": {
@@ -430,6 +592,32 @@ NODE_TYPES = {
         "output": "profile",
         "emit": _emit_profile_path,
     },
+    "profile_series": {
+        # An outline whose points a formula places: each may read `i`, which counts 0, 1,
+        # 2 ... For stars, cams, waves and sampled curves, at a count a control may change.
+        "params": {
+            "count": ("samples", 12),
+            "x": ("series", {"expr": "10 * cos(i * 3.141592653589793 / 6)"}),
+            "y": ("series", {"expr": "10 * sin(i * 3.141592653589793 / 6)"}),
+            "smooth": ("condition", False), "plane": ("plane", "XY"),
+        },
+        "inputs": {},
+        "output": "profile",
+        "emit": _emit_profile_series,
+    },
+    "profile_gear": {
+        # An involute gear's outline. `addendum` and `dedendum` are how far the teeth
+        # reach outside and inside the pitch circle.
+        "params": {
+            "teeth": ("count", 20), "module": ("float", 2.0),
+            "pressure_angle": ("float", 20.0),
+            "addendum": ("float", 2.0), "dedendum": ("float", 2.5),
+            "flank_points": ("count", 9), "plane": ("plane", "XY"),
+        },
+        "inputs": {},
+        "output": "profile",
+        "emit": _emit_profile_gear,
+    },
     "profile_stack": {
         # `upper` drawn `height` above `lower`: the sections a loft joins. A stack may be
         # the lower half of another, so any number of sections needs no further node.
@@ -450,6 +638,12 @@ NODE_TYPES = {
         "output": "solid",
         "emit": _emit_extrude_taper,
     },
+    "extrude_twist": {
+        "params": {"height": ("float", 10.0), "angle": ("float", 90.0)},
+        "inputs": {"profile": "profile"},
+        "output": "solid",
+        "emit": _emit_extrude_twist,
+    },
     "loft": {
         "params": {"ruled": ("condition", False)},
         "inputs": {"profile": "profile"},
@@ -460,10 +654,27 @@ NODE_TYPES = {
         "params": {
             "pitch": ("float", 2.0), "height": ("float", 10.0), "radius": ("float", 5.0),
             "left_handed": ("condition", False),
+            # Turn the section so it stands square to the helix where it starts.
+            "square": ("condition", False),
         },
         "inputs": {"profile": "profile"},
         "output": "solid",
         "emit": _emit_sweep_helix,
+    },
+    "sweep_path": {
+        # A section carried along an open path. It is drawn about the origin and taken to
+        # the path's start, square to it: its x lies across the path, in the path's plane.
+        "params": {
+            "path": ("open_path", [
+                {"to": [0.0, 0.0]}, {"to": [20.0, 0.0]},
+                {"via": [27.071067811865476, 2.9289321881345245], "to": [30.0, 10.0]},
+            ]),
+            "plane": ("plane", "XZ"), "corners": ("corners", "right"),
+            "frenet": ("condition", False),
+        },
+        "inputs": {"profile": "profile"},
+        "output": "solid",
+        "emit": _emit_sweep_path,
     },
     "revolve": {
         "params": {"angle": ("float", 360.0), "axis": ("axis", "z")},
@@ -483,6 +694,10 @@ NODE_TYPES = {
     "intersect": {
         "params": {}, "inputs": {"a": "solid", "b": "solid"},
         "output": "solid", "emit": _emit_intersect,
+    },
+    "group": {
+        "params": {}, "inputs": {"a": "solid", "b": "solid"},
+        "output": "solid", "emit": _emit_group,
     },
     # ── Transforms ────────────────────────────────────────────────────────────
     "translate": {
@@ -508,6 +723,12 @@ NODE_TYPES = {
         "inputs": {"shape": "solid"},
         "output": "solid",
         "emit": _emit_reflect,
+    },
+    "scale": {
+        "params": {"factor": ("float", 1.0)},
+        "inputs": {"shape": "solid"},
+        "output": "solid",
+        "emit": _emit_scale,
     },
     # ── Selection ─────────────────────────────────────────────────────────────
     "select": {
@@ -547,6 +768,8 @@ NODE_TYPES = {
             "count": ("count", 3),
             "x": ("series", {"expr": "20 * i"}), "y": ("series", 0.0),
             "z": ("series", 0.0), "angle": ("series", 0.0), "axis": ("axis", "z"),
+            # Off, the copies stay bodies of their own, as `group` keeps them.
+            "joined": ("condition", True),
         },
         "inputs": {"shape": "solid"},
         "output": "solid",
@@ -557,6 +780,7 @@ NODE_TYPES = {
         "params": {
             "edges": ("selector", ""), "radius": ("float", 1.0),
             "faces": ("selector", ""), "if_possible": ("condition", False),
+            **_PICK_PARAMS,
         },
         "inputs": {"shape": "solid"},
         "output": "solid",
@@ -566,6 +790,7 @@ NODE_TYPES = {
         "params": {
             "edges": ("selector", ""), "distance": ("float", 1.0),
             "faces": ("selector", ""), "if_possible": ("condition", False),
+            **_PICK_PARAMS,
         },
         "inputs": {"shape": "solid"},
         "output": "solid",
@@ -595,14 +820,30 @@ PARAM_KINDS = {
     "condition": {"bindable": False, "expr": True, "literal": "boolean"},
     # A float for each copy of a `repeat`: its formula may also read `i`.
     "series": {"bindable": False, "expr": True, "literal": "number", "reads": ["i"]},
+    # A float for each point of a `skin`: its formula may read `i` round a ring and `j`,
+    # the ring.
+    "grid": {"bindable": False, "expr": True, "literal": "number", "reads": ["i", "j"]},
+    # How many points a formula places.
+    "samples": {"bindable": True, "expr": True, "literal": "integer"},
+    "point": {"bindable": False, "expr": True, "literal": "[x, y, z]"},
     "points": {"bindable": False, "expr": True, "literal": "array of [x, y] number pairs"},
+    "points3": {"bindable": False, "expr": True, "literal": "array of [x, y, z] numbers"},
+    "faces": {"bindable": False, "expr": False, "literal": "array of point-number lists"},
     "path": {
         "bindable": False, "expr": True,
-        "literal": "array of {to: [x, y]} or {via: [x, y], to: [x, y]}, back to its start",
+        "literal": "array of {to: [x, y]}, {via: [x, y], to: [x, y]} or "
+                   "{through: [[x, y], ...], to: [x, y]}, back to its start",
     },
+    "open_path": {
+        "bindable": False, "expr": True,
+        "literal": "as a path, but its first entry is only {to: [x, y]}, where it starts",
+    },
+    "text": {"bindable": True, "expr": False, "literal": "string"},
     "selector": {"bindable": False, "expr": False, "literal": "string"},
     "axis": {"bindable": False, "expr": False, "literal": "x | y | z"},
     "plane": {"bindable": False, "expr": False, "literal": "XY | XZ | YZ"},
+    **{kind: {"bindable": False, "expr": False, "literal": " | ".join(words)}
+       for kind, words in _CHOICES.items()},
 }
 
 
@@ -646,6 +887,38 @@ def _count_literal(value, where: str) -> str:
     return repr(value)
 
 
+def _samples_literal(value, where: str) -> str:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise GraphError(f"{where}: expected a whole number, got {type(value).__name__}")
+    if not 3 <= value <= MAX_SAMPLES:
+        raise GraphError(f"{where}: must be between 3 and {MAX_SAMPLES}")
+    return repr(value)
+
+
+def _choice_literal(kind: str, value, where: str) -> str:
+    if value not in _CHOICES[kind]:
+        raise GraphError(f"{where}: must be one of {', '.join(_CHOICES[kind])}")
+    return json.dumps(value)
+
+
+def _text_literal(value, where: str) -> str:
+    # `ascii` of a string is always one plain Python literal, whatever the letters are.
+    if not isinstance(value, str) or len(value) > MAX_TEXT_LENGTH or not value.isprintable():
+        raise GraphError(f"{where}: expected at most {MAX_TEXT_LENGTH} printable characters")
+    return ascii(value)
+
+
+def _faces_literal(value, where: str) -> str:
+    if not isinstance(value, list) or not 4 <= len(value) <= MAX_FACES:
+        raise GraphError(f"{where}: expected 4..{MAX_FACES} faces")
+    for face in value:
+        if not isinstance(face, list) or not 3 <= len(face) <= MAX_POLYLINE_POINTS \
+                or not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0
+                           for n in face) or len(set(face)) != len(face):
+            raise GraphError(f"{where}: a face is three or more different point numbers")
+    return repr(value)
+
+
 def _condition_literal(value, where: str) -> str:
     if not isinstance(value, bool):
         raise GraphError(f"{where}: expected true or false (or an expression)")
@@ -655,8 +928,16 @@ def _condition_literal(value, where: str) -> str:
 def _literal(kind: str, value, where: str) -> str:
     if kind == "condition":
         return _condition_literal(value, where)
-    if kind in ("float", "series"):
+    if kind in ("float", "series", "grid"):
         return _float_literal(value, where)
+    if kind == "samples":
+        return _samples_literal(value, where)
+    if kind in _CHOICES:
+        return _choice_literal(kind, value, where)
+    if kind == "text":
+        return _text_literal(value, where)
+    if kind == "faces":
+        return _faces_literal(value, where)
     if kind == "count":
         return _count_literal(value, where)
     if kind == "selector":
@@ -682,7 +963,11 @@ def _bound_expr(kind: str, pid: str, default_literal: str, where: str) -> str:
         return (
             f"min(max(int(_param(lambda: {pid}, {default_literal})), 1), {MAX_PATTERN_COUNT})"
         )
-    if kind in ("selector", "axis", "plane", "condition", "points", "path", "series"):
+    if kind == "samples":
+        return f"min(max(int(_param(lambda: {pid}, {default_literal})), 3), {MAX_SAMPLES})"
+    if kind == "text":
+        return f"_param(lambda: {pid}, {default_literal})"
+    if kind in PARAM_KINDS:
         raise GraphError(f"{where}: {kind} params cannot be bound to manifest parameters")
     raise GraphError(f"{where}: unknown param kind {kind!r}")  # pragma: no cover
 
@@ -1154,6 +1439,11 @@ def _g_count(value, where):
 '''.replace("{max_count}", str(MAX_PATTERN_COUNT))
 
 
+_SAMPLES_HELPER = '''def _g_samples(value, where):
+    return min(max(int(_g_float(value, where)), 3), {max_samples})
+'''.replace("{max_samples}", str(MAX_SAMPLES))
+
+
 _CALL_HELPER = '''def _g_call(name, *values):
     values = [float(value) for value in values]
     if name in ("min", "max"):
@@ -1165,20 +1455,196 @@ _CALL_HELPER = '''def _g_call(name, *values):
             return values[0]
         whole = {"floor": math.floor, "ceil": math.ceil, "round": round}[name]
         return float(whole(values[0]))
+    named = {
+        "abs": abs, "sqrt": math.sqrt, "sin": math.sin, "cos": math.cos, "tan": math.tan,
+        "asin": math.asin, "acos": math.acos, "atan": math.atan, "exp": math.exp,
+        "log": math.log, "atan2": math.atan2, "hypot": math.hypot, "pow": math.pow,
+    }[name]
     try:
-        result = abs(values[0]) if name == "abs" else getattr(math, name)(*values)
+        return float(named(*values))
     except Exception:  # the sandbox names few exceptions, and math raises only its own
         return math.nan
-    return float(result)
+'''
+
+
+_DRAW_HELPER = '''def _g_draw(drawn, segments):
+    for points in segments:
+        if isinstance(points[0], list):
+            drawn = drawn.spline(points[0], includeCurrent=True)
+        elif len(points) == 1:
+            drawn = drawn.lineTo(*points[0])
+        else:
+            drawn = drawn.threePointArc(*points)
+    return drawn
 '''
 
 
 _PATH_HELPER = '''def _g_path(plane, segments):
-    drawn = cq.Workplane(plane).moveTo(*segments[-1][-1])
-    for points in segments:
-        drawn = drawn.lineTo(*points[0]) if len(points) == 1 else drawn.threePointArc(*points)
-    return drawn.close()
+    last = segments[-1][-1]
+    start = last[-1] if isinstance(last, list) else last
+    return _g_draw(cq.Workplane(plane).moveTo(*start), segments).close()
 '''
+
+
+# The section is drawn about the origin of its own plane, wherever its own x and y put it,
+# so it is read against that plane and not against the profile's moved centre.
+_CARRY_HELPER = '''def _g_carry(profile, plane):
+    own = cq.Plane(cq.Vector(0, 0, 0), profile.plane.xDir, profile.plane.zDir)
+    out = cq.Workplane(plane)
+    move = plane.location * own.location.inverse
+    out.ctx.pendingWires.extend(wire.moved(move) for wire in profile.ctx.pendingWires)
+    return out
+'''
+
+
+_SWEEP_HELPER = '''def _g_sweep(profile, plane, segments, corners, frenet):
+    path = _g_draw(cq.Workplane(plane).moveTo(*segments[0][0]), segments[1:])
+    ahead = path.ctx.pendingEdges[0].tangentAt(0)
+    normal = path.plane.zDir
+    start = cq.Plane(cq.Workplane(plane).plane.toWorldCoords(segments[0][0]),
+                     normal.cross(ahead), ahead)
+    return _g_carry(profile, start).sweep(path, isFrenet=frenet, transition=corners)
+'''
+
+
+_SQUARE_HELPER = '''def _g_square(profile, wanted, pitch, radius, left_handed):
+    if not wanted:
+        return profile
+    climb = math.degrees(math.atan(pitch / (2 * math.pi * radius)))
+    turn = -climb if left_handed else climb
+    out = cq.Workplane(profile.plane)
+    out.ctx.pendingWires.extend(
+        wire.rotate(cq.Vector(radius, 0, 0), cq.Vector(radius + 1, 0, 0), turn)
+        for wire in profile.ctx.pendingWires)
+    return out
+'''
+
+
+_OUTLINE_HELPER = '''def _g_outline(plane, count, smooth, place):
+    points = [place(float(index)) for index in range(count)]
+    if smooth:
+        return cq.Workplane(plane).spline(points, periodic=True).wire()
+    return cq.Workplane(plane).polyline(points).close()
+'''
+
+
+# One tooth, root to tip to root, turned round the wheel. The flank is the involute of the
+# base circle, sampled evenly in roll angle; below the base circle it runs in radially.
+_GEAR_HELPER = '''def _g_gear(teeth, module, pressure_angle, addendum, dedendum, steps):
+    pressure = math.radians(pressure_angle)
+    pitch = module * teeth / 2.0
+    base, tip, root = pitch * math.cos(pressure), pitch + addendum, pitch - dedendum
+    if not 0 < root < tip or steps < 2 or not tip > base:
+        raise ValueError("a gear needs a root circle, a larger tip circle and two flank points")
+    centre = math.pi / (2.0 * teeth) + math.tan(pressure) - pressure
+    first = max(base, root)
+
+    def roll(radius):
+        return math.sqrt(max((radius / base) ** 2 - 1.0, 0.0))
+
+    flank = []
+    for step in range(steps):
+        t = roll(first) + (roll(tip) - roll(first)) * (step / (steps - 1))
+        angle = t - math.atan(t) - centre
+        radius = base * math.sqrt(1.0 + t * t)
+        flank.append((radius * math.cos(angle), radius * math.sin(angle)))
+    if root < first - 1e-6:
+        angle = math.atan2(flank[0][1], flank[0][0])
+        flank.insert(0, (root * math.cos(angle), root * math.sin(angle)))
+    tooth = flank + [(x, -y) for x, y in reversed(flank)]
+    outline = []
+    for index in range(teeth):
+        turn = index * 2.0 * math.pi / teeth
+        c, s = math.cos(turn), math.sin(turn)
+        outline.extend((x * c - y * s, x * s + y * c) for x, y in tooth)
+    return outline
+'''
+
+
+_TEXT_HELPER = '''def _g_text(words, instead, trim, limit, size, depth, font, style, centred, where):
+    words = "" if words is None else str(words)
+    words = words if words.strip() else instead
+    words = (words.strip() if trim else words)[:limit]
+    if not words.strip():
+        raise ValueError(where + ": there is no text to make")
+    made = cq.Workplane("XY").text(words, size, depth, combine=False, font=font, kind=style)
+    if centred:
+        box = cq.Compound.makeCompound(made.vals()).BoundingBox()
+        made = made.translate((-(box.xmin + box.xmax) / 2.0, -(box.ymin + box.ymax) / 2.0, 0))
+    return made
+'''
+
+
+_FACETED_HELPER = '''def _g_faceted(points, faces, where):
+    points = [cq.Vector(*point) for point in points]
+    if max(max(face) for face in faces) >= len(points):
+        raise ValueError(where + ": a face names a point that is not there")
+    made = [cq.Face.makeFromWires(cq.Wire.makePolygon([points[n] for n in face], close=True))
+            for face in faces]
+    solid = cq.Solid.makeSolid(cq.Shell.makeShell(made))
+    if not solid.isValid() or not solid.Volume() > 0:
+        raise ValueError(where + ": its faces do not close into one solid")
+    return cq.Workplane("XY").newObject([solid])
+'''
+
+
+_SKIN_HELPER = '''def _g_skin(rings, around, closed, place, where):
+    if rings * around > {limit}:
+        raise ValueError(where + ": more than {limit} points")
+    points = [place(float(i), float(j)) for j in range(rings) for i in range(around)]
+    faces = []
+    for j in range(rings if closed else rings - 1):
+        near, far = j * around, (j + 1) % rings * around
+        for i in range(around):
+            after = (i + 1) % around
+            faces.append((near + i, near + after, far + after))
+            faces.append((near + i, far + after, far + i))
+    if not closed:
+        last = (rings - 1) * around
+        faces.append(tuple(reversed(range(around))))
+        faces.append(tuple(range(last, last + around)))
+    return _g_faceted(points, faces, where)
+'''.replace("{limit}", str(MAX_SKIN_POINTS))
+
+
+# A frame is carried along the curve without turning about it, and what is left over after
+# one round is shared out, so the last ring meets the first.
+_TUBE_HELPER = '''def _g_tube(count, sides, radius, place, where):
+    if count * sides > {limit}:
+        raise ValueError(where + ": more than {limit} points")
+    path = [cq.Vector(*place(float(index))) for index in range(count)]
+    ahead = [(path[(k + 1) % count] - path[k - 1]).normalized() for k in range(count)]
+    up = cq.Vector(0, 0, 1)
+    if abs(ahead[0].dot(up)) > 0.9:
+        up = cq.Vector(1, 0, 0)
+    side = [ahead[0].cross(up).normalized()]
+    for k in range(1, count):
+        turn, last = ahead[k - 1].cross(ahead[k]), side[-1]
+        if turn.Length > 1e-12:
+            axis = turn.normalized()
+            angle = math.atan2(turn.Length, ahead[k - 1].dot(ahead[k]))
+            last = (last * math.cos(angle) + axis.cross(last) * math.sin(angle)
+                    + axis * (axis.dot(last) * (1 - math.cos(angle))))
+        side.append((last - ahead[k] * last.dot(ahead[k])).normalized())
+    left = math.atan2(side[-1].dot(ahead[0].cross(side[0])), side[-1].dot(side[0]))
+    step = 2 * math.pi / sides
+    shift = round(left / step)
+    share = (shift * step - left) / (count - 1)
+    points, faces = [], []
+    for k in range(count):
+        across = side[k] * math.cos(share * k) + ahead[k].cross(side[k]) * math.sin(share * k)
+        over = ahead[k].cross(across)
+        for n in range(sides):
+            point = path[k] + across * (radius * math.cos(n * step)) \\
+                + over * (radius * math.sin(n * step))
+            points.append(point.toTuple())
+        far, roll = (k + 1) % count, shift if k == count - 1 else 0
+        for n in range(sides):
+            a, b = k * sides + n, k * sides + (n + 1) % sides
+            c, d = far * sides + (n + roll) % sides, far * sides + (n + 1 + roll) % sides
+            faces.extend([(a, b, d), (a, d, c)])
+    return _g_faceted(points, faces, where)
+'''.replace("{limit}", str(MAX_SKIN_POINTS))
 
 
 _STACK_HELPER = '''def _g_stack(lower, upper, height):
@@ -1190,7 +1656,7 @@ _STACK_HELPER = '''def _g_stack(lower, upper, height):
 '''
 
 
-_REPEAT_HELPER = '''def _g_repeat(shape, count, axis, place):
+_REPEAT_HELPER = '''def _g_repeat(shape, count, axis, place, joined=True):
     copies = []
     for index in range(count):
         angle, offset = place(float(index))
@@ -1198,6 +1664,9 @@ _REPEAT_HELPER = '''def _g_repeat(shape, count, axis, place):
         copies.append(copy.translate(offset))
     if count == 1:
         return copies[0]
+    if not joined:
+        return cq.Workplane("XY").newObject(
+            [cq.Compound.makeCompound([solid for copy in copies for solid in copy.vals()])])
     others = cq.Workplane("XY").newObject([solid for copy in copies[1:] for solid in copy.vals()])
     return copies[0].union(others)
 '''
@@ -1425,72 +1894,84 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
     declaration_lines += _compile_derived(doc, scope, source_name)
 
     def _expression(raw, kind: str, where: str, tag: str) -> str:
-        if kind not in ("float", "count", "condition", "series"):
+        if not PARAM_KINDS[kind]["expr"]:
             raise GraphError(f"{where}: {kind} params take literal values, not expressions")
         reads = {name: f"_g_{name}" for name in PARAM_KINDS[kind].get("reads", ())}
         emitted = scope.compile(raw, where, reads)
-        if kind in ("float", "series"):
+        if kind in ("float", "series", "grid"):
             return f"_g_float({emitted}, {json.dumps(tag)})"
+        if kind == "samples":
+            return f"_g_samples({emitted}, {json.dumps(tag)})"
         if kind == "count":
             return f"_g_count({emitted}, {json.dumps(tag)})"
         return f"_g_truth({emitted})"
 
-    def _points_expr(node: dict, raw, where: str) -> str:
-        if not isinstance(raw, list) or not 3 <= len(raw) <= MAX_POLYLINE_POINTS:
-            raise GraphError(f"{where}: expected 3..{MAX_POLYLINE_POINTS} [x, y] points")
-        pairs = []
-        for idx, point in enumerate(raw):
-            if not isinstance(point, list) or len(point) != 2:
-                raise GraphError(f"{where}: point {idx} must be an [x, y] pair")
-            coords = []
-            for axis_idx, value in enumerate(point):
-                tag = f"{node['id']}.points[{idx}][{axis_idx}]"
-                if _is_expr(value):
-                    coords.append(_expression(value, "float", f"{where} point {idx}", tag))
-                else:
-                    coords.append(_float_literal(value, f"{where} point {idx}"))
-            pairs.append(f"({coords[0]}, {coords[1]})")
-        return "[" + ", ".join(pairs) + "]"
+    def _tuple_expr(raw, size: int, where: str, tag: str) -> str:
+        """A point: `size` numbers, each written out or a formula."""
+        if not isinstance(raw, list) or len(raw) != size:
+            raise GraphError(f"{where} must be {'an [x, y] pair' if size == 2 else '[x, y, z]'}")
+        return "(" + ", ".join(
+            _expression(value, "float", where, f"{tag}[{idx}]") if _is_expr(value)
+            else _float_literal(value, where) for idx, value in enumerate(raw)) + ")"
 
-    def _path_expr(node: dict, raw, where: str) -> str:
+    def _points_expr(node: dict, raw, where: str, name: str = "points", size: int = 2) -> str:
+        shape = "[x, y]" if size == 2 else "[x, y, z]"
+        if not isinstance(raw, list) or not 3 <= len(raw) <= MAX_POLYLINE_POINTS:
+            raise GraphError(f"{where}: expected 3..{MAX_POLYLINE_POINTS} {shape} points")
+        return "[" + ", ".join(
+            _tuple_expr(point, size, f"{where}: point {idx}", f"{node['id']}.{name}[{idx}]")
+            for idx, point in enumerate(raw)) + "]"
+
+    def _path_expr(node: dict, raw, where: str, name: str = "segments") -> str:
+        is_open = name == "path"
         if not isinstance(raw, list) or not 2 <= len(raw) <= MAX_POLYLINE_POINTS:
             raise GraphError(f"{where}: expected 2..{MAX_POLYLINE_POINTS} segments")
         out = []
         for idx, segment in enumerate(raw):
-            if not isinstance(segment, dict) or set(segment) not in ({"to"}, {"via", "to"}):
-                raise GraphError(f"{where}: segment {idx} must be {{to}} or {{via, to}}")
-            points = []
-            for key in ("via", "to"):
-                if key not in segment:
-                    continue
-                if not isinstance(segment[key], list) or len(segment[key]) != 2:
-                    raise GraphError(f"{where}: segment {idx} '{key}' must be an [x, y] pair")
-                coords = [
-                    _expression(value, "float", f"{where} segment {idx}",
-                                f"{node['id']}.segments[{idx}].{key}[{axis_idx}]")
-                    if _is_expr(value) else _float_literal(value, f"{where} segment {idx}")
-                    for axis_idx, value in enumerate(segment[key])
-                ]
-                points.append(f"({coords[0]}, {coords[1]})")
-            out.append(f"[{', '.join(points)}]")
+            loc, tag = f"{where}: segment {idx}", f"{node['id']}.{name}[{idx}]"
+            if not isinstance(segment, dict) \
+                    or set(segment) not in ({"to"}, {"via", "to"}, {"through", "to"}):
+                raise GraphError(f"{loc} must be {{to}}, {{via, to}} or {{through, to}}")
+            if is_open and idx == 0 and set(segment) != {"to"}:
+                raise GraphError(f"{loc} is where the path starts, so it is only {{to}}")
+            to = _tuple_expr(segment["to"], 2, f"{loc} 'to'", f"{tag}.to")
+            if "via" in segment:
+                out.append(f"[{_tuple_expr(segment['via'], 2, f'{loc} via', f'{tag}.via')}, {to}]")
+            elif "through" in segment:
+                through = segment["through"]
+                if not isinstance(through, list) or not 1 <= len(through) <= MAX_POLYLINE_POINTS:
+                    raise GraphError(f"{loc} 'through' must be 1..{MAX_POLYLINE_POINTS} points")
+                points = [_tuple_expr(point, 2, f"{loc} through {n}", f"{tag}.through[{n}]")
+                          for n, point in enumerate(through)]
+                out.append(f"[[{', '.join([*points, to])}]]")
+            else:
+                out.append(f"[{to}]")
         return "[" + ", ".join(out) + "]"
+
+    # The kinds built from several numbers, each of which may be a formula.
+    composite = {
+        "points": _points_expr,
+        "points3": lambda node, raw, where: _points_expr(node, raw, where, "points", 3),
+        "path": _path_expr,
+        "open_path": lambda node, raw, where: _path_expr(node, raw, where, "path"),
+    }
 
     def _param_expr(node: dict, name: str, kind: str, default) -> str:
         where = f"{source_name}: node '{node['id']}' param '{name}'"
         raw = node.get("params", {}).get(name, default)
         pid = bindings.get((node["id"], name))
-        if kind in ("points", "path") and pid is not None:
-            _bound_expr(kind, pid, "", where)  # raises: points are never bindable
-        if _is_expr(raw) or kind in ("points", "path"):
+        if pid is not None and not PARAM_KINDS[kind]["bindable"] and not _is_expr(raw):
+            _bound_expr(kind, pid, "", where)  # raises: only single values are bindable
+        if _is_expr(raw) or kind in composite or kind == "point":
             if pid is not None:
                 raise GraphError(
                     f"{where}: bound to manifest parameter '{pid}' and also carries an "
                     f"expression; a node param takes one or the other"
                 )
-            if kind == "points":
-                return _points_expr(node, raw, where)
-            if kind == "path":
-                return _path_expr(node, raw, where)
+            if kind in composite:
+                return composite[kind](node, raw, where)
+            if kind == "point":
+                return _tuple_expr(raw, 3, where, f"{node['id']}.{name}")
             return _expression(raw, kind, where, f"{node['id']}.{name}")
         default_literal = _literal(kind, raw, where)
         if pid is None:
@@ -1563,6 +2044,8 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
     # neither expressions nor revolve transpiles exactly as it did before Wave D.
     if scope.compiled:
         lines.extend(_EXPR_HELPERS.splitlines())
+    elif {node["type"] for node in by_id.values()} & _MATH_NODES:
+        lines.append("import math")
     lines.extend([
         "",
         "",
@@ -1577,7 +2060,18 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
     used = {node["type"] for node in by_id.values()}
     for wanted, helper in (
         (any("_g_call(" in line for line in (*declaration_lines, *body)), _CALL_HELPER),
+        (any("_g_samples(" in line for line in body), _SAMPLES_HELPER),
+        (used & {"profile_path", "sweep_path"}, _DRAW_HELPER),
         ("profile_path" in used, _PATH_HELPER),
+        ("sweep_path" in used, _CARRY_HELPER),
+        ("sweep_path" in used, _SWEEP_HELPER),
+        (any("_g_square(" in line for line in body), _SQUARE_HELPER),
+        ("profile_series" in used, _OUTLINE_HELPER),
+        ("profile_gear" in used, _GEAR_HELPER),
+        ("text" in used, _TEXT_HELPER),
+        (used & {"polyhedron", "skin", "tube"}, _FACETED_HELPER),
+        ("skin" in used, _SKIN_HELPER),
+        ("tube" in used, _TUBE_HELPER),
         ("profile_stack" in used, _STACK_HELPER),
         ("revolve" in used, _REVOLVE_HELPER),
         ("repeat" in used, _REPEAT_HELPER),

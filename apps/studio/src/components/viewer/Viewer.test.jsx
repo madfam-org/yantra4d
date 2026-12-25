@@ -43,7 +43,7 @@ vi.mock('../../lib/printEstimator', () => ({
 }))
 
 // ── Mock react-three/fiber ──
-const mockSceneProps = vi.hoisted(() => ({ canvas: null, ortho: null, orbit: null, controller: null }))
+const mockSceneProps = vi.hoisted(() => ({ canvas: null, ortho: null, orbit: null, controller: null, floor: null }))
 vi.mock('@react-three/fiber', () => ({
   Canvas: ({ children, ...props }) => {
     mockSceneProps.canvas = props
@@ -56,7 +56,7 @@ vi.mock('@react-three/fiber', () => ({
 vi.mock('@react-three/drei', () => ({
   OrbitControls: (props) => { mockSceneProps.orbit = props; return null },
   OrthographicCamera: (props) => { mockSceneProps.ortho = props; return null },
-  Grid: () => <div data-testid="floor-grid" />,
+  Grid: (props) => { mockSceneProps.floor = props; return <div data-testid="floor-grid" /> },
   Environment: () => null,
   Edges: () => null,
   Bounds: ({ children }) => <>{children}</>,
@@ -1566,6 +1566,36 @@ describe('Viewer with several parts', () => {
     Object.assign(loaded, { [next[0].url]: box(20, 80, 4), [next[1].url]: box(100, 10, 4) })
     rerender(view(next))
     expect(mockSceneProps.origin.bounds.min.toArray()).toEqual([-50, -40, -2])
+  })
+
+  describe('the floor', () => {
+    /** Show a plate `side` mm wide and deep, and answer how the floor under it is drawn. */
+    function floorUnder(side, unit) {
+      const [plate] = partsOf(1)
+      loaded[plate.url] = makeFakeGeometry([0, 0, 0], [side, side, 10])
+      render(<Viewer {...props} parts={[plate]} unit={unit} onGeometryStats={vi.fn()} />)
+      return mockSceneProps.floor
+    }
+
+    it.each([20, 100, 254, 815, 2000])('has no edge in sight and reaches past a part %i mm wide from where the camera stands', (side) => {
+      const { args, fadeDistance, followCamera, infiniteGrid } = floorUnder(side)
+      // The camera is about 1.54 diagonals from the middle of the part, whose far corner is half of one beyond.
+      expect(fadeDistance).toBeGreaterThan(2.04 * Math.hypot(side, side, 10) * 2)
+      // drei draws a square of args x (1 + fadeDistance), centred under the camera: it ends where nothing shows.
+      expect({ followCamera, infiniteGrid }).toEqual({ followCamera: true, infiniteGrid: true })
+      expect(Math.min(...args) * (1 + fadeDistance) / 2).toBeGreaterThan(fadeDistance)
+    })
+
+    it.each([
+      ['mm', 100, 10, 1],
+      ['mm', 254, 100, 10],
+      ['in', 100, 25.4, 2.54],
+      ['in', 254, 254, 25.4],
+    ])('measured in %s, has squares that suit a part %i mm wide', (unit, side, section, cell) => {
+      const { sectionSize, cellSize } = floorUnder(side, unit)
+      expect(sectionSize).toBeCloseTo(section)
+      expect(cellSize).toBeCloseTo(cell)
+    })
   })
 
   it('leaves the camera alone through a re-render of the same size', () => {

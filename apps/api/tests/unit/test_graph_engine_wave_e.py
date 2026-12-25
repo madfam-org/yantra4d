@@ -506,17 +506,27 @@ class TestShapesFromFormulas:
         ({"pick": "by_radius"}, 2 * BORE_EDGE),
         ({"pick": "by_radius", "rank": -1}, 2 * OUTER_EDGE),
         ({"pick": "by_radius", "rank": -1, "faces": ">Z"}, OUTER_EDGE),
-        ({"pick": "nearest", "point": [0, 0, 9], "edges": "%CIRCLE", "faces": "<Z"}, BORE_EDGE),
         ({"pick": "inside", "point": [-1, -1, 0], "corner": [1, 1, {"expr": "9"}]},
          BORE_EDGE + OUTER_EDGE),
         ({}, 2 * (BORE_EDGE + OUTER_EDGE)),
-    ], ids=["smallest", "largest", "largest on top", "nearest", "inside", "all"])
+    ], ids=["smallest", "largest", "largest on top", "inside", "all"])
     def test_only_the_edges_picked_are_finished(self, pick, taken, tmp_path):
         picked = node("f", "chamfer", {"shape": "r"}, distance=0.5, **pick)
         plain, _ = measure(graph(*RING), tmp_path)
         assert plain == pytest.approx(RING_VOLUME, rel=0.001)
         volume, _ = measure(graph(*RING, picked), tmp_path)
         assert plain - volume == pytest.approx(taken, rel=0.02)
+
+    @pytest.mark.parametrize("x", [9, -9])
+    def test_the_nearest_edge_is_the_only_one_finished(self, x, tmp_path):
+        # A block's upright edges stand apart, so only one can be nearest.
+        volume, _ = measure(graph(
+            node("b", "box", w=20, d=20, h=20),
+            node("f", "chamfer", {"shape": "b"}, distance=2, pick="nearest", point=[x, 9, 0]),
+            node("c", "box", w=10, d=10, h=20),
+            node("m", "translate", {"shape": "c"}, x=5 if x > 0 else -5, y=5),
+            node("q", "intersect", {"a": "f", "b": "m"})), tmp_path)
+        assert volume == pytest.approx(10 * 10 * 20 - 2 * 2 / 2 * 20, rel=1e-6)
 
 
 @pytest.mark.skipif(not HAS_CADQUERY, reason="cadquery not installed")

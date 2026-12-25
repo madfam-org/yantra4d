@@ -61,6 +61,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     moves, and only then does this change go green on `spec-conformance`.
 
 ### Changed
+- **The node graph reads at a glance, in Inside and in the graph editor** (2026-12-24). Graphs
+  run top to bottom and open on the current mode's finished part at a size that can be read. Cards
+  carry names, plain words and live values in the six Studio languages; wires go round cards, never
+  behind them. In Inside, choosing a setting lights the nodes it changes, and selecting a node
+  explains it and lights its part in the 3D view. The editor gains undo and redo, a full window (the
+  way it opens on a phone), wires that can be made from a list as well as by dragging, and a reason
+  whenever a wire is refused. Both work by keyboard. See docs/guides/graph-cartridges.md.
 - **Every model shows at positive x, y and z in the Studio** (2026-12-24). The axes and the floor now
   start at the model's lowest corner, and move with it when a parameter changes its size, parts are
   pulled apart or swung open, the grid animation turns, or a parameter sweep plays. Before, they

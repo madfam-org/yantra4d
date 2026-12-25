@@ -1,39 +1,84 @@
 import { memo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps, Node } from '@xyflow/react'
+import { AlertTriangle, Flag, SlidersHorizontal } from 'lucide-react'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
 import type { GraphIssue, GraphNode, NodeTypeSpec } from '../../../lib/graph/graphDocument'
+import { CARD_FOOT, CARD_LINE, CARD_SOCKETS, CARD_WIDTH } from '../../../lib/graph/graphLayout'
+import type { StackPlace } from '../../../lib/graph/graphLayout'
+import { NodeIcon } from './nodeWords'
 
 export const OUTPUT_HANDLE = 'out'
+/** How far from the card's left edge wires run: under the middle of the icon. */
+export const WIRE_X = 25
+
+export interface CardSocket {
+  socket: string
+  type: string
+  label: string
+  /** For a choice: whether this side is the one in use, or undefined when that is not known. */
+  chosen?: boolean
+}
 
 export interface GraphNodeData extends Record<string, unknown> {
   node: GraphNode
   spec: NodeTypeSpec | undefined
   issues: GraphIssue[]
+  /** What the card says, already in the visitor's language. */
+  name: string
+  typeName: string
+  summary: string
+  sockets: CardSocket[]
+  /** Labels of the finished parts this node is, if any. */
   parts: string[]
-  boundParams: string[]
-  /**
-   * Read-only view: this node is driven by the parameter the visitor is
-   * hovering or changing. The editor never sets it.
-   */
+  /** Another node uses this one. */
+  feeds: boolean
+  /** A slider sets one of this node's params. */
+  adjustable: boolean
+  stack: StackPlace
+  /** Set by the slider the visitor is hovering, changing or following. */
   highlighted?: boolean
+  /** On the side of a choice that is not taken with the current settings. */
+  unused?: boolean
 }
 
 export type GraphFlowNode = Node<GraphNodeData, 'graphNode'>
 
+/** The card's exact height, so the layout can place cards before they are drawn. */
+export function cardHeight({ sockets, parts, issues }: { sockets: number; parts: number; issues: number }): number {
+  return CARD_LINE + (sockets > 1 ? CARD_SOCKETS : 0) + (parts > 0 ? CARD_FOOT : 0) + (issues > 0 ? CARD_FOOT : 0)
+}
+
+/** Where along the top edge each socket sits: the body on the left, the rest towards the right. */
+export function socketX(index: number, count: number): number {
+  return count < 2 ? WIRE_X : WIRE_X + (index * (CARD_WIDTH - 2 * WIRE_X)) / (count - 1)
+}
+
+const CORNERS: Record<StackPlace, string> = {
+  single: 'rounded-md',
+  first: 'rounded-t-md',
+  middle: 'border-t-0',
+  last: 'rounded-b-md border-t-0',
+}
+
+/** Characters that fit on a card's second line: the type's name and its values. */
+const LINE = 22
+
+const HANDLE = '!border-foreground'
+const HANDLE_LIVE = '!size-3 !border-[1.5px] after:absolute after:-inset-4 after:content-[""] md:after:-inset-2.5'
+const HANDLE_STILL = '!size-[7px] !min-h-0 !min-w-0 !border !cursor-[inherit]'
+
 /**
- * One node on the canvas: a target handle per input socket (left), one
- * output handle (right), and the problems the validator attached to it.
- * Profiles are dashed and cool, solids solid and warm — the socket type is the
- * one thing that decides what may connect to what, so it is visible.
+ * One node on the canvas: what it is called, what it does and the sizes it has
+ * right now. Wires enter at the top (the body on the left, what is added to it
+ * or cut from it on the right) and leave at the bottom. An open dot carries a
+ * flat outline and a filled dot a solid, because that decides what may connect
+ * to what. Colour is kept for state: what a slider sets, and problems.
  */
-function GraphNodeCard({ data, selected }: NodeProps<GraphFlowNode>) {
+function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNode>) {
   const { t } = useLanguage()
-  const { node, spec, issues, parts, boundParams, highlighted = false } = data
-  const output = spec?.output ?? 'solid'
-  const isProfile = output !== 'solid'
-  const sockets = Object.entries(spec?.inputs ?? {})
-  const nodeIssues = issues.filter((i) => !i.socket)
+  const { node, spec, issues, name, typeName, summary, sockets, parts, feeds, adjustable, stack, highlighted = false, unused = false } = data
+  const givesOutline = spec !== undefined && spec.output !== 'solid'
   const hasIssue = issues.length > 0
 
   return (
@@ -41,61 +86,92 @@ function GraphNodeCard({ data, selected }: NodeProps<GraphFlowNode>) {
       data-testid={`graph-node-${node.id}`}
       data-has-issue={hasIssue ? 'true' : 'false'}
       data-highlighted={highlighted ? 'true' : 'false'}
+      data-unused={unused ? 'true' : 'false'}
+      style={{ width: CARD_WIDTH, height: cardHeight({ sockets: sockets.length, parts: parts.length, issues: issues.length }) }}
       className={[
-        'rounded-md border-[1.5px] px-2.5 py-1.5 text-[11px] leading-tight min-w-[150px] bg-card',
-        isProfile ? 'border-dashed border-[#6d5ae6] bg-[rgba(109,90,230,0.08)]' : 'border-solid border-[#0e7c66] bg-[rgba(14,124,102,0.08)]',
-        hasIssue ? 'ring-2 ring-destructive/70' : '',
-        selected ? 'outline outline-2 outline-primary' : '',
-        highlighted ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : '',
+        'relative flex flex-col border bg-card text-card-foreground transition-colors motion-reduce:transition-none',
+        CORNERS[stack],
+        hasIssue ? 'border-destructive-readable' : highlighted ? 'border-primary-readable' : parts.length > 0 ? 'border-foreground' : unused ? 'border-dashed border-muted-foreground' : 'border-border',
+        highlighted ? 'z-10 ring-1 ring-primary-readable' : '',
+        selected ? 'z-10 outline outline-2 outline-offset-2 outline-ring' : '',
       ].join(' ')}
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-mono font-semibold">{node.id}</span>
-        <span className="text-[10px] opacity-70">{node.type}</span>
-      </div>
-
-      {sockets.length > 0 && (
-        <ul className="mt-1 space-y-1">
-          {sockets.map(([socket, type]) => {
-            const socketIssue = issues.find((i) => i.socket === socket)
+      {sockets.length > 1 && (
+        <div className="relative shrink-0 text-xs leading-[22px] text-muted-foreground" style={{ height: CARD_SOCKETS }}>
+          {sockets.map(({ socket, label, chosen }, index) => {
+            const problem = issues.find((i) => i.socket === socket)
+            const last = index === sockets.length - 1
             return (
-              <li key={socket} className="relative pl-2 text-[10px]" data-testid={`graph-socket-${node.id}-${socket}`}>
-                <Handle
-                  type="target"
-                  id={socket}
-                  position={Position.Left}
-                  className={socketIssue ? '!bg-destructive' : type === 'solid' ? '!bg-[#0e7c66]' : '!bg-[#6d5ae6]'}
-                  style={{ left: -11, top: '50%' }}
-                  aria-label={t('graph.socket_handle', { socket, type })}
-                />
-                <span className={socketIssue ? 'text-destructive-readable font-medium' : ''} title={socketIssue?.message}>
-                  {socket}
-                </span>
-                <span className="ml-1 opacity-60">{type}</span>
-              </li>
+              <span
+                key={socket}
+                data-testid={`graph-socket-${node.id}-${socket}`}
+                title={problem?.message}
+                className={['absolute max-w-[45%] truncate', problem ? 'font-medium text-destructive-readable' : chosen ? 'font-medium text-foreground' : ''].join(' ')}
+                style={last ? { right: CARD_WIDTH - socketX(index, sockets.length) + 9 } : { left: socketX(index, sockets.length) + 9 }}
+              >
+                <span className={problem ? 'text-destructive-readable' : ''}>{label}</span>
+              </span>
             )
           })}
-        </ul>
-      )}
-
-      {boundParams.length > 0 && (
-        <div className="mt-1 text-[10px] opacity-80">⇠ {boundParams.join(', ')}</div>
-      )}
-      {parts.length > 0 && (
-        <div className="mt-1 text-[10px] font-medium">▸ {parts.join(', ')}</div>
-      )}
-      {nodeIssues.length > 0 && (
-        <div className="mt-1 text-[10px] text-destructive-readable" title={nodeIssues.map((i) => i.message).join('\n')}>
-          {t('graph.node_issue_count', { count: nodeIssues.length })}
         </div>
       )}
 
+      <div className="flex shrink-0 items-center gap-2.5 px-2.5" style={{ height: CARD_LINE - (stack === 'single' || stack === 'first' ? 2 : 1) }}>
+        <span className={['flex size-[30px] shrink-0 items-center justify-center rounded-sm bg-muted', highlighted ? 'text-primary-readable' : unused ? 'text-muted-foreground' : 'text-foreground'].join(' ')}>
+          <NodeIcon type={node.type} className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className={`min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] ${unused ? 'text-muted-foreground' : ''}`} title={name}>{name}</span>
+            {adjustable && (
+              <SlidersHorizontal aria-hidden="true" data-testid={`graph-adjustable-${node.id}`}
+                className={`size-3 shrink-0 ${highlighted ? 'text-primary-readable' : 'text-muted-foreground'}`} />
+            )}
+          </span>
+          <span className="flex gap-1.5 text-xs leading-4 text-muted-foreground">
+            {/* The icon already says what it does; long values need the line more than the word does. */}
+            {typeName.length + summary.length <= LINE && <span className="truncate" title={typeName}>{typeName}</span>}
+            {summary && <span className="max-w-full shrink-0 truncate tabular-nums text-card-foreground" title={summary}>{summary}</span>}
+          </span>
+        </span>
+      </div>
+
+      {parts.length > 0 && (
+        <div className="flex shrink-0 items-center gap-1.5 bg-foreground px-2.5 text-xs font-medium text-background" style={{ height: CARD_FOOT }}>
+          <Flag aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate">{t('inside.produces', { parts: parts.join(', ') })}</span>
+        </div>
+      )}
+      {hasIssue && (
+        <div className="flex shrink-0 items-center gap-1.5 px-2.5 text-xs text-destructive-readable" style={{ height: CARD_FOOT }}
+          title={issues.map((i) => i.message).join('\n')}>
+          <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate">{t('graph.node_issue_count', { count: issues.length })}</span>
+        </div>
+      )}
+
+      {sockets.map(({ socket, type, label }, index) => (
+        <Handle
+          key={socket}
+          type="target"
+          id={socket}
+          position={Position.Top}
+          isConnectable={isConnectable}
+          className={[HANDLE, type === 'solid' ? '!bg-foreground' : '!bg-background', isConnectable ? HANDLE_LIVE : HANDLE_STILL,
+            stack === 'middle' || stack === 'last' ? '!hidden' : '', issues.some((i) => i.socket === socket) ? '!border-destructive-readable' : ''].join(' ')}
+          style={{ left: socketX(index, sockets.length) }}
+          aria-label={t('graph.socket_handle', { socket: label, type: t(`graph.kind.${type}`) })}
+        />
+      ))}
       <Handle
         type="source"
         id={OUTPUT_HANDLE}
-        position={Position.Right}
-        className={isProfile ? '!bg-[#6d5ae6]' : '!bg-[#0e7c66]'}
-        aria-label={t('graph.output_handle', { type: output })}
+        position={Position.Bottom}
+        isConnectable={isConnectable}
+        className={[HANDLE, givesOutline ? '!bg-background' : '!bg-foreground', isConnectable ? HANDLE_LIVE : HANDLE_STILL,
+          stack === 'first' || stack === 'middle' || (!isConnectable && !feeds) ? '!hidden' : ''].join(' ')}
+        style={{ left: WIRE_X }}
+        aria-label={t('graph.output_handle', { type: t(`graph.kind.${givesOutline ? 'profile' : 'solid'}`) })}
       />
     </div>
   )

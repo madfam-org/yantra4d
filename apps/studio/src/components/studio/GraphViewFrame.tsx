@@ -59,21 +59,31 @@ export interface GraphViewFrameProps {
   values: Record<string, unknown>
   hoveredParamId: string | null
   labelOf: (parameterId: string) => string
+  /** The parts the active mode builds, and what they are called. */
+  partIds?: string[]
+  partLabel?: (partId: string) => string
+  unit?: 'mm' | 'in'
+  /** The parts of the node selected in the graph, for the 3D view to point at. */
+  onPartsFocus?: (partIds: string[]) => void
 }
 
-const RAIL = 'h-9 rounded-md bg-muted p-1'
-const RAIL_ITEM = 'h-7 min-w-[64px] rounded-sm px-3 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm'
+const RAIL = 'h-12 shrink-0 rounded-md bg-muted p-0.5 md:h-9 md:p-1'
+const RAIL_ITEM = 'h-11 whitespace-nowrap min-w-[64px] rounded-sm px-3 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm md:h-7'
 
 /**
  * Wraps the 3D view of a mode that declares a graph with the "Inside" view of
- * that graph: side by side on desktop (the viewport keeps the larger share), a
- * 3D | Inside switch on smaller screens. Read-only and open to every visitor.
+ * that graph: side by side on desktop (the viewport keeps the larger share, or
+ * the graph takes the whole stage when asked), a 3D | Inside switch on smaller
+ * screens. Read-only and open to every visitor.
  */
-export default function GraphViewFrame({ children, available, slug, mode, isDesktop, parameters, values, hoveredParamId, labelOf }: GraphViewFrameProps) {
+export default function GraphViewFrame(props: GraphViewFrameProps) {
+  const { children, available, slug, mode, isDesktop, parameters, values, hoveredParamId, labelOf, partIds, partLabel, unit, onPartsFocus } = props
   const { t } = useLanguage()
   const [desktopOpen, setDesktopOpen] = useState(readOpen)
   const [compactView, setCompactView] = useState<'3d' | 'inside'>('3d')
+  const [expanded, setExpanded] = useState(false)
   const open = available && (isDesktop ? desktopOpen : compactView === 'inside')
+  const alone = open && (!isDesktop || expanded)
 
   const graph = useModeGraph(slug, mode, open)
   const bindings = useMemo(() => bindingsFromManifest(parameters), [parameters])
@@ -87,7 +97,7 @@ export default function GraphViewFrame({ children, available, slug, mode, isDesk
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="graph-view-frame" data-graph-available={available ? 'true' : 'false'} data-inside-open={open ? 'true' : 'false'}>
-      {available && (<div className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-2" role="toolbar" aria-label={t('inside.toolbar')}>
+      {available && (<div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-2 md:h-11" role="toolbar" aria-label={t('inside.toolbar')}>
         {isDesktop ? (
           <Toggle
             pressed={desktopOpen}
@@ -121,13 +131,14 @@ export default function GraphViewFrame({ children, available, slug, mode, isDesk
       </div>)}
 
       <div className="flex min-h-0 flex-1">
-        {/* The viewer is hidden, never unmounted, on a phone showing Inside: its scene and camera survive the switch. */}
-        <div className={!isDesktop && open ? 'hidden' : 'relative min-w-0 flex-1'} data-testid="graph-view-3d">
+        {/* The viewer is hidden, never unmounted, while Inside has the stage: its scene and camera survive the switch. */}
+        {/* `isolate`: the viewer's own layers, such as its rendering veil, stay inside it and never cover a graph that fills the window. */}
+        <div className={alone ? 'hidden' : 'relative isolate min-w-0 flex-1'} data-testid="graph-view-3d">
           {children}
         </div>
         {open && (
           <div
-            className={isDesktop ? 'min-w-[320px] max-w-[720px] basis-[45%] border-l border-border' : 'min-w-0 flex-1'}
+            className={alone ? 'min-w-0 flex-1' : 'min-w-[320px] max-w-[720px] basis-[45%] border-l border-border'}
             data-testid="graph-view-inside"
           >
             <InsidePanel
@@ -138,6 +149,12 @@ export default function GraphViewFrame({ children, available, slug, mode, isDesk
               values={values}
               labelOf={labelOf}
               activeParamId={activeParamId}
+              partIds={partIds}
+              partLabel={partLabel}
+              unit={unit}
+              expanded={expanded}
+              onExpandedChange={isDesktop ? setExpanded : undefined}
+              onPartsFocus={onPartsFocus}
             />
           </div>
         )}

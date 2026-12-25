@@ -479,7 +479,7 @@ export function findCycles(nodes: GraphNode[]): string[][] {
   return cycles
 }
 
-function dependenciesOf(node: GraphNode): string[] {
+export function dependenciesOf(node: GraphNode): string[] {
   return Object.values(node.inputs ?? {})
 }
 
@@ -618,6 +618,24 @@ export function setNodePosition(doc: GraphDoc, nodeId: string, position: NodePos
   }
 }
 
+/** Keep every node where it is drawn now, so moving one leaves the others alone. */
+export function freezePositions(doc: GraphDoc, positions: Map<string, NodePosition>): GraphDoc {
+  return [...positions].reduce((next, [id, at]) => setNodePosition(next, id, at), doc)
+}
+
+/** Forget every stored place, so the graph is laid out from its wires again. */
+export function clearPositions(doc: GraphDoc): GraphDoc {
+  return {
+    ...doc,
+    nodes: doc.nodes.map((n) => {
+      if (!n.meta || !('position' in n.meta)) return n
+      const { position: _position, ...meta } = n.meta
+      const { meta: _meta, ...node } = n
+      return Object.keys(meta).length > 0 ? { ...node, meta } : node
+    }),
+  }
+}
+
 /** The stored editor position of a node, if it has a valid one. */
 export function nodePosition(node: GraphNode): NodePosition | null {
   const pos = node.meta?.position as Partial<NodePosition> | undefined
@@ -650,6 +668,24 @@ export function connectionProblem(doc: GraphDoc, targetId: string, socket: strin
     if (other) return `Profile "${sourceId}" already feeds "${other.id}"; a profile can feed one node — duplicate the profile node`
   }
   return null
+}
+
+export type ConnectionRefusal =
+  | { reason: 'kind'; needed: string; given: string }
+  | { reason: 'loop' }
+  | { reason: 'outline_used'; other: string }
+
+/** The same rules as `connectionProblem`, as facts an interface can put in the visitor's language. */
+export function connectionRefusal(doc: GraphDoc, targetId: string, socket: string, sourceId: string): ConnectionRefusal | null {
+  if (connectionProblem(doc, targetId, socket, sourceId) === null) return null
+  const typeOf = (id: string) => NODE_TYPES[doc.nodes.find((n) => n.id === id)?.type ?? '']
+  const needed = typeOf(targetId)?.inputs[socket]
+  const given = typeOf(sourceId)?.output
+  if (needed === undefined || given === undefined) return null
+  if (needed !== given) return { reason: 'kind', needed, given }
+  if (wouldCycle(doc.nodes, sourceId, targetId)) return { reason: 'loop' }
+  const other = doc.nodes.find((n) => n.id !== targetId && Object.values(n.inputs ?? {}).includes(sourceId))
+  return other ? { reason: 'outline_used', other: other.id } : null
 }
 
 /** Connect source → target.socket, refusing a connection that would loop. */

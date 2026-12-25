@@ -1,0 +1,80 @@
+import { describe, it, expect, vi } from 'vitest'
+import { READABLE, keepNodeFocus, openingView, panInto } from './flowSettings'
+
+const card = (x, y) => ({ x, y, width: 200, height: 50 })
+const SIZE = { width: 600, height: 400 }
+/** Where a card lands on the canvas under a view. */
+const seen = (view, c) => ({
+  left: c.x * view.zoom + view.x, top: c.y * view.zoom + view.y,
+  right: (c.x + c.width) * view.zoom + view.x, bottom: (c.y + c.height) * view.zoom + view.y,
+})
+const inSight = (view, c, size = SIZE) => {
+  const s = seen(view, c)
+  return s.left >= 0 && s.top >= 0 && s.right <= size.width && s.bottom <= size.height
+}
+
+describe('keepNodeFocus', () => {
+  it('gives the focus back to the node Escape was pressed on, and to nothing else', () => {
+    vi.stubGlobal('requestAnimationFrame', (run) => { run(); return 1 })
+    const node = document.createElement('div')
+    node.className = 'react-flow__node'
+    node.tabIndex = 0
+    const field = node.appendChild(document.createElement('input'))
+    document.body.append(node)
+    keepNodeFocus({ key: 'Enter', target: node })
+    keepNodeFocus({ key: 'Escape', target: field })
+    expect(node).not.toHaveFocus()
+    keepNodeFocus({ key: 'Escape', target: node })
+    expect(node).toHaveFocus()
+    node.remove()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('openingView', () => {
+  it('shows a small graph whole, in the middle, never enlarged', () => {
+    const view = openingView(SIZE, [card(0, 0), card(0, 100)], [])
+    expect(view).toEqual({ x: 200, y: 125, zoom: 1 })
+  })
+
+  it('opens a large graph on the part on screen, readable', () => {
+    const part = [card(2000, 300), card(2000, 400)]
+    const view = openingView(SIZE, [card(0, 0), ...part], part, part[1])
+    expect(view.zoom).toBeGreaterThanOrEqual(READABLE)
+    for (const c of part) expect(inSight(view, c)).toBe(true)
+  })
+
+  it('puts the finished end at the foot when even the part is too large', () => {
+    const part = Array.from({ length: 12 }, (_, i) => card(0, i * 90))
+    const view = openingView(SIZE, part, part, part[11])
+    expect(view.zoom).toBe(READABLE)
+    expect(inSight(view, part[11])).toBe(true)
+    expect(inSight(view, part[0])).toBe(false)
+  })
+})
+
+describe('panInto', () => {
+  const still = { x: 0, y: 0, zoom: 1 }
+  it('does not move for a card already in sight', () => {
+    expect(panInto(still, SIZE, [card(50, 50)])).toEqual(still)
+  })
+
+  it('moves only the way it has to', () => {
+    const view = panInto(still, SIZE, [card(50, 500)])
+    expect(view.x).toBe(0)
+    expect(inSight(view, card(50, 500))).toBe(true)
+  })
+
+  it('makes a view too small to read readable', () => {
+    const view = panInto({ x: 0, y: 0, zoom: 0.3 }, SIZE, [card(900, 900)])
+    expect(view.zoom).toBe(READABLE)
+    expect(inSight(view, card(900, 900))).toBe(true)
+  })
+
+  it('drops the least important cards before it lets the text get too small', () => {
+    const view = panInto(still, SIZE, [card(0, 1000), card(0, 1100), card(5000, 0)])
+    expect(view.zoom).toBeGreaterThanOrEqual(READABLE)
+    expect(inSight(view, card(0, 1000))).toBe(true)
+    expect(inSight(view, card(0, 1100))).toBe(true)
+  })
+})

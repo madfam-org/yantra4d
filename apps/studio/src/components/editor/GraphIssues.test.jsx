@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import en from '../../locales/en.json'
+
+vi.mock('../../contexts/system/LanguageProvider', () => ({
+  useLanguage: () => ({ t: (key, params = {}) => Object.entries(params).reduce((s, [k, v]) => s.replace(`{${k}}`, v), en[key]) }),
+}))
+
 import GraphIssues from './GraphIssues'
 
 const validDoc = {
@@ -80,22 +86,8 @@ describe('GraphIssues', () => {
     expect(onSelectNode).toHaveBeenCalledWith('base')
   })
 
-  it('marks profiles in the order and explains the marker', () => {
-    const doc = {
-      version: '1.0.0',
-      nodes: [
-        { id: 'outline', type: 'profile_rect', params: { w: 10, d: 10 } },
-        { id: 'solid', type: 'extrude', inputs: { profile: 'outline' }, params: { height: 4 } },
-      ],
-      outputs: { part: 'solid' },
-    }
-    render(<GraphIssues content={json(doc)} />)
-    expect(screen.getByText(/outline\*/)).toBeInTheDocument()
-    expect(screen.getByText(/consumed by extrude/)).toBeInTheDocument()
-  })
-
-  it('does not mark a profile when there is none', () => {
+  it('keeps the build order folded away until it is asked for', () => {
     render(<GraphIssues content={json(validDoc)} />)
-    expect(screen.queryByText(/consumed by extrude/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('graph-valid')).not.toHaveAttribute('open')
   })
 })

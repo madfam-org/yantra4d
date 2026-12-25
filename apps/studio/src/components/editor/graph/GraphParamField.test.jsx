@@ -32,7 +32,7 @@ function setup(props = {}) {
   const all = {
     nodeId: 'body', name: 'w', spec: FLOAT, value: undefined, boundTo: null,
     bindable: [{ id: 'width' }, { id: 'depth' }], bindBlockedReason: null,
-    checkExpression, manifestIds: ['width', 'wall', 'height'], ...handlers, ...props,
+    checkExpression, settings: [{ id: 'width', label: 'Width' }, { id: 'wall' }, { id: 'height' }], ...handlers, ...props,
   }
   const utils = render(<GraphParamField {...all} />)
   return { ...handlers, ...utils, props: all }
@@ -74,10 +74,21 @@ describe('GraphParamField literals', () => {
     expect(onLiteral).toHaveBeenCalledWith('x')
   })
 
-  it('edits a selector as text', () => {
+  it('picks edges in words, and takes any other selector as text', () => {
     const { onLiteral } = setup({ name: 'edges', spec: SELECTOR, value: '' })
-    fireEvent.change(screen.getByLabelText('graph.param_value(edges)'), { target: { value: '|Z' } })
-    expect(onLiteral).toHaveBeenCalledWith('|Z')
+    const picker = screen.getByLabelText('graph.param_value(edges)')
+    expect([...picker.options].map((o) => o.textContent)).toContain('graph.edges.upright')
+    fireEvent.change(picker, { target: { value: '|Z' } })
+    expect(onLiteral).toHaveBeenLastCalledWith('|Z')
+    fireEvent.change(picker, { target: { value: [...picker.options].at(-1).value } })
+    expect(onLiteral).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '|X' } })
+    expect(onLiteral).toHaveBeenLastCalledWith('|X')
+  })
+
+  it('opens the text box for a selector it has no words for', () => {
+    setup({ name: 'edges', spec: SELECTOR, value: '>Z and |X' })
+    expect(screen.getByRole('textbox')).toHaveValue('>Z and |X')
   })
 
   it('edits a kind it does not know as JSON, committed only when it parses', () => {
@@ -178,6 +189,8 @@ describe('GraphParamField expressions', () => {
   it('shows what the expression evaluates to', () => {
     setup({ value: { expr: 'width / 2' } })
     expect(screen.getByText('= 20')).toBeInTheDocument()
+    // …and which settings it reads, by the names on their sliders.
+    expect(screen.getByText('inside.source_reads(Width)')).toBeInTheDocument()
   })
 
   it('sends every keystroke so the validator runs live', () => {

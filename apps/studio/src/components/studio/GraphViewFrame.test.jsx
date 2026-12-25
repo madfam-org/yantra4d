@@ -14,6 +14,7 @@ vi.mock('./InsidePanel', () => ({
       data-bindings={JSON.stringify(props.bindings)}
     >
       <button type="button" onClick={props.onRetry}>retry</button>
+      {props.onExpandedChange && <button type="button" onClick={() => props.onExpandedChange(!props.expanded)}>expand</button>}
     </div>
   ),
 }))
@@ -69,6 +70,17 @@ describe('GraphViewFrame on desktop', () => {
     expect(screen.getByTestId('graph-view-3d')).not.toHaveClass('hidden')
     await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
     expect(fetchModeGraph).toHaveBeenCalledWith('flange-plate', 'flange', expect.any(AbortSignal))
+  })
+
+  it('gives the graph the whole stage and back, keeping the viewer mounted', () => {
+    render(<Frame />)
+    const viewer = screen.getByTestId('viewer-stub')
+    fireEvent.click(screen.getByTestId('inside-toggle'))
+    fireEvent.click(screen.getByText('expand'))
+    expect(screen.getByTestId('graph-view-3d')).toHaveClass('hidden')
+    expect(screen.getByTestId('viewer-stub')).toBe(viewer)
+    fireEvent.click(screen.getByText('expand'))
+    expect(screen.getByTestId('graph-view-3d')).not.toHaveClass('hidden')
   })
 
   it('remembers that it was open', () => {

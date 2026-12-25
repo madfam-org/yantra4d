@@ -45,7 +45,7 @@ vi.mock('../../contexts/system/ThemeProvider', () => ({
 }))
 
 vi.mock('../../contexts/system/LanguageProvider', () => ({
-  useLanguage: () => ({ t: (key) => key }),
+  useLanguage: () => ({ t: (key, vars) => (vars?.path ? `${key} ${vars.path}` : key) }),
 }))
 
 // The graph save path is covered by ScadEditor.graph.test.jsx.
@@ -88,7 +88,7 @@ describe('ScadEditor', () => {
   it('shows loading state initially', () => {
     mockListFiles.mockImplementation(() => new Promise(() => { }))
     render(<ScadEditor {...defaultProps} />)
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText('ui.loading')).toBeInTheDocument()
   })
 
   it('displays file list after loading', async () => {
@@ -102,7 +102,7 @@ describe('ScadEditor', () => {
   it('shows empty editor state when no file selected', async () => {
     render(<ScadEditor {...defaultProps} />)
     await waitFor(() => {
-      expect(screen.getByText('Select a file to edit')).toBeInTheDocument()
+      expect(screen.getByText('editor.select_file')).toBeInTheDocument()
     })
   })
 
@@ -147,15 +147,15 @@ describe('ScadEditor', () => {
   it('has file tree with accessible listbox role', async () => {
     render(<ScadEditor {...defaultProps} />)
     await waitFor(() => {
-      expect(screen.getByRole('listbox', { name: 'Project files' })).toBeInTheDocument()
+      expect(screen.getByRole('listbox', { name: 'editor.files_label' })).toBeInTheDocument()
     })
   })
 
   it('shows Files header and new file button', async () => {
     render(<ScadEditor {...defaultProps} />)
     await waitFor(() => {
-      expect(screen.getByText('Files')).toBeInTheDocument()
-      expect(screen.getByTitle('New file')).toBeInTheDocument()
+      expect(screen.getByText('editor.files')).toBeInTheDocument()
+      expect(screen.getByTitle('editor.new_file')).toBeInTheDocument()
     })
   })
 
@@ -163,9 +163,9 @@ describe('ScadEditor', () => {
     mockListFiles.mockRejectedValue(new Error('Test error'))
     render(<ScadEditor {...defaultProps} />)
     await waitFor(() => {
-      expect(screen.getByText('dismiss')).toBeInTheDocument()
+      expect(screen.getByText('graph.dismiss')).toBeInTheDocument()
     })
-    fireEvent.click(screen.getByText('dismiss'))
+    fireEvent.click(screen.getByText('graph.dismiss'))
     expect(screen.queryByText('Test error')).not.toBeInTheDocument()
   })
 
@@ -312,7 +312,7 @@ describe('ScadEditor', () => {
 
     // Dirty dot should appear
     await waitFor(() => {
-      expect(screen.getByTitle('Unsaved changes')).toBeInTheDocument()
+      expect(screen.getByTitle('editor.unsaved')).toBeInTheDocument()
     })
   })
 
@@ -328,7 +328,7 @@ describe('ScadEditor', () => {
     fireEvent.change(screen.getByTestId('monaco-editor'), {
       target: { value: 'modified' },
     })
-    await waitFor(() => expect(screen.getByTitle('Unsaved changes')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTitle('editor.unsaved')).toBeInTheDocument())
 
     // Save via Ctrl+S
     fireEvent.keyDown(window, { key: 's', ctrlKey: true })
@@ -405,7 +405,7 @@ describe('ScadEditor', () => {
     render(<ScadEditor {...defaultProps} />)
     await screen.findByText('main.scad')
 
-    fireEvent.click(screen.getByTitle('New file'))
+    fireEvent.click(screen.getByTitle('editor.new_file'))
     const input = await screen.findByRole('textbox')
     fireEvent.change(input, { target: { value: 'bracket' } })
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -418,7 +418,7 @@ describe('ScadEditor', () => {
     render(<ScadEditor {...defaultProps} />)
     await screen.findByText('main.scad')
 
-    fireEvent.click(screen.getByTitle('New file'))
+    fireEvent.click(screen.getByTitle('editor.new_file'))
     const input = await screen.findByRole('textbox')
     fireEvent.change(input, { target: { value: 'lid.scad' } })
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -430,7 +430,7 @@ describe('ScadEditor', () => {
     render(<ScadEditor {...defaultProps} />)
     await screen.findByText('main.scad')
 
-    fireEvent.click(screen.getByTitle('New file'))
+    fireEvent.click(screen.getByTitle('editor.new_file'))
     const input = await screen.findByRole('textbox')
     fireEvent.keyDown(input, { key: 'Enter' })
 
@@ -442,7 +442,7 @@ describe('ScadEditor', () => {
     render(<ScadEditor {...defaultProps} />)
     await screen.findByText('main.scad')
 
-    fireEvent.click(screen.getAllByTitle('Delete file')[0])
+    fireEvent.click(screen.getAllByTitle(/^editor\.delete_file/)[0])
     expect(confirmSpy).toHaveBeenCalled()
     expect(mockDeleteFile).not.toHaveBeenCalled()
     confirmSpy.mockRestore()
@@ -454,7 +454,7 @@ describe('ScadEditor', () => {
     render(<ScadEditor {...defaultProps} />)
     await screen.findByText('main.scad')
 
-    fireEvent.click(screen.getAllByTitle('Delete file')[0])
+    fireEvent.click(screen.getAllByTitle(/^editor\.delete_file/)[0])
     await waitFor(() => expect(mockDeleteFile).toHaveBeenCalled())
     confirmSpy.mockRestore()
   })

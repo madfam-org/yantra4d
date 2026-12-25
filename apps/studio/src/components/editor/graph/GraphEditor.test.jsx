@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, createEvent } from '@testing-library/react'
 import { useState } from 'react'
 
@@ -6,7 +6,17 @@ import { useState } from 'react'
 // This stand-in renders the node cards through the editor's own nodeTypes and
 // keeps the latest props, so a test can fire exactly what React Flow would:
 // a connection, a deletion, a drag stop.
-const rf = vi.hoisted(() => ({ props: null }))
+const rf = vi.hoisted(() => ({
+  props: null,
+  flow: {
+    screenToFlowPosition: (p) => ({ x: p.x, y: p.y }),
+    getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+    setViewport: () => Promise.resolve(true),
+    fitView: () => Promise.resolve(true),
+    zoomIn: () => Promise.resolve(true),
+    zoomOut: () => Promise.resolve(true),
+  },
+}))
 vi.mock('@xyflow/react', () => ({
   ReactFlow: (props) => {
     rf.props = props
@@ -26,21 +36,26 @@ vi.mock('@xyflow/react', () => ({
     )
   },
   ReactFlowProvider: ({ children }) => children,
-  useReactFlow: () => ({ screenToFlowPosition: (p) => ({ x: p.x, y: p.y }) }),
+  useReactFlow: () => rf.flow,
   applyNodeChanges: (_changes, nodes) => nodes,
   Handle: ({ type, id }) => <span data-testid={`handle-${type}-${id}`} />,
-  Position: { Left: 'left', Right: 'right' },
+  Position: { Left: 'left', Right: 'right', Top: 'top', Bottom: 'bottom' },
   Background: () => null,
   Controls: () => null,
   MiniMap: () => null,
 }))
 vi.mock('@xyflow/react/dist/style.css', () => ({}))
+// One object, as the provider gives: a `t` that changes on every render would redraw the canvas for ever.
+const lang = vi.hoisted(() => ({
+  t: (key, params) => (params ? `${key}(${Object.values(params).join(',')})` : key),
+}))
 vi.mock('../../../contexts/system/LanguageProvider', () => ({
-  useLanguage: () => ({
-    t: (key, params) => (params ? `${key}(${Object.values(params).join(',')})` : key),
-  }),
+  useLanguage: () => lang,
 }))
 vi.mock('../../../contexts/system/ThemeProvider', () => ({ useTheme: () => ({ theme: 'dark' }) }))
+
+const viewport = vi.hoisted(() => ({ phone: false }))
+vi.mock('../../../hooks/system/useMediaQuery', () => ({ useIsMobile: () => viewport.phone }))
 
 const GraphEditor = (await import('./GraphEditor')).default
 
@@ -105,15 +120,19 @@ describe('GraphEditor canvas', () => {
     expect(screen.getByTestId('rf').dataset.edges.split('|').sort()).toEqual([
       'bore->drilled.b', 'outline->plate.profile', 'plate->drilled.a',
     ])
-    // the part a node outputs and the params a manifest parameter drives are on the card
-    expect(screen.getByTestId('graph-node-drilled')).toHaveTextContent('▸ flange')
-    expect(screen.getByTestId('graph-node-outline')).toHaveTextContent('⇠ r')
+    // the part a node is, and that a setting drives it, are on the card
+    expect(screen.getByTestId('graph-node-drilled')).toHaveTextContent('inside.produces(flange)')
+    expect(screen.getByTestId('graph-adjustable-outline')).toBeInTheDocument()
+    expect(screen.queryByTestId('graph-adjustable-bore')).not.toBeInTheDocument()
   })
 
-  it('lays out by dependency depth when nothing is stored', () => {
+  it('lays out from top to bottom when nothing is stored', () => {
     render(<Harness />)
-    expect(Number(screen.getByTestId('rf-node-outline').dataset.x)).toBe(0)
-    expect(Number(screen.getByTestId('rf-node-drilled').dataset.x)).toBeGreaterThan(Number(screen.getByTestId('rf-node-plate').dataset.x))
+    const at = (id) => screen.getByTestId(`rf-node-${id}`).dataset
+    expect(Number(at('plate').x)).toBe(Number(at('drilled').x))
+    expect(Number(at('outline').y)).toBeLessThan(Number(at('plate').y))
+    expect(Number(at('plate').y)).toBeLessThan(Number(at('drilled').y))
+    expect(Number(at('bore').x)).toBeGreaterThan(Number(at('drilled').x))
   })
 
   it('marks a node the validator found a problem on, and the socket', () => {
@@ -158,7 +177,7 @@ describe('GraphEditor canvas', () => {
 })
 
 describe('GraphEditor edits', () => {
-  it('adds a node from the palette below the others and selects it', () => {
+  it('adds a node from the palette and selects it, leaving the layout to the wires', () => {
     const spy = vi.fn()
     render(<Harness spy={spy} />)
     fireEvent.click(screen.getByRole('button', { name: /graph.palette/ }))
@@ -166,7 +185,7 @@ describe('GraphEditor edits', () => {
     const doc = lastDoc(spy)
     const added = doc.nodes.find((n) => n.id === 'sphere_1')
     expect(added).toMatchObject({ type: 'sphere', params: { r: expect.any(Number) } })
-    expect(added.meta.position.y).toBeGreaterThan(0)
+    expect(added.meta?.position).toBeUndefined()
     expect(lastOpts(spy)).toEqual({ layoutOnly: false })
     expect(screen.getByTestId('graph-inspector')).toHaveTextContent('sphere_1')
   })
@@ -210,8 +229,8 @@ describe('GraphEditor edits', () => {
 
     act(() => rf.props.onConnect(wrongType))
     expect(spy).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent(/needs a solid/)
-    fireEvent.click(screen.getByText('graph.dismiss'))
+    expect(screen.getByRole('alert')).toHaveTextContent('graph.refused_kind(b,graph.kind.solid,Outline,graph.kind.profile)')
+    fireEvent.click(screen.getByRole('button', { name: 'graph.dismiss' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     act(() => rf.props.onConnect(valid))
@@ -252,6 +271,11 @@ describe('GraphEditor edits', () => {
     render(<Harness spy={spy} />)
     act(() => rf.props.onNodeDragStop({}, { id: 'bore' }, [{ id: 'bore', position: { x: 512.4, y: 77.7 } }]))
     expect(lastDoc(spy).nodes[2].meta).toEqual({ position: { x: 512, y: 78 } })
+    // Every other card is kept where it was drawn, so nothing jumps.
+    expect(lastDoc(spy).nodes.every((n) => n.meta?.position)).toBe(true)
+    expect(lastOpts(spy)).toEqual({ layoutOnly: true })
+    fireEvent.click(screen.getByRole('button', { name: 'graph.tidy' }))
+    expect(lastDoc(spy).nodes.some((n) => n.meta?.position)).toBe(false)
     expect(lastOpts(spy)).toEqual({ layoutOnly: true })
   })
 
@@ -278,6 +302,148 @@ describe('GraphEditor edits', () => {
     expect(screen.queryByTestId('graph-inspector')).not.toBeInTheDocument()
     selectNode('bore')
     act(() => rf.props.onPaneClick())
+    expect(screen.getByText('graph.select_hint')).toBeInTheDocument()
+  })
+})
+
+describe('GraphEditor: wires let go somewhere else than on a dot', () => {
+  const from = { nodeId: 'bore', id: 'out', type: 'source' }
+  const drop = (id) => {
+    document.elementFromPoint = () => ({ closest: () => (id ? { dataset: { id } } : null) })
+    act(() => rf.props.onConnectEnd({ clientX: 1, clientY: 1 }, { isValid: null, fromHandle: from, toHandle: null }))
+  }
+
+  it('takes the first free socket of the card it was let go on', () => {
+    const spy = vi.fn()
+    const loose = structuredClone(FLANGE)
+    delete loose.nodes[3].inputs.b
+    render(<Harness initial={loose} spy={spy} />)
+    drop('drilled')
+    expect(lastDoc(spy).nodes[3].inputs).toEqual({ a: 'plate', b: 'bore' })
+  })
+
+  it('never replaces an input by guessing', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    drop('drilled')
+    expect(spy).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('graph.refused_full(Drilled)')
+  })
+
+  it('says why when that card cannot take it, and nothing when let go on empty canvas', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    drop('plate')
+    expect(screen.getByRole('alert')).toHaveTextContent('graph.refused_kind(profile,graph.kind.profile,Bore,graph.kind.solid)')
+    drop(null)
+    expect(spy).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphEditor: adding to what is selected', () => {
+  const openPalette = () => fireEvent.click(screen.getByRole('button', { name: /graph.palette/ }))
+
+  it('puts a one-shape operation on the selected shape, and hands it the finished part', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    selectNode('drilled')
+    openPalette()
+    fireEvent.click(screen.getByTestId('graph-palette-fillet'))
+    const doc = lastDoc(spy)
+    expect(doc.nodes.find((n) => n.type === 'fillet').inputs).toEqual({ shape: 'drilled' })
+    expect(doc.outputs).toEqual({ flange: 'fillet_1' })
+  })
+
+  it('leaves a two-shape operation for the author to connect', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    selectNode('drilled')
+    openPalette()
+    fireEvent.click(screen.getByTestId('graph-palette-cut'))
+    expect(lastDoc(spy).nodes.find((n) => n.id === 'cut_1').inputs ?? {}).toEqual({})
+    expect(lastDoc(spy).outputs).toEqual({ flange: 'drilled' })
+  })
+})
+
+describe('GraphEditor: undo', () => {
+  it('takes an edit back with the button and puts it back with the keyboard', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    expect(screen.getByRole('button', { name: 'graph.undo' })).toBeDisabled()
+    act(() => rf.props.onNodesDelete([{ id: 'bore' }]))
+    fireEvent.click(screen.getByRole('button', { name: 'graph.undo' }))
+    expect(lastDoc(spy)).toEqual(FLANGE)
+    fireEvent.keyDown(screen.getByTestId('graph-canvas'), { key: 'z', metaKey: true, shiftKey: true })
+    expect(lastDoc(spy).nodes.map((n) => n.id)).not.toContain('bore')
+    fireEvent.keyDown(screen.getByTestId('graph-canvas'), { key: 'z', ctrlKey: true })
+    expect(lastDoc(spy)).toEqual(FLANGE)
+  })
+
+  it('brings back the bindings a deletion dropped', () => {
+    const spy = vi.fn()
+    function Bound() {
+      const [bindings, setBindings] = useState({ plate_radius: ['outline.r'] })
+      return <Harness spy={(c, o) => { spy(c, o); if (o.bindings) setBindings(o.bindings) }} bindings={bindings} />
+    }
+    render(<Bound />)
+    act(() => rf.props.onNodesDelete([{ id: 'outline' }]))
+    expect(lastOpts(spy).bindings).toEqual({})
+    fireEvent.click(screen.getByRole('button', { name: 'graph.undo' }))
+    expect(lastOpts(spy).bindings).toEqual({ plate_radius: ['outline.r'] })
+  })
+
+  it('leaves Cmd+Z in a text field to the field', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    act(() => rf.props.onNodesDelete([{ id: 'bore' }]))
+    selectNode('drilled')
+    fireEvent.keyDown(screen.getByLabelText('graph.output_part_id'), { key: 'z', metaKey: true })
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('GraphEditor: filling the window', () => {
+  it('becomes a dialog, and Escape on the canvas brings it back', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'graph.expand' }))
+    expect(screen.getByRole('dialog', { name: 'flange.graph.json' })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByTestId('graph-canvas'), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the list of problems in sight, and a problem leads to its node', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'graph.expand' }))
+    expect(screen.queryByText(/^graph\.problems/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'graph.palette' }))
+    fireEvent.click(screen.getByTestId('graph-palette-cut'))
+    fireEvent.click(screen.getByRole('button', { name: 'inside.close_details' }))
+    expect(screen.queryByTestId('graph-inspector')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'cut_1.a:' }))
+    expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
+  })
+})
+
+describe('GraphEditor on a phone', () => {
+  beforeEach(() => { viewport.phone = true })
+  afterEach(() => { viewport.phone = false })
+
+  it('opens in the whole window, holding the focus, and can go back to the sheet', () => {
+    render(<Harness />)
+    expect(screen.getByRole('dialog', { name: 'flange.graph.json' })).toBeInTheDocument()
+    expect(screen.getByTestId('graph-canvas')).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'graph.collapse' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('puts the details under the canvas and lets them be closed', () => {
+    render(<Harness />)
+    selectNode('bore')
+    const details = screen.getByTestId('graph-inspector')
+    expect(details.parentElement.className).toContain('border-t')
+    expect(details.parentElement.className).not.toContain('w-96')
+    fireEvent.click(screen.getByRole('button', { name: 'inside.close_details' }))
+    expect(screen.queryByTestId('graph-inspector')).not.toBeInTheDocument()
     expect(screen.getByText('graph.select_hint')).toBeInTheDocument()
   })
 })

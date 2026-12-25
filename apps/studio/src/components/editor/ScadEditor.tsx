@@ -27,6 +27,7 @@ import { useGraphPersistence } from '../../hooks/editor/useGraphPersistence'
 import { useProjectMeta } from '../../hooks/project/useProjectMeta'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { validateGraph } from '../../lib/graph/graphDocument'
+import { settingLabel } from './graph/nodeWords'
 import { bindableParameters, bindingChanges, bindingConflicts, bindingsFromManifest } from '../../lib/graph/graphBindings'
 import type { BindingMap } from '../../lib/graph/graphBindings'
 import type { ManifestParameterLike } from '../../lib/graph/graphExpressions'
@@ -53,6 +54,8 @@ interface ScadEditorProps {
   slug: string
   handleGenerate: (forceRender?: boolean) => void
   manifest: Record<string, unknown>
+  /** The mode on screen: a graph with several parts opens on the ones this mode builds. */
+  mode?: string
   /** Opens the fork dialog — how a commons cartridge becomes something this editor may save. */
   onForkRequest?: () => void
 }
@@ -70,9 +73,9 @@ function isSavableGraph(content: string, bindings: BindingMap = {}): boolean {
   }
 }
 
-export default function ScadEditor({ slug, handleGenerate, manifest, onForkRequest }: ScadEditorProps) {
+export default function ScadEditor({ slug, handleGenerate, manifest, mode, onForkRequest }: ScadEditorProps) {
   const { theme } = useTheme()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [files, setFiles] = useState<FileEntry[]>([])
   const [openTabs, setOpenTabs] = useState<OpenTab[]>([])
   const [activeTab, setActiveTab] = useState<string | null>(null)
@@ -114,6 +117,14 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
     () => ((manifest?.parts as Array<{ id?: unknown }> | undefined) ?? []).map((p) => p?.id).filter((id): id is string => typeof id === 'string'),
     [manifest],
   )
+  const shownParts = useMemo(
+    () => (manifest?.modes as Array<{ id?: string; parts?: string[] }> | undefined)?.find((m) => m?.id === mode)?.parts ?? [],
+    [manifest, mode],
+  )
+  const partLabel = useCallback((id: string) => {
+    const part = (manifest?.parts as Array<{ id: string }> | undefined)?.find((p) => p?.id === id)
+    return part ? settingLabel(part, language) : id
+  }, [manifest, language])
   const bindable = useMemo(() => bindableParameters(manifestParameters), [manifestParameters])
   const manifestBindings = useMemo(() => bindingsFromManifest(manifestParameters), [manifestParameters])
   const [bindingState, setBindingState] = useState<{ source: BindingMap; saved: BindingMap; draft: BindingMap }>(
@@ -249,7 +260,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
 
   const handleDeleteFile = useCallback(async (path: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
-    if (!confirm(`Delete ${path}?`)) return
+    if (!confirm(t('editor.delete_confirm', { path }))) return
     try {
       await deleteFile(slug, path)
       closeTab(path)
@@ -258,13 +269,14 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
     } catch (err) {
       setError((err as Error).message)
     }
-  }, [slug, closeTab])
+  }, [slug, closeTab, t])
 
   const activeContent = openTabs.find(t => t.path === activeTab)?.content || ''
   // Graph documents are JSON, not OpenSCAD — highlight them as such and run the
   // transpiler's validation rules against the buffer as the author types.
   const isGraphFile = (activeTab ?? '').endsWith('.graph.json')
-  const [graphView, setGraphView] = useState(false)
+  // A graph opens as the graph it is; its text is one button away.
+  const [graphView, setGraphView] = useState(true)
   const showCanvas = isGraphFile && graphView
   const [graphSelection, setGraphSelection] = useState<string | null>(null)
 
@@ -328,25 +340,26 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
       {error && (
         <div className="px-3 py-1.5 text-xs bg-destructive/15 text-destructive-readable">
           {error}
-          <button type="button" onClick={() => setError(null)} className="ml-2 underline">dismiss</button>
+          <button type="button" onClick={() => setError(null)} className="ml-2 min-h-[44px] underline underline-offset-4 md:min-h-0">{t('graph.dismiss')}</button>
         </div>
       )}
 
       {/* File tree */}
       <div className="flex-none border-b border-border">
-        <div className="flex items-center justify-between px-3 py-1.5">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Files</span>
-          <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] md:h-6 md:w-6 md:min-h-0 md:min-w-0" onClick={() => { setNewFileName(''); setShowNewFileDialog(true) }} title="New file">
+        {/* On a phone the sheet keeps its own close button in this corner. */}
+        <div className="flex items-center justify-between py-1.5 pl-3 pr-14 md:pr-3">
+          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('editor.files')}</span>
+          <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] md:h-6 md:w-6 md:min-h-0 md:min-w-0" onClick={() => { setNewFileName(''); setShowNewFileDialog(true) }} title={t('editor.new_file')}>
             <Plus className="h-3.5 w-3.5" />
-            <span className="sr-only">New file</span>
+            <span className="sr-only">{t('editor.new_file')}</span>
           </Button>
         </div>
         {loading ? (
           <div className="px-3 py-2 text-xs text-muted-foreground flex items-center gap-1">
-            <Loader2 className="h-3 w-3 animate-spin" /> Loading...
+            <Loader2 className="h-3 w-3 animate-spin" /> {t('ui.loading')}
           </div>
         ) : (
-          <ul className="max-h-40 overflow-y-auto text-xs" role="listbox" aria-label="Project files">
+          <ul className="max-h-40 overflow-y-auto text-xs" role="listbox" aria-label={t('editor.files_label')}>
             {files.map(f => (
               <li key={f.path} role="option" aria-selected={activeTab === f.path}>
                 <div
@@ -362,10 +375,10 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
                     type="button"
                     className="opacity-100 md:opacity-0 md:group-hover:opacity-100 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-destructive-readable focus-visible:opacity-100"
                     onClick={(e: React.MouseEvent<HTMLButtonElement>) => handleDeleteFile(f.path, e)}
-                    title="Delete file"
+                    title={t('editor.delete_file', { path: f.path })}
                   >
                     <X className="h-3 w-3" />
-                    <span className="sr-only">Delete {f.path}</span>
+                    <span className="sr-only">{t('editor.delete_file', { path: f.path })}</span>
                   </button>
                 </div>
               </li>
@@ -377,25 +390,25 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
       {/* Tabs */}
       {openTabs.length > 0 && (
         <div className="flex-none flex items-center border-b border-border overflow-x-auto" role="tablist">
-          {openTabs.map(t => (
+          {openTabs.map(tab => (
             <button
-              key={t.path}
+              key={tab.path}
               type="button"
               role="tab"
-              aria-selected={t.path === activeTab}
-              className={`flex items-center gap-1 px-3 py-1.5 text-xs border-r border-border whitespace-nowrap ${t.path === activeTab ? 'bg-background text-foreground' : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+              aria-selected={tab.path === activeTab}
+              className={`flex items-center gap-1 px-3 py-1.5 text-xs border-r border-border whitespace-nowrap ${tab.path === activeTab ? 'bg-background text-foreground' : 'bg-muted/50 text-muted-foreground hover:bg-muted'
                 }`}
-              onClick={() => setActiveTab(t.path)}
+              onClick={() => setActiveTab(tab.path)}
             >
-              {t.dirty && <span className="w-1.5 h-1.5 rounded-full bg-primary" title="Unsaved changes" />}
-              {t.path.split('/').pop()}
+              {tab.dirty && <span className="w-1.5 h-1.5 rounded-full bg-primary" title={t('editor.unsaved')} />}
+              {tab.path.split('/').pop()}
               <button
                 type="button"
                 className="ml-1 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-foreground"
-                onClick={(e: React.MouseEvent<HTMLButtonElement>) => closeTab(t.path, e)}
+                onClick={(e: React.MouseEvent<HTMLButtonElement>) => closeTab(tab.path, e)}
               >
                 <X className="h-3 w-3" />
-                <span className="sr-only">Close {t.path}</span>
+                <span className="sr-only">{t('editor.close_file', { path: tab.path })}</span>
               </button>
             </button>
           ))}
@@ -403,13 +416,29 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
         </div>
       )}
 
-      {/* AI toggle in tab bar area */}
+      {/* How to see the file (graphs only) and the AI helper, on one row */}
       {openTabs.length > 0 && (
-        <div className="flex-none flex items-center justify-end px-2 py-0.5 border-b border-border">
+        <div className="flex flex-none items-center gap-1 border-b border-border px-2 py-1">
+          {isGraphFile && (
+            <div role="group" aria-label={t('graph.view_switch')} className="flex gap-1">
+              {[false, true].map((asGraph) => (
+                <Button
+                  key={String(asGraph)}
+                  size="sm"
+                  variant={graphView === asGraph ? 'secondary' : 'ghost'}
+                  className="h-7 min-h-[44px] md:min-h-0 px-2 text-xs"
+                  onClick={() => setGraphView(asGraph)}
+                  aria-pressed={graphView === asGraph}
+                >
+                  {t(asGraph ? 'graph.view_graph' : 'graph.view_text')}
+                </Button>
+              ))}
+            </div>
+          )}
           <Button
             variant={aiOpen ? 'secondary' : 'ghost'}
             size="sm"
-            className="min-h-[44px] md:h-6 md:min-h-0 text-xs md:text-[10px] gap-1"
+            className="ml-auto min-h-[44px] md:h-7 md:min-h-0 text-xs gap-1"
             onClick={() => setAiOpen(prev => !prev)}
           >
             <Sparkles className="h-3 w-3" />
@@ -418,40 +447,19 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
         </div>
       )}
 
-      {/* Text / Graph toggle — only meaningful for node-graph documents */}
-      {isGraphFile && (
-        <div className="flex items-center gap-1 border-b border-border px-2 py-1">
-          <Button
-            size="sm"
-            variant={graphView ? 'ghost' : 'secondary'}
-            className="h-7 min-h-[44px] md:min-h-0 px-2 text-xs"
-            onClick={() => setGraphView(false)}
-            aria-pressed={!graphView}
-          >
-            Text
-          </Button>
-          <Button
-            size="sm"
-            variant={graphView ? 'secondary' : 'ghost'}
-            className="h-7 min-h-[44px] md:min-h-0 px-2 text-xs"
-            onClick={() => setGraphView(true)}
-            aria-pressed={graphView}
-          >
-            Graph
-          </Button>
-        </div>
-      )}
-
       {/* Editor */}
       <div className={showCanvas ? 'flex-1 min-h-[200px] overflow-hidden' : 'flex-1 min-h-[200px]'}>
         {showCanvas ? (
-          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading graph view…</div>}>
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t('inside.loading')}</div>}>
             <GraphEditor
+              key={activeTab}
               content={activeContent}
               fileName={(activeTab ?? 'graph.graph.json').split('/').pop() ?? 'graph.graph.json'}
               onDocumentChange={handleGraphChange}
               manifestParameters={manifestParameters}
               partIds={partIds}
+              partLabel={partLabel}
+              shownParts={shownParts}
               bindings={draftBindings}
               bindable={bindable}
               onBindingsChange={handleGraphBindingsChange}
@@ -484,7 +492,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
           />
         ) : (
           <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-            Select a file to edit
+            {t('editor.select_file')}
           </div>
         )}
       </div>
@@ -496,7 +504,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
       {/* AI Code Editor panel */}
       {aiOpen && (
         <div className="flex-none h-56 border-t border-border">
-          <Suspense fallback={<div className="flex items-center justify-center h-full text-xs text-muted-foreground">Loading AI...</div>}>
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-xs text-muted-foreground">{t('ui.loading')}</div>}>
             <AiChatPanel
               mode="code-editor"
               projectSlug={slug}
@@ -512,21 +520,22 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
       <AlertDialog open={showNewFileDialog} onOpenChange={setShowNewFileDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>New SCAD File</AlertDialogTitle>
+            <AlertDialogTitle>{t('editor.new_title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Enter a name for the new file. It will be created with a .scad extension.
+              {t('editor.new_description')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Input
             value={newFileName}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewFileName(e.target.value)}
-            placeholder="e.g. part.scad"
+            placeholder={t('editor.new_example')}
+            aria-label={t('editor.new_title')}
             onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') handleNewFileConfirm() }}
             autoFocus
           />
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => { setShowNewFileDialog(false); setNewFileName('') }}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleNewFileConfirm} disabled={!newFileName.trim()}>Create</AlertDialogAction>
+            <AlertDialogCancel onClick={() => { setShowNewFileDialog(false); setNewFileName('') }}>{t('editor.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleNewFileConfirm} disabled={!newFileName.trim()}>{t('editor.create')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -418,6 +418,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
             volumeMm3={printEstimate?.total.volumeMm3}
             boundingBox={printEstimate?.total.largestPart}
             perPartData={printEstimate?.parts}
+            targetMaterial={params?.target_material as string | undefined}
             inline
           />
         </div>
@@ -515,6 +516,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
                     volumeMm3={printEstimate?.total.volumeMm3}
                     boundingBox={printEstimate?.total.largestPart}
                     perPartData={printEstimate?.parts}
+                    targetMaterial={params?.target_material as string | undefined}
                     inline
                   />
                 </div>

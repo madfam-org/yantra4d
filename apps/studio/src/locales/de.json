@@ -145,6 +145,7 @@
   "auth.sign_in_failed": "Anmeldung fehlgeschlagen",
   "print.title": "Druckschätzung",
   "print.material": "Material",
+  "print.no_target_profile": "Für das Material des Modells gibt es keine Druckschätzung. Diese Werte gelten für {material}.",
   "print.infill": "Füllung",
   "print.time": "Zeit",
   "print.weight": "Gewicht",

@@ -162,6 +162,7 @@
   "auth.sign_in_failed": "Sign-in failed",
   "print.title": "Print Estimate",
   "print.material": "Material",
+  "print.no_target_profile": "There is no print estimate for the model's material. These figures are for {material}.",
   "print.infill": "Infill",
   "print.time": "Time",
   "print.weight": "Weight",

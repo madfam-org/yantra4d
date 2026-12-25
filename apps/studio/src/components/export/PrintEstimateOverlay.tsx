@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useManifest } from '../../contexts/project/ManifestProvider'
-import { estimatePrint, getMaterialProfiles, buildMaterialLookup, getInfillPatterns, getNozzleDiameters, fetchMaterialPricing, computeCostRange, formatPrintTime, formatPrintCost } from '../../lib/printEstimator'
+import { estimatePrint, getMaterialProfiles, profileForTargetMaterial, buildMaterialLookup, getInfillPatterns, getNozzleDiameters, fetchMaterialPricing, computeCostRange, formatPrintTime, formatPrintCost } from '../../lib/printEstimator'
 import type { CostRange, LivePricing, ManifestMaterial, PrintEstimate } from '../../lib/printEstimator'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
@@ -45,13 +45,23 @@ interface PrintEstimateOverlayProps {
   boundingBox?: BoundingBox | null
   perPartData?: Record<string, { volumeMm3: number; boundingBox: BoundingBox }>
   inline?: boolean
+  /** Slug of the material picked for the model, if any. */
+  targetMaterial?: string
 }
 
-export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartData, inline = false }: PrintEstimateOverlayProps) {
+export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartData, inline = false, targetMaterial }: PrintEstimateOverlayProps) {
   const { t, language } = useLanguage()
   const { manifest } = useManifest()
   const manifestMaterials = manifest?.materials as ManifestMaterial[] | undefined
-  const [material, setMaterial] = useState((manifest as Record<string, unknown>)?.print_estimation ? ((manifest as Record<string, unknown>).print_estimation as Record<string, unknown>)?.default_material as string || 'pla' : 'pla')
+  const defaultMaterial = ((manifest as Record<string, unknown>)?.print_estimation as Record<string, unknown> | undefined)?.default_material as string || 'pla'
+  // The estimate follows the material picked for the model. Another one can be
+  // chosen here to compare, and it holds until the model's material changes.
+  const targetProfile = targetMaterial ? profileForTargetMaterial(targetMaterial) : null
+  const [compared, setCompared] = useState<{ target?: string; material: string } | null>(null)
+  const material = compared && compared.target === targetMaterial
+    ? compared.material
+    : targetProfile ?? defaultMaterial
+  const setMaterial = (id: string) => setCompared({ target: targetMaterial, material: id })
   const [infill, setInfill] = useState((manifest as Record<string, unknown>)?.print_estimation ? ((manifest as Record<string, unknown>).print_estimation as Record<string, unknown>)?.default_infill as number ?? 0.20 : 0.20)
   const [infillPattern, setInfillPattern] = useState('grid')
   const [nozzleDiameter, setNozzleDiameter] = useState(0.4)
@@ -93,6 +103,9 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
   if (!estimate) return null
 
   const { time, filament } = estimate
+  const noTargetProfile = targetMaterial && !targetProfile
+    ? <p className="text-foreground">{t('print.no_target_profile', { material: estimate.material })}</p>
+    : null
 
   if (inline) {
     return (
@@ -112,6 +125,7 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
             ))}
           </select>
         </div>
+        {noTargetProfile}
 
         <div className="flex items-center gap-1.5 flex-wrap">
           <label htmlFor="pe-infill-inline" className="text-muted-foreground shrink-0">{t('print.infill')}:</label>
@@ -231,6 +245,7 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
           ))}
         </select>
       </div>
+      {noTargetProfile}
 
       <div className="flex items-center gap-2">
         <label htmlFor="pe-infill" className="text-muted-foreground">{t('print.infill')}:</label>

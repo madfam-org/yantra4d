@@ -5,6 +5,7 @@ import { axe, toHaveNoViolations } from 'jest-axe'
 import ProjectsView from './ProjectsView'
 import { renderWithProviders } from '../../test/render-with-providers'
 import fallbackManifest from '../../config/fallback-manifest.json'
+import en from '../../locales/en.json'
 
 expect.extend(toHaveNoViolations)
 
@@ -324,10 +325,19 @@ describe('ProjectsView (catalog search)', () => {
     renderWithProviders(<ProjectsView />)
     await waitForProjects()
     const sidebar = screen.getByRole('complementary', { name: 'Filters' })
-    // Raw capability flag "tolerance_by_material" (count 2) renders its EN label.
+    // Raw capability flag "shrinkage_compensation" (count 1) renders its EN label.
     expect(
-      within(sidebar).getByRole('button', { name: 'Adapts tolerances to material 2' }),
+      within(sidebar).getByRole('button', { name: `${en['projects.filter.material.shrinkage_compensation']} 1` }),
     ).toBeInTheDocument()
+  })
+
+  it('does not offer the tolerance filter, whose projects do not adapt', async () => {
+    mockFetch()
+    renderWithProviders(<ProjectsView />)
+    await waitForProjects()
+    const sidebar = screen.getByRole('complementary', { name: 'Filters' })
+    // The API still counts it (2, above).
+    expect(within(sidebar).queryByRole('button', { name: /Adapts tolerances to material/ })).toBeNull()
   })
 
   it('clicking a material chip refetches with material=<flag> in the URL', async () => {
@@ -337,11 +347,11 @@ describe('ProjectsView (catalog search)', () => {
 
     const sidebar = screen.getByRole('complementary', { name: 'Filters' })
     fireEvent.click(
-      within(sidebar).getByRole('button', { name: 'Adapts tolerances to material 2' }),
+      within(sidebar).getByRole('button', { name: `${en['projects.filter.material.shrinkage_compensation']} 1` }),
     )
 
     await waitFor(() => {
-      expect(searchUrls(spy).some((u) => u.includes('material=tolerance_by_material'))).toBe(true)
+      expect(searchUrls(spy).some((u) => u.includes('material=shrinkage_compensation'))).toBe(true)
     })
   })
 

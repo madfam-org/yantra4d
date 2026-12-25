@@ -145,6 +145,7 @@
   "auth.sign_in_failed": "La connexion a échoué",
   "print.title": "Estimation d'impression",
   "print.material": "Matériau",
+  "print.no_target_profile": "Il n'y a pas d'estimation d'impression pour le matériau du modèle. Ces chiffres sont pour {material}.",
   "print.infill": "Remplissage",
   "print.time": "Temps",
   "print.weight": "Poids",

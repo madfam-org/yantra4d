@@ -80,7 +80,7 @@ class TestGraphValidationOnSave:
 
     def test_unknown_node_type_is_reported(self, tmp_path):
         doc = valid_graph()
-        doc["nodes"][0]["type"] = "loft"
+        doc["nodes"][0]["type"] = "no_such_node"
         assert "unknown node type" in self._reject(tmp_path, doc).lower()
 
     def test_profile_output_is_reported(self, tmp_path):

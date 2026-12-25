@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { READABLE, keepNodeFocus, openingView, panInto } from './flowSettings'
+import { focusSoon, READABLE, keepNodeFocus, openingView, panInto } from './flowSettings'
 
 const card = (x, y) => ({ x, y, width: 200, height: 50 })
 const SIZE = { width: 600, height: 400 }
@@ -76,5 +76,32 @@ describe('panInto', () => {
     expect(view.zoom).toBeGreaterThanOrEqual(READABLE)
     expect(inSight(view, card(0, 1000))).toBe(true)
     expect(inSight(view, card(0, 1100))).toBe(true)
+  })
+})
+
+describe('focus on a node that is about to be drawn', () => {
+  const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((done) => requestAnimationFrame(done)) }
+  const canvas = () => { const root = document.createElement('div'); document.body.replaceChildren(root); return root }
+  const draw = (root, id) => { const node = document.createElement('div'); node.className = 'react-flow__node'; node.dataset.id = id; node.tabIndex = 0; root.append(node); return node }
+
+  it('waits until the canvas has reached it', async () => {
+    const root = canvas()
+    focusSoon(root, 'far')
+    await frames(3)
+    const node = draw(root, 'far')
+    await frames(2)
+    expect(document.activeElement).toBe(node)
+  })
+
+  it('leaves the focus alone when the person went somewhere else meanwhile', async () => {
+    const root = canvas()
+    focusSoon(root, 'far')
+    const field = document.createElement('input')
+    document.body.append(field)
+    field.focus()
+    await frames(2)
+    draw(root, 'far')
+    await frames(2)
+    expect(document.activeElement).toBe(field)
   })
 })

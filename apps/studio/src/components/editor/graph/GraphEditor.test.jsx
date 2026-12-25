@@ -461,7 +461,8 @@ describe('GraphEditor inspector', () => {
     const { spy } = select('bore')
     fireEvent.change(screen.getByLabelText('graph.param_value(graph.param.h)'), { target: { value: '55' } })
     expect(lastDoc(spy).nodes[2].params.h).toBe(55)
-    fireEvent.click(screen.getAllByText('graph.reset_default')[0])
+    // The radius comes first, then the height.
+    fireEvent.click(screen.getAllByText('graph.reset_default')[1])
     expect(lastDoc(spy).nodes[2].params).not.toHaveProperty('h')
   })
 

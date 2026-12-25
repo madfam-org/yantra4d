@@ -196,6 +196,7 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
         </div>
       )}
 
+      {/* The dots are for a pointer; the details of a node connect it from the keyboard. */}
       {folded && (
         <Handle type="target" id={FOLDED_HANDLE} position={Position.Top} isConnectable={false}
           className={`${HANDLE} ${HANDLE_STILL} !bg-foreground ${stack === 'middle' || stack === 'last' ? '!hidden' : ''}`} style={{ left: WIRE_X }} aria-hidden="true" />
@@ -210,7 +211,8 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
           className={[HANDLE, type === 'solid' ? '!bg-foreground' : '!bg-background', isConnectable ? HANDLE_LIVE : HANDLE_STILL,
             stack === 'middle' || stack === 'last' ? '!hidden' : '', issues.some((i) => i.socket === socket) ? '!border-destructive-readable' : ''].join(' ')}
           style={{ left: socketX(index, sockets.length) }}
-          aria-label={t('graph.socket_handle', { socket: label, type: sayKind(type) })}
+          aria-hidden="true"
+          title={t('graph.socket_handle', { socket: label, type: sayKind(type) })}
         />
       ))}
       <Handle
@@ -221,7 +223,8 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
         className={[HANDLE, givesOutline ? '!bg-background' : '!bg-foreground', isConnectable ? HANDLE_LIVE : HANDLE_STILL,
           stack === 'first' || stack === 'middle' || (!isConnectable && !feeds) ? '!hidden' : ''].join(' ')}
         style={{ left: WIRE_X }}
-        aria-label={t('graph.output_handle', { type: t(`graph.kind.${givesOutline ? 'profile' : 'solid'}`) })}
+        aria-hidden="true"
+        title={t('graph.output_handle', { type: t(`graph.kind.${givesOutline ? 'profile' : 'solid'}`) })}
       />
     </div>
   )

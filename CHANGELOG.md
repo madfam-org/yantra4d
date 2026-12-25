@@ -980,6 +980,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tenfold along its height with TPU chosen, without anybody asking for heat. The implicit engine
   compared 0 °C with TPU's glass transition, -40 °C, and took the part for molten. A material that is
   rubbery at room temperature now softens at its melting point; the other nine are unchanged.
+- **The Clamshell Handheld Has Its D-Pad on the Left** (2026-12-25). Facing the screens, the D-pad was
+  under the right thumb and the face buttons under the left, in the default model and in all 15
+  presets. The two groups swap sides, and the stored previews are drawn again.
+- **`relief` Renders Three Times Faster in the Browser** (2026-12-25). A guest who has used up the
+  hourly server renders gets the same model for about 11 s of processor time instead of 30.
 - **The Lattice Project Names Its Own Engine** — the Studio said the implicit lattice project ran
   on the "CadQuery engine" and held its renders back as if they counted against the free daily
   CadQuery renders. It read the project's engine from a field the API does not send; it now

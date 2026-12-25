@@ -1134,15 +1134,15 @@
     },
     {
       "slug": "clamshell-dual-screen-handheld",
-      "size": 9656,
+      "size": 9648,
       "lod1": {
         "file": "clamshell-dual-screen-handheld.lod1.glb",
-        "bytes": 9656,
+        "bytes": 9648,
         "triangles": 2500
       },
       "lod0": {
         "file": "clamshell-dual-screen-handheld.lod0.glb",
-        "bytes": 12460,
+        "bytes": 12432,
         "triangles": 3416
       },
       "frames": [
@@ -1150,35 +1150,35 @@
           "animation": "single-screen-fold",
           "index": 0,
           "file": "clamshell-dual-screen-handheld.single-screen-fold.0.glb",
-          "bytes": 12164,
+          "bytes": 12088,
           "triangles": 3400
         },
         {
           "animation": "single-screen-fold",
           "index": 1,
           "file": "clamshell-dual-screen-handheld.single-screen-fold.1.glb",
-          "bytes": 12384,
+          "bytes": 12332,
           "triangles": 3400
         },
         {
           "animation": "single-screen-fold",
           "index": 2,
           "file": "clamshell-dual-screen-handheld.single-screen-fold.2.glb",
-          "bytes": 12244,
+          "bytes": 12228,
           "triangles": 3400
         },
         {
           "animation": "single-screen-fold",
           "index": 3,
           "file": "clamshell-dual-screen-handheld.single-screen-fold.3.glb",
-          "bytes": 12112,
+          "bytes": 12072,
           "triangles": 3400
         },
         {
           "animation": "single-screen-fold",
           "index": 4,
           "file": "clamshell-dual-screen-handheld.single-screen-fold.4.glb",
-          "bytes": 11956,
+          "bytes": 11928,
           "triangles": 3400
         }
       ]

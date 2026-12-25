@@ -62,7 +62,10 @@ The project manifest (`projects/{slug}/project.json`) is the single source of tr
       "id": "main",                         // Part identifier (matches SCAD render_mode)
       "render_mode": 0,                     // Integer passed to OpenSCAD as render_mode
       "label": { "en": "Color", "es": "Color" },  // Color picker label
-      "default_color": "#e5e7eb"            // Default hex color
+      "default_color": "#e5e7eb",           // Default hex color
+      "look": "metal",                      // Optional: the real object's material, for the viewer only:
+                                            //   print (default), metal, wood, clear, fabric or plain
+      "look_grain": "longest"               // Optional, metal and wood: "longest" (default) or "frame"
     }
     // ... more parts
   ],
@@ -474,6 +477,14 @@ Except for graph modes, which produce STEP natively, to advertise STEP support i
 - `apps/api/tests/fixtures/cartridges/cq-hyperobject-test/project.json` — CadQuery-only test fixture (not a cartridge; see RFC 0038 P2).
 
 ---
+
+## Part looks: `look` and `look_grain`
+
+What the Studio draws a part as. A part without `look` is drawn as printed plastic, or as
+clear if it is marked `glass: true`. Name a real-world material only when the cartridge's own
+text says the object is made of it, or replaces one that is. Appearance only: the render, the
+exported files and the print estimate ignore it. Values, grain and examples:
+[Material looks](../architecture/material-looks.md).
 
 ## Backend Accessors (`manifest.py`)
 

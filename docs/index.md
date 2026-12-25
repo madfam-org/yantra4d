@@ -5,7 +5,7 @@ Platform-level documentation for the Yantra4D parametric 3D print design platfor
 ## Documentation Index
 
 ### Architecture
--   [Material looks](./architecture/material-looks.md): what parts are drawn as in the viewer, what they open as, and the manifest field proposed for real-world materials.
+-   [Material looks](./architecture/material-looks.md): what parts are drawn as in the viewer, what they open as, and the manifest field that names a part's real-world material.
 -   [Viewer resource ownership](./architecture/viewer-resource-ownership.md): bounded STL retention, per-consumer geometry and GLTF cleanup.
 -   [Architecture Audit](./architecture/architecture_audit.md): Deep dive into platform architecture and components.
 -   [Database & Analytics](./architecture/database.md): SQLite/PostgreSQL, Alembic migrations, analytics schema.

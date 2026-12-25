@@ -541,6 +541,7 @@ def validate(
                 except GraphCoreError as exc:
                     problems.append(Problem("expression", f"{loc}/params/{pname}", str(exc)))
                     continue
+                names -= set(kind.reads if kind else ())
                 unknown_names = sorted(names - scope)
                 if unknown_names:
                     problems.append(Problem(

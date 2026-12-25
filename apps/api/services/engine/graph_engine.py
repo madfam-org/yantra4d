@@ -1154,7 +1154,14 @@ def _g_count(value, where):
 '''.replace("{max_count}", str(MAX_PATTERN_COUNT))
 
 
-_CALL_HELPER = '''def _g_call(name, *values):
+_CALL_HELPER = '''_G_CALLS = {
+    "sqrt": math.sqrt, "sin": math.sin, "cos": math.cos, "tan": math.tan, "asin": math.asin,
+    "acos": math.acos, "atan": math.atan, "atan2": math.atan2, "hypot": math.hypot,
+    "abs": abs, "exp": math.exp, "log": math.log, "pow": math.pow,
+}
+
+
+def _g_call(name, *values):
     values = [float(value) for value in values]
     if name in ("min", "max"):
         if any(value != value for value in values):
@@ -1165,11 +1172,13 @@ _CALL_HELPER = '''def _g_call(name, *values):
             return values[0]
         whole = {"floor": math.floor, "ceil": math.ceil, "round": round}[name]
         return float(whole(values[0]))
+    # Looked up here and not by `getattr`, which the sandbox does not have: inside the
+    # `try` a missing name would pass for a value outside the function's domain.
+    run = _G_CALLS[name]
     try:
-        result = abs(values[0]) if name == "abs" else getattr(math, name)(*values)
-    except Exception:  # the sandbox names few exceptions, and math raises only its own
+        return float(run(*values))
+    except Exception:  # the sandbox names few exceptions, and these raise only their own
         return math.nan
-    return float(result)
 '''
 
 

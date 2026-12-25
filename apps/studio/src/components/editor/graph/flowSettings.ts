@@ -36,14 +36,24 @@ export function keepNodeFocus(event: { key: string; target: EventTarget }) {
   if (node === event.target) requestAnimationFrame(() => node.focus({ preventScroll: true }))
 }
 
+/** How long a node may take to be drawn: the canvas has to travel to it first. */
+const DRAWN_WITHIN_MS = 1500
+
 /**
  * Put the focus on a node that is about to be drawn: one that was folded away
- * or off screen a moment ago. Gives up when it has not appeared.
+ * or off screen a moment ago. Gives up when it does not appear, or when the
+ * focus has gone somewhere else meanwhile.
  */
-export function focusSoon(root: HTMLElement | null, id: string, tries = 20) {
-  const node = root?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"], [data-node="${CSS.escape(id)}"]`)
-  if (node) node.focus({ preventScroll: true })
-  else if (root && tries > 0) requestAnimationFrame(() => focusSoon(root, id, tries - 1))
+export function focusSoon(root: HTMLElement | null, id: string) {
+  const [start, before] = [performance.now(), document.activeElement]
+  const attempt = () => {
+    const now = document.activeElement
+    if (!root || (now !== before && now !== document.body)) return
+    const node = root.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"], [data-node="${CSS.escape(id)}"]`)
+    if (node) node.focus({ preventScroll: true })
+    else if (performance.now() - start < DRAWN_WITHIN_MS) requestAnimationFrame(attempt)
+  }
+  attempt()
 }
 
 /** Opens or folds a card. The cards are drawn by React Flow, so this reaches them as context. */
@@ -57,6 +67,9 @@ export function moveDuration(): number {
 
 /** From here on a graph is larger than the canvas, and a map of it helps. */
 export const MAP_FROM = 30
+
+/** React Flow's own link is too pale to read; the cards' secondary text colour is not. */
+export const FLOW_CLASS = '[&_a]:!text-muted-foreground'
 
 /** Small enough to fit every step of the largest graph on one screen. */
 export const MIN_ZOOM = 0.02

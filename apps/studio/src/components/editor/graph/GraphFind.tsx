@@ -19,13 +19,15 @@ interface Entry {
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-/** The nodes that hold every word typed, those whose name starts with it first. */
+/** The nodes that hold every word typed: those that say them together first, then those whose name starts with them. */
 function matching(entries: Entry[], typed: string): Entry[] {
   const wanted = plain(typed).split(/\s+/).filter(Boolean)
   if (wanted.length === 0) return entries
-  const rank = ({ name }: Entry) => {
+  const together = wanted.join(' ')
+  const rank = ({ name, text }: Entry) => {
     const said = plain(name)
-    return said.startsWith(wanted[0]) ? 0 : wanted.every((word) => said.includes(word)) ? 1 : 2
+    return (`${text} `.includes(`${together} `) ? 0 : text.includes(together) ? 3 : 6)
+      + (said.startsWith(wanted[0]) ? 0 : wanted.every((word) => said.includes(word)) ? 1 : 2)
   }
   return entries.filter((e) => wanted.every((word) => e.text.includes(word))).sort((a, b) => rank(a) - rank(b))
 }

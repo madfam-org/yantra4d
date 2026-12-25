@@ -18,7 +18,7 @@ import type { GraphFlowNode } from './GraphNodeCard'
 import GraphWire from './GraphWire'
 import type { GraphFlowEdge } from './GraphWire'
 import GraphZoomControls from './GraphZoomControls'
-import { FoldToggle, MAP_FROM, MIN_ZOOM, READABLE, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
+import { FLOW_CLASS, FoldToggle, MAP_FROM, MIN_ZOOM, READABLE, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
 import type { NodeWords } from './nodeWords'
 
 export interface GraphViewCanvasProps {
@@ -247,13 +247,12 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
   useEffect(() => {
     const before = drawn.current
     drawn.current = { cards, size, epoch: view.epoch }
-    const replaced = before === null || before.size !== size || before.epoch !== view.epoch
+    // The side pane and the whole stage each open on their own best view; a small change of size does not.
+    const replaced = before === null || before.epoch !== view.epoch || Math.abs(before.size.width - size.width) > 200
     if (replaced) moved.current = false
     if (!replaced && before.cards !== cards) {
       void flow.setViewport(heldView(flow.getViewport(), before.cards, cards, [touched, selectedId, ...roots]))
-      return
-    }
-    if (!moved.current) open()
+    } else if ((replaced || before.size !== size) && !moved.current) open()
   }, [open, cards, size, view.epoch, touched, selectedId, roots, flow])
 
   // Bring cards into the part of the canvas nothing covers, moving no more than needed.
@@ -262,7 +261,9 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
     if (wanted.length === 0 || size.height === 0) return
     const from = flow.getViewport()
     const to = panInto(from, { width: size.width - covered.right, height: size.height - covered.bottom - controlsHeight() }, wanted)
-    if (to.x !== from.x || to.y !== from.y || to.zoom !== from.zoom) void flow.setViewport(to, { duration: moveDuration() })
+    if (to.x === from.x && to.y === from.y && to.zoom === from.zoom) return
+    moved.current = true // closing the details must not take the visitor back to where the view opened
+    void flow.setViewport(to, { duration: moveDuration() })
   }, [cards, flow, size, covered.right, covered.bottom])
 
   const toggle = useCallback((id: string) => {
@@ -270,9 +271,12 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
     moved.current = true
     view.toggle(id)
   }, [view])
-  // What a card held comes into view with it.
+  // What a card held comes into view with it, once: later the visitor is reading something else.
   const justOpened = touched !== null && opened.has(touched) ? touched : null
+  const presented = useRef<string | null>(null)
   useEffect(() => {
+    if (justOpened === presented.current) return
+    presented.current = justOpened
     if (!justOpened) return
     const card = doc.nodes.find((n) => n.id === justOpened)
     show([justOpened, ...Object.values(card?.inputs ?? {})].filter((id) => cardOf.get(id) === id))
@@ -323,7 +327,7 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
 
   const zoomBy = (factor: number) => {
     moved.current = true
-    void flow.zoomTo(Math.min(2, Math.max(0.05, flow.getZoom() * factor)), { duration: moveDuration() })
+    void flow.zoomTo(Math.min(2, Math.max(MIN_ZOOM, flow.getZoom() * factor)), { duration: moveDuration() })
   }
 
   return (
@@ -349,6 +353,7 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
         colorMode={colorMode}
         ariaLabelConfig={ariaLabelConfig}
         proOptions={{ hideAttribution: false }}
+        className={FLOW_CLASS}
         attributionPosition="bottom-left"
         onlyRenderVisibleElements={shown.length >= CULL_FROM}
       >

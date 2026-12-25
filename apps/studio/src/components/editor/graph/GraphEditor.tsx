@@ -46,7 +46,7 @@ import GraphInspector from './GraphInspector'
 import GraphDeclarations from './GraphDeclarations'
 import GraphViewBar, { needsViewBar } from './GraphViewBar'
 import GraphIssues from '../GraphIssues'
-import { FoldToggle, MAP_FROM, MIN_ZOOM, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
+import { FLOW_CLASS, FoldToggle, MAP_FROM, MIN_ZOOM, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
 import { useNodeWords } from './nodeWords'
 import { useIsMobile } from '../../../hooks/system/useMediaQuery'
 
@@ -641,6 +641,7 @@ function GraphEditorInner(props: GraphEditorProps) {
               ariaLabelConfig={ariaLabelConfig}
               deleteKeyCode={['Backspace', 'Delete']}
               proOptions={{ hideAttribution: false }}
+              className={FLOW_CLASS}
               attributionPosition="bottom-left"
               onlyRenderVisibleElements={shown.length >= CULL_FROM}
             >

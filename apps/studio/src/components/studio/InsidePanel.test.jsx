@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import { axe } from '../../test/axe-setup'
 import { toHaveNoViolations } from 'jest-axe'
@@ -179,7 +179,7 @@ describe('InsidePanel: selecting a node shows what drives its inputs', () => {
     fireEvent.click(screen.getByTestId('rf-node-bore'))
     expect(screen.getByTestId('inside-param-h')).toHaveTextContent('400 mm inside.source_literal')
     fireEvent.click(screen.getByTestId('rf-node-outline'))
-    expect(screen.getByTestId('inside-param-plane')).toHaveTextContent('XYinside.source_default')
+    expect(screen.getByTestId('inside-param-plane')).toHaveTextContent('XY inside.source_default')
   })
 
   it('shows an expression and the sliders it reads', () => {
@@ -459,5 +459,34 @@ describe('InsidePanel: settings that are not one number', () => {
     expect(screen.getByTestId('inside-param-x').textContent).toContain('0, 30, 60 mm')
     expect(screen.getByTestId('inside-param-x').textContent).not.toContain('inside.series_i')
     expect(screen.getByTestId('inside-param-angle').textContent).toContain('inside.series_i')
+  })
+})
+
+describe('InsidePanel: the canvas stays where the visitor is', () => {
+  const original = { ...rf.flow }
+  let at
+  beforeEach(() => {
+    at = { x: 0, y: 0, zoom: 1 }
+    rf.flow.getViewport = () => at
+    rf.flow.setViewport = (to) => { at = to; return Promise.resolve(true) }
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(480)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+  })
+  afterEach(() => { Object.assign(rf.flow, original); vi.restoreAllMocks() })
+
+  it('goes to a node that is picked, and does not jump back when its details close', () => {
+    const long = {
+      version: '1.0.0',
+      nodes: [{ id: 'block', type: 'box' }, ...Array.from({ length: 12 }, (_, i) => ({ id: `lift_${i}`, type: 'cut', inputs: { a: i === 0 ? 'block' : `lift_${i - 1}`, b: 'block' } }))],
+      outputs: { flange: 'lift_11' },
+    }
+    renderPanel({ state: ready(long), bindings: {}, values: {} })
+    const opened = at
+    fireEvent.click(screen.getByTestId('rf-node-block'))
+    const reading = at
+    expect(reading.y).toBeGreaterThan(opened.y)
+    fireEvent.click(screen.getByRole('button', { name: 'inside.close_details' }))
+    expect(screen.queryByTestId('inside-node-details')).toBeNull()
+    expect(at).toBe(reading)
   })
 })

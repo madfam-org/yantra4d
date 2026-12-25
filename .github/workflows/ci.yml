@@ -784,7 +784,47 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('apps/studio/package-lock.json') }}
+      # WebKit also needs about 220 MB of Ubuntu packages that the runner image does not carry; the
+      # other browsers need almost none. Every WebKit job fetched them from the Ubuntu mirror, and on
+      # 2026-12-25 a slow mirror used up a whole job before its tests started (#411). So the packages
+      # are kept in the Actions cache. apt still checks each one against its signed index, and
+      # fetches only what is missing or has a newer version.
+      - name: Keep WebKit's system packages for the cache
+        id: apt
+        if: matrix.project == 'webkit'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/apt-archives/partial"
+          sudo tee /etc/apt/apt.conf.d/99-keep-archives > /dev/null <<EOF
+          Dir::Cache::Archives "$HOME/.cache/apt-archives";
+          APT::Keep-Downloaded-Packages "true";
+          Acquire::http::Timeout "30";
+          Acquire::https::Timeout "30";
+          Acquire::Retries "3";
+          EOF
+          echo "image=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+      # A new runner image needs a slightly different set, so its version is in the key; until that
+      # set is saved, the previous image's packages are a good start.
+      - name: Cache WebKit's system packages
+        if: matrix.project == 'webkit'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-archives
+          key: apt-webkit-${{ runner.os }}-${{ hashFiles('apps/studio/package-lock.json') }}-${{ steps.apt.outputs.image }}
+          restore-keys: |
+            apt-webkit-${{ runner.os }}-${{ hashFiles('apps/studio/package-lock.json') }}-
+            apt-webkit-${{ runner.os }}-
       - run: npx playwright install --with-deps ${{ matrix.project == 'mobile' && 'chromium' || matrix.project }}
+      # apt works as root. Hand its files to the runner's user, who saves the cache, without the
+      # versions that have been replaced since.
+      - name: Tidy WebKit's system packages
+        if: matrix.project == 'webkit'
+        run: |
+          set -euo pipefail
+          sudo apt-get autoclean -y > /dev/null
+          sudo rm -rf "$HOME/.cache/apt-archives/partial" "$HOME/.cache/apt-archives/lock"
+          sudo chown -R "$(id -un)" "$HOME/.cache/apt-archives"
+          du -sh "$HOME/.cache/apt-archives"
       # Blob so the shards can be merged back into one report and one honest
       # total; a per-shard HTML report only tells you a third of the story. list
       # alongside it because blob alone writes nothing to stdout — the first cut

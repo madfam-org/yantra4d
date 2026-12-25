@@ -13,7 +13,7 @@ and nothing about geometry. A kernel plugs in through one object, a **node pack*
   value or a script binding may not shadow;
 * a **transpiler** from a validated pack document to the kernel's program text.
 
-The solid pack is Yantra4D's graph engine (23 nodes, ``solid``/``profile`` sockets,
+The solid pack is Yantra4D's graph engine (34 nodes, ``solid``/``profile`` sockets,
 CadQuery out). The soft pack (Fashion Cabinet's drafting kernel) and the sheet pack
 (Pliego's fold kernel) implement the same interface when they are built; nothing in the
 core names a kernel.

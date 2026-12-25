@@ -244,12 +244,14 @@ def is_expression(value: object) -> bool:
     return isinstance(value, dict) and "expr" in value
 
 
-def parse_expression(value: object, where: str = "expression") -> tuple:
+def parse_expression(value: object, where: str = "expression", calls: bool = True) -> tuple:
     """Parse a formula string, or an ``{"expr": ...}`` object, into its syntax tree.
 
     The tree is the solid engine's: ``("number", f)``, ``("name", id)``,
     ``("unary", op, t)``, ``("arith", op, l, r)``, ``("compare", op, l, r)``,
     ``("and", l, r)``, ``("or", l, r)``, ``("if", c, a, b)`` and ``("call", name, ...)``.
+
+    ``calls=False`` is the manifest constraint dialect, which calls no functions.
     """
     if isinstance(value, dict):
         if set(value) != {"expr"}:
@@ -257,7 +259,12 @@ def parse_expression(value: object, where: str = "expression") -> tuple:
         value = value["expr"]
     if not isinstance(value, str) or not value.strip():
         raise _fail(where, "'expr' must be a non-empty string")
-    return _Parser(value, where).parse()
+    parser = _Parser(value, where)
+    if not calls and any(kind == "," or (kind == "identifier" and after == "(")
+                         for (kind, _), (after, _) in zip(parser.tokens, parser.tokens[1:],
+                                                          strict=False)):
+        raise _fail(where, "unsupported token: a declared condition calls no functions")
+    return parser.parse()
 
 
 def expression_names(tree: tuple) -> set[str]:

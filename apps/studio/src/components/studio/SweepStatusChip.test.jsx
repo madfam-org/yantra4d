@@ -17,7 +17,7 @@ const player = (overrides = {}) => ({
 
 const renderChip = (p) => render(
   <LanguageProvider defaultLanguage="en" storageKey="test-lang-chip">
-    <SweepStatusChip player={p} label="Grow" />
+    <SweepStatusChip player={p} label="Grow" belowPlayButton={false} />
   </LanguageProvider>,
 )
 

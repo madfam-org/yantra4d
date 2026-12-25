@@ -119,26 +119,50 @@
     },
     "pair": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/float" } },
     "segment": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["to"],
-      "not": { "required": ["via", "through"] },
-      "properties": {
-        "via": { "$ref": "#/$defs/pair" },
-        "through": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 256,
-          "items": { "$ref": "#/$defs/pair" }
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["to"],
+          "properties": {
+            "to": { "$ref": "#/$defs/pair" }
+          }
         },
-        "to": { "$ref": "#/$defs/pair" }
-      }
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["via", "to"],
+          "properties": {
+            "via": { "$ref": "#/$defs/pair" },
+            "to": { "$ref": "#/$defs/pair" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["through", "to"],
+          "properties": {
+            "through": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "#/$defs/pair" } },
+            "to": { "$ref": "#/$defs/pair" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["centre", "radii", "to"],
+          "properties": {
+            "centre": { "$ref": "#/$defs/pair" },
+            "radii": { "$ref": "#/$defs/pair" },
+            "to": { "$ref": "#/$defs/pair" }
+          }
+        }
+      ]
     },
     "path": {
       "type": "array",
       "minItems": 2,
       "maxItems": 256,
-      "description": "A closed outline as segments: `to` alone is a straight line, `via` and `to` an arc through `via`, `through` and `to` a smooth curve through every point. The last segment ends where the first begins.",
+      "description": "A closed outline as segments: `to` alone is a straight line, `via` and `to` an arc through `via`, `through` and `to` a smooth curve through every point, `centre`, `radii` and `to` a piece of an ellipse, counter-clockwise round its centre. The last segment ends where the first begins.",
       "items": { "$ref": "#/$defs/segment" }
     },
     "samples": {

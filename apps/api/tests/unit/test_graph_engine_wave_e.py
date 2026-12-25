@@ -168,6 +168,7 @@ class TestValidation:
         ("expected 2", [{"to": [0, 0]}]),
         ("through", [{"to": [0, 0]}, {"through": [], "to": [1, 0]}]),
         ("must be", [{"to": [0, 0]}, {"through": [[1, 1]], "via": [1, 1], "to": [1, 0]}]),
+        ("must be", [{"to": [0, 0]}, {"radii": [1, 1], "to": [1, 0]}]),
     ])
     def test_a_malformed_open_path(self, match, path):
         self.refuse(match, circle(), node("w", "sweep_path", {"profile": "c"}, path=path))
@@ -212,6 +213,10 @@ def test_the_schema_accepts_every_default_and_the_new_segments():
     assert check.is_valid(graph(circle(), node("w", "sweep_path", {"profile": "c"}, path=curve)))
     both = [{"to": [0, 0]}, {"through": [[1, 1]], "via": [1, 1], "to": [3, 1]}]
     assert not check.is_valid(graph(node("p", "profile_path", segments=both)))
+    bow = {"centre": [0, 0], "radii": [{"expr": "2 * 4"}, 5], "to": [-8, 0]}
+    assert check.is_valid(graph(node("p", "profile_path", segments=[bow, {"to": [8, 0]}])))
+    for broken in ({**bow, "via": [0, 5]}, {"centre": [0, 0], "to": [1, 1]}):
+        assert not check.is_valid(graph(node("p", "profile_path", segments=[broken, broken])))
 
 
 @pytest.mark.skipif(importlib.util.find_spec("jsonschema") is None, reason="jsonschema missing")
@@ -405,12 +410,13 @@ class TestShapesFromFormulas:
          math.pi / 4 * 2 * math.hypot(20 * math.pi, 5), [-10.5, -10.5, -0.5, 10.5, 10.5, 10.5]),
         ([node("b", "box"), node("s", "scale", {"shape": "b"}, factor=1.5)],
          3375, [-7.5, -7.5, -7.5, 7.5, 7.5, 7.5]),
-        # Two cubes in the same place are still two cubes.
-        ([node("a", "box"), node("b", "box"), node("g", "group", {"a": "a", "b": "b"})],
-         2000, [-5, -5, -5, 5, 5, 5]),
+        # Two cubes that run into each other are still two cubes.
+        ([node("a", "box"), node("b", "translate", {"shape": "a"}, x=3),
+          node("g", "group", {"a": "a", "b": "b"})],
+         2000, [-5, -5, -5, 8, 5, 5]),
         ([node("b", "box"), node("r", "repeat", {"shape": "b"}, count=3, joined=False,
-                                 x={"expr": "5 * i"})],
-         3000, [-5, -5, -5, 15, 5, 5]),
+                                 x={"expr": "4 * i"})],
+         3000, [-5, -5, -5, 13, 5, 5]),
         # Half a ring, 1 wide and 2 high: its section times the length of its middle line.
         ([node("b", "bent_bar", count=25, radius=10, angle={"expr": "i * 7.5"}, z=0,
                wide=1, high=2)],
@@ -474,6 +480,27 @@ class TestShapesFromFormulas:
                     node("m", "translate", {"shape": "c"}, x=2.5),
                     node("s", "intersect", {"a": "e", "b": "m"}))
         assert measure(doc, tmp_path)[1][4] == pytest.approx(4, abs=0.11)
+
+    def test_a_piece_of_an_ellipse_turned_is_a_spheroid(self, tmp_path):
+        half = [{"centre": [0, 0], "radii": [8, 5], "to": [-8, 0]}, {"to": [8, 0]}]
+        doc = graph(node("p", "profile_path", segments=half),
+                    node("r", "revolve", {"profile": "p"}, axis="x"),
+                    # Its poles are drilled away: a mesh closes badly at a point.
+                    node("d", "cylinder", r=1, h=20),
+                    node("t", "rotate", {"shape": "d"}, axis="y", angle=90),
+                    node("b", "cut", {"a": "r", "b": "t"}))
+        volume, box = measure(doc, tmp_path)
+        whole = 4 / 3 * math.pi * 8 * 5 * 5
+        assert volume == pytest.approx(whole * (1 - (1 / 5) ** 2) ** 1.5, rel=0.01)
+        reach = 8 * math.sqrt(1 - (1 / 5) ** 2)
+        assert box == pytest.approx([-reach, -5, -5, reach, 5, 5], abs=0.11)
+
+    def test_a_piece_of_an_ellipse_starts_and_ends_on_it(self, tmp_path):
+        off = [{"centre": [0, 0], "radii": [8, 5], "to": [-7, 0]}, {"to": [8, 0]}]
+        run, _ = render(graph(node("p", "profile_path", segments=off),
+                              node("e", "extrude", {"profile": "p"}, height=1)), tmp_path)
+        assert run.returncode != 0
+        assert "off the ellipse" in run.stderr + run.stdout
 
     @pytest.mark.parametrize(("pick", "taken"), [
         ({"pick": "by_radius"}, 2 * BORE_EDGE),

@@ -75,7 +75,7 @@
     "path": {
       "bindable": false,
       "expr": true,
-      "literal": "array of {to: [x, y]}, {via: [x, y], to: [x, y]} or {through: [[x, y], ...], to: [x, y]}, back to its start"
+      "literal": "array of {to: [x, y]}, {via: [x, y], to: [x, y]}, {through: [[x, y], ...], to: [x, y]} or {centre: [x, y], radii: [rx, ry], to: [x, y]}, back to its start"
     },
     "pick": {
       "bindable": false,

@@ -104,6 +104,10 @@ _NUMERIC_TEXT_RE = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
 _AXIS_TUPLES = {"x": "(1, 0, 0)", "y": "(0, 1, 0)", "z": "(0, 0, 1)"}
 _PLANES = frozenset({"XY", "XZ", "YZ"})
 # Params that take one word of a fixed list.
+# What a piece of a path may say: a line, an arc through a point, a smooth curve through
+# several, or a piece of an ellipse, counter-clockwise round its centre.
+_SEGMENTS = ({"to"}, {"via", "to"}, {"through", "to"}, {"centre", "radii", "to"})
+
 _CHOICES = {
     # Fonts the render image installs, or that it answers for (Arial).
     "font": ("Liberation Sans", "Arial", "DejaVu Sans"),
@@ -853,8 +857,9 @@ PARAM_KINDS = {
     "faces": {"bindable": False, "expr": False, "literal": "array of point-number lists"},
     "path": {
         "bindable": False, "expr": True,
-        "literal": "array of {to: [x, y]}, {via: [x, y], to: [x, y]} or "
-                   "{through: [[x, y], ...], to: [x, y]}, back to its start",
+        "literal": "array of {to: [x, y]}, {via: [x, y], to: [x, y]}, "
+                   "{through: [[x, y], ...], to: [x, y]} or {centre: [x, y], "
+                   "radii: [rx, ry], to: [x, y]}, back to its start",
     },
     "open_path": {
         "bindable": False, "expr": True,
@@ -1517,6 +1522,18 @@ _DRAW_HELPER = '''def _g_draw(drawn, segments):
             drawn = drawn.spline(points[0], includeCurrent=True)
         elif len(points) == 1:
             drawn = drawn.lineTo(*points[0])
+        elif len(points) == 3:
+            (cx, cy), (rx, ry), to = points
+            pen = drawn._findFromPoint(True)
+            ends = []
+            for x, y in ((pen.x, pen.y), to):
+                x, y = (x - cx) / rx, (y - cy) / ry
+                if abs(math.hypot(x, y) - 1) > 1e-6:
+                    raise ValueError("an arc of an ellipse starts or ends off the ellipse")
+                ends.append(math.degrees(math.atan2(y, x)))
+            if ends[1] <= ends[0]:
+                ends[1] += 360.0
+            drawn = drawn.ellipseArc(rx, ry, *ends)
         else:
             drawn = drawn.threePointArc(*points)
     return drawn
@@ -1999,14 +2016,18 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
         out = []
         for idx, segment in enumerate(raw):
             loc, tag = f"{where}: segment {idx}", f"{node['id']}.{name}[{idx}]"
-            if not isinstance(segment, dict) \
-                    or set(segment) not in ({"to"}, {"via", "to"}, {"through", "to"}):
-                raise GraphError(f"{loc} must be {{to}}, {{via, to}} or {{through, to}}")
+            if not isinstance(segment, dict) or set(segment) not in _SEGMENTS:
+                raise GraphError(f"{loc} must be {{to}}, {{via, to}}, {{through, to}} or "
+                                 "{centre, radii, to}")
             if is_open and idx == 0 and set(segment) != {"to"}:
                 raise GraphError(f"{loc} is where the path starts, so it is only {{to}}")
             to = _tuple_expr(segment["to"], 2, f"{loc} 'to'", f"{tag}.to")
             if "via" in segment:
                 out.append(f"[{_tuple_expr(segment['via'], 2, f'{loc} via', f'{tag}.via')}, {to}]")
+            elif "radii" in segment:
+                round_it = [_tuple_expr(segment[k], 2, f"{loc} {k}", f"{tag}.{k}")
+                            for k in ("centre", "radii")]
+                out.append(f"[{', '.join([*round_it, to])}]")
             elif "through" in segment:
                 through = segment["through"]
                 if not isinstance(through, list) or not 1 <= len(through) <= MAX_POLYLINE_POINTS:

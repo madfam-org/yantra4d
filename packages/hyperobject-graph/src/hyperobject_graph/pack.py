@@ -56,12 +56,15 @@ class ParamKind:
 
     ``bindable``: a manifest parameter may drive it through ``binding``.
     ``expr``: it accepts ``{"expr": ...}``. ``literal``: what a literal looks like.
+    ``reads``: names a formula of this kind may read beside the graph's own, such as the
+    ``i`` that counts the copies a repeating node places.
     """
 
     name: str
     bindable: bool
     expr: bool
     literal: str
+    reads: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -163,6 +166,7 @@ def catalogue_from_json(catalog: Mapping) -> tuple[dict[str, NodeSpec], dict[str
             bindable=bool(spec.get("bindable")),
             expr=bool(spec.get("expr")),
             literal=str(spec.get("literal", "")),
+            reads=tuple(spec.get("reads") or ()),
         )
     nodes: dict[str, NodeSpec] = {}
     for node_type, spec in (catalog.get("nodes") or {}).items():
@@ -223,7 +227,8 @@ def export_catalogue(pack: NodePack) -> dict:
         "output_types": sorted(pack.output_types),
         "fan_out": dict(sorted(pack.fan_out.items())),
         "param_kinds": {
-            k: {"bindable": v.bindable, "expr": v.expr, "literal": v.literal}
+            k: {"bindable": v.bindable, "expr": v.expr, "literal": v.literal,
+                **({"reads": list(v.reads)} if v.reads else {})}
             for k, v in sorted(pack.param_kinds().items())
         },
         "nodes": nodes,

@@ -3,7 +3,8 @@
 A graph input may be ``{"expr": "width / 2 - wall"}``. The dialect is the one the
 manifest constraints already use (Yantra4D ``apps/studio/src/lib/safeFormula.ts``):
 numbers, identifiers, ``+ - * / %``, comparisons, ``&& || !``, ``?:`` and parentheses;
-no strings, no calls; at most 256 characters and 128 tokens.
+no strings; at most 256 characters and 128 tokens. On top of it a graph formula may call
+the fixed set of functions in ``FUNCTIONS``, which a manifest constraint may not.
 
 This module is a port of the solid engine's parser (``graph_engine.py`` ``_expr_tokenize``
 and ``_ExprParser``, vendored at ``y4d_spec/graph/``) with the same tokens, the same
@@ -21,7 +22,10 @@ Value semantics (JavaScript's, carried as Python floats and bools):
 * ``&&`` and ``||`` return booleans and evaluate both sides, as ``?:`` evaluates both
   branches, so an error on either side is an error;
 * ``/`` and ``%`` by zero are errors; ``%`` is the truncating remainder (``math.fmod``);
-* truthiness is JavaScript's (0 and NaN are false).
+* truthiness is JavaScript's (0 and NaN are false);
+* a function is given numbers, angles in radians; outside its domain it is NaN, so the
+  side of ``?:`` that is not used may hold one. ``round`` takes a half to the even
+  neighbour, as Python does.
 
 Stdlib only.
 """
@@ -39,9 +43,17 @@ MAX_EXPR_TOKENS = 128
 _OPERATORS = (
     "===", "!==", "<=", ">=", "&&", "||", "==", "!=", "+", "-", "*", "/", "%", "<", ">", "!",
 )
+#: The functions a formula may call, with the fewest and the most values each takes.
+FUNCTIONS = {
+    "sqrt": (1, 1), "sin": (1, 1), "cos": (1, 1), "tan": (1, 1), "asin": (1, 1),
+    "acos": (1, 1), "atan": (1, 1), "floor": (1, 1), "ceil": (1, 1), "round": (1, 1),
+    "abs": (1, 1), "exp": (1, 1), "log": (1, 1), "atan2": (2, 2), "hypot": (2, 2),
+    "pow": (2, 2), "min": (2, 8), "max": (2, 8),
+}
 _COMPARISON = frozenset({"<", "<=", ">", ">=", "==", "!=", "===", "!=="})
 
 __all__ = [
+    "FUNCTIONS",
     "MAX_EXPR_LENGTH",
     "MAX_EXPR_TOKENS",
     "evaluate",
@@ -89,7 +101,7 @@ def tokenize(source: str, where: str = "expression") -> list[tuple[str, str]]:
                 index += 1
             tokens.append(("identifier", source[start:index]))
             continue
-        if char in "()?:":
+        if char in "()?:,":
             tokens.append((char, char))
             index += 1
             continue
@@ -195,6 +207,8 @@ class _Parser:
             return ("number", number)
         if kind == "identifier":
             self.cursor += 1
+            if self.current()[0] == "(":
+                return self.call(value)
             return ("name", value)
         if kind == "(":
             self.cursor += 1
@@ -207,6 +221,24 @@ class _Parser:
         return None  # pragma: no cover - fail() raises
 
 
+    def call(self, name):
+        if name not in FUNCTIONS:
+            self.fail(f"unknown function {name!r}")
+        self.cursor += 1
+        values = [self.conditional()]
+        while self.current()[0] == ",":
+            self.cursor += 1
+            values.append(self.conditional())
+        if self.current()[0] != ")":
+            self.fail("expected closing parenthesis")
+        self.cursor += 1
+        low, high = FUNCTIONS[name]
+        if not low <= len(values) <= high:
+            wanted = str(low) if low == high else f"{low} to {high}"
+            self.fail(f"{name} takes {wanted} values, got {len(values)}")
+        return ("call", name, *values)
+
+
 def is_expression(value: object) -> bool:
     """Is this input an ``{"expr": ...}`` object (well-formed or not)?"""
     return isinstance(value, dict) and "expr" in value
@@ -217,7 +249,7 @@ def parse_expression(value: object, where: str = "expression") -> tuple:
 
     The tree is the solid engine's: ``("number", f)``, ``("name", id)``,
     ``("unary", op, t)``, ``("arith", op, l, r)``, ``("compare", op, l, r)``,
-    ``("and", l, r)``, ``("or", l, r)`` and ``("if", c, a, b)``.
+    ``("and", l, r)``, ``("or", l, r)``, ``("if", c, a, b)`` and ``("call", name, ...)``.
     """
     if isinstance(value, dict):
         if set(value) != {"expr"}:
@@ -248,6 +280,23 @@ def truthy(value: object) -> bool:
 
 def _number(value: object) -> float:
     return float(value)
+
+
+def _call(name: str, values: list[float]) -> float:
+    if name in ("min", "max"):
+        if any(value != value for value in values):
+            return math.nan
+        return min(values) if name == "min" else max(values)
+    if name in ("floor", "ceil", "round"):
+        if not math.isfinite(values[0]):
+            return values[0]
+        whole = {"floor": math.floor, "ceil": math.ceil, "round": round}[name]
+        return float(whole(values[0]))
+    try:
+        result = abs(values[0]) if name == "abs" else getattr(math, name)(*values)
+    except (ValueError, OverflowError, ZeroDivisionError):
+        return math.nan
+    return float(result)
 
 
 def evaluate(tree: tuple, env: dict[str, float | bool]) -> float | bool:
@@ -307,6 +356,8 @@ def evaluate(tree: tuple, env: dict[str, float | bool]) -> float | bool:
         left = evaluate(tree[1], env)
         right = evaluate(tree[2], env)
         return truthy(left) or truthy(right)
+    if head == "call":
+        return _call(tree[1], [_number(evaluate(child, env)) for child in tree[2:]])
     # "if": both branches are evaluated, as the dialect does.
     condition = evaluate(tree[1], env)
     when_true = evaluate(tree[2], env)

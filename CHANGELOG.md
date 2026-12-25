@@ -835,7 +835,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out 500 mm from the camera, so there was none under a model like the 815 mm `hinged-platform`.
   The floor now stays under the camera, with no edge in sight, and fades out farther away the
   larger the model is. Under models more than 250 mm from corner to corner its squares are 100 mm
-  instead of 10 (10 in instead of 1), as small ones ran together into a grey haze.
+  instead of 10 (10 in instead of 1), as small ones ran together into a grey haze. The axes are drawn
+  just in front of the floor, whose lines no longer cut through their numbers.
 - **Parts generated with CadQuery show at their real size in the Studio** (2026-12-24). The server
   writes those GLBs in metres, as glTF asks, and the viewer read them as millimetres. After
   Generate, a 201 mm paint roller was listed as 0.2 mm with no volume, the floor grid was gone, and

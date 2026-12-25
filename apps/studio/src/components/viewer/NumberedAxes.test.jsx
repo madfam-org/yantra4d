@@ -6,10 +6,12 @@ import { PerspectiveCamera } from 'three'
 const frames = []
 vi.mock('@react-three/fiber', () => ({ useFrame: (callback) => { frames.push(callback) } }))
 vi.mock('@react-three/drei', () => ({
-  Text: ({ children, position, anchorX, anchorY, ...props }) => (
-    <span data-testid="drei-text" data-at={position.join()} data-anchor={`${anchorX} ${anchorY}`} {...props}>{children}</span>
+  Text: ({ children, position, anchorX, anchorY, depthOffset, ...props }) => (
+    <span data-testid="drei-text" data-at={position.join()} data-anchor={`${anchorX} ${anchorY}`} data-offset={depthOffset} {...props}>{children}</span>
   ),
-  Line: ({ color }) => <div data-testid="drei-line" data-color={color} />,
+  Line: ({ color, polygonOffset, polygonOffsetFactor, polygonOffsetUnits }) => (
+    <div data-testid="drei-line" data-color={color} data-offset={polygonOffset ? Math.max(polygonOffsetFactor, polygonOffsetUnits) : 0} />
+  ),
 }))
 
 import NumberedAxes from './NumberedAxes'
@@ -52,6 +54,13 @@ describe('NumberedAxes', () => {
     expect(tens.map(text => [text.dataset.at, text.dataset.anchor])).toEqual([
       ['10,-2,0', 'center top'], ['-2,10,0', 'right middle'], ['-2,0,10', 'right middle'],
     ])
+  })
+
+  it('draws every line, number and letter in front of the floor, which lies in the same plane', () => {
+    const { container } = render(<NumberedAxes />)
+    const offsets = Array.from(container.querySelectorAll('[data-offset]')).map(({ dataset }) => Number(dataset.offset))
+    expect(offsets).toHaveLength(66)
+    expect(Math.max(...offsets)).toBeLessThan(0)
   })
 
   it('uses default axis colors (red, green, blue)', () => {

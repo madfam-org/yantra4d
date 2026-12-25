@@ -83,12 +83,12 @@
       "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
     },
     "identifier": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
-    "optionValue": { "type": "string", "pattern": "^[A-Za-z0-9_.\\- ]{0,64}$" },
+    "optionValue": { "type": "string", "pattern": "^[A-Za-z0-9_./\\- ]{0,64}$" },
     "exprSource": {
       "type": "string",
       "minLength": 1,
       "maxLength": 256,
-      "description": "An expression in the safeFormula dialect (apps/studio/src/lib/safeFormula.ts): numbers, identifiers, + - * / %, comparisons, && || !, ?: and parentheses; at most 256 characters and 128 tokens."
+      "description": "An expression: numbers, identifiers, + - * / %, comparisons, && || !, ?: and parentheses, as in the constraint dialect (apps/studio/src/lib/safeFormula.ts), plus calls to sqrt, sin, cos, tan, asin, acos, atan, atan2, hypot, floor, ceil, round, abs, exp, log, pow, min and max (angles in radians); at most 256 characters and 128 tokens."
     },
     "expr": {
       "type": "object",
@@ -115,6 +115,24 @@
         "items": { "$ref": "#/$defs/float" }
       }
     },
+    "pair": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/float" }
+    },
+    "path": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 256,
+      "description": "A closed outline as segments: `to` alone is a straight line, `via` and `to` an arc through `via`. The last segment ends where the first begins.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["to"],
+        "properties": { "via": { "$ref": "#/$defs/pair" }, "to": { "$ref": "#/$defs/pair" } }
+      }
+    },
     "plane": { "type": "string", "enum": ["XY", "XZ", "YZ"] },
     "selector": { "type": "string", "maxLength": 120 },
     "shapeInput": {
@@ -132,14 +150,15 @@
         "id": { "$ref": "#/$defs/nodeId" },
         "type": {
           "type": "string",
-          "description": "Node types produce either a solid or a profile. Profiles (profile_*) are 2D sketches consumed only by extrude or revolve, each by exactly one node.",
+          "description": "Node types produce either a solid or a profile. Profiles (profile_*) are 2D sketches, each consumed by exactly one node: extrude, extrude_taper, revolve or sweep_helix, or a profile_stack, whose sections a loft joins.",
           "enum": [
-            "box", "cylinder", "sphere",
+            "box", "cylinder", "sphere", "cone", "torus",
             "profile_rect", "profile_circle", "profile_polygon", "profile_polyline",
-            "extrude", "revolve",
+            "profile_slot", "profile_ellipse", "profile_path", "profile_stack",
+            "extrude", "extrude_taper", "loft", "sweep_helix", "revolve",
             "union", "cut", "intersect",
-            "translate", "rotate", "mirror", "reflect", "select",
-            "pattern_linear", "pattern_polar",
+            "translate", "rotate", "mirror", "reflect", "select", "require",
+            "pattern_linear", "pattern_polar", "repeat",
             "fillet", "chamfer", "shell", "hole"
           ]
         },
@@ -427,7 +446,9 @@
                 "type": "object", "additionalProperties": false,
                 "properties": {
                   "edges": { "$ref": "#/$defs/selector" },
-                  "radius": { "$ref": "#/$defs/float" }
+                  "radius": { "$ref": "#/$defs/float" },
+                  "faces": { "$ref": "#/$defs/selector" },
+                  "if_possible": { "$ref": "#/$defs/condition" }
                 }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -442,7 +463,9 @@
                 "type": "object", "additionalProperties": false,
                 "properties": {
                   "edges": { "$ref": "#/$defs/selector" },
-                  "distance": { "$ref": "#/$defs/float" }
+                  "distance": { "$ref": "#/$defs/float" },
+                  "faces": { "$ref": "#/$defs/selector" },
+                  "if_possible": { "$ref": "#/$defs/condition" }
                 }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
@@ -471,6 +494,199 @@
               "params": {
                 "type": "object", "additionalProperties": false,
                 "properties": { "diameter": { "$ref": "#/$defs/float" } }
+              },
+              "inputs": { "$ref": "#/$defs/shapeInput" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "repeat" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "count": { "$ref": "#/$defs/count" },
+                  "x": { "$ref": "#/$defs/float" },
+                  "y": { "$ref": "#/$defs/float" },
+                  "z": { "$ref": "#/$defs/float" },
+                  "angle": { "$ref": "#/$defs/float" },
+                  "axis": { "type": "string", "enum": ["x", "y", "z"] }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/shapeInput" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "cone" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "r1": { "$ref": "#/$defs/float" },
+                  "r2": { "$ref": "#/$defs/float" },
+                  "h": { "$ref": "#/$defs/float" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "torus" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "major": { "$ref": "#/$defs/float" },
+                  "minor": { "$ref": "#/$defs/float" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "profile_slot" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "length": { "$ref": "#/$defs/float" },
+                  "width": { "$ref": "#/$defs/float" },
+                  "angle": { "$ref": "#/$defs/float" },
+                  "x": { "$ref": "#/$defs/float" },
+                  "y": { "$ref": "#/$defs/float" },
+                  "plane": { "$ref": "#/$defs/plane" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "profile_ellipse" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "rx": { "$ref": "#/$defs/float" },
+                  "ry": { "$ref": "#/$defs/float" },
+                  "angle": { "$ref": "#/$defs/float" },
+                  "x": { "$ref": "#/$defs/float" },
+                  "y": { "$ref": "#/$defs/float" },
+                  "plane": { "$ref": "#/$defs/plane" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "profile_path" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "segments": { "$ref": "#/$defs/path" },
+                  "plane": { "$ref": "#/$defs/plane" }
+                }
+              },
+              "inputs": { "$ref": "#/$defs/noInputs" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "profile_stack" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "height": { "$ref": "#/$defs/float" }
+                }
+              },
+              "inputs": {
+                "type": "object", "additionalProperties": false,
+                "required": ["lower", "upper"],
+                "properties": { "lower": { "$ref": "#/$defs/nodeId" }, "upper": { "$ref": "#/$defs/nodeId" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "extrude_taper" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "height": { "$ref": "#/$defs/float" },
+                  "taper": { "$ref": "#/$defs/float" }
+                }
+              },
+              "inputs": {
+                "type": "object", "additionalProperties": false,
+                "required": ["profile"],
+                "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "loft" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "ruled": { "$ref": "#/$defs/condition" }
+                }
+              },
+              "inputs": {
+                "type": "object", "additionalProperties": false,
+                "required": ["profile"],
+                "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "sweep_helix" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "pitch": { "$ref": "#/$defs/float" },
+                  "height": { "$ref": "#/$defs/float" },
+                  "radius": { "$ref": "#/$defs/float" },
+                  "left_handed": { "$ref": "#/$defs/condition" }
+                }
+              },
+              "inputs": {
+                "type": "object", "additionalProperties": false,
+                "required": ["profile"],
+                "properties": { "profile": { "$ref": "#/$defs/nodeId" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "require" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "when": { "$ref": "#/$defs/condition" }
+                }
               },
               "inputs": { "$ref": "#/$defs/shapeInput" }
             }

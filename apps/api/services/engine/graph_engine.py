@@ -20,8 +20,9 @@ that key; `ignore_cache` covers the authoring loop.
 Expressions (Wave D / G-EXPR, format 1.1): a numeric node param may be
 `{"expr": "width / 2 - wall"}` in the restricted dialect the manifest constraints
 use (apps/studio/src/lib/safeFormula.ts — arithmetic, comparison, boolean and
-ternary over identifiers and numeric literals; no strings, no calls, at most 256
-characters and 128 tokens). Identifiers are manifest parameter ids the graph
+ternary over identifiers and numeric literals; no strings, at most 256 characters and
+128 tokens), plus calls to the fixed set of functions in EXPR_FUNCTIONS, which the
+constraint dialect does not have. Identifiers are manifest parameter ids the graph
 declares in a top-level `parameters` object (each with a fallback `default` and
 an optional string→number `map` for non-numeric select options), or names from
 the ordered top-level `derived` list. An expression is parsed and validated at
@@ -78,7 +79,7 @@ _SELECTOR_RE = re.compile(r"^[\w|<>%#()+.\- ]*$")
 # Identifiers the generated script defines or cq_runner injects; parameter
 # bindings may not shadow them.
 _RESERVED_IDENTIFIERS = frozenset({
-    "cq", "math", "result", "assembly", "part", "show_object", "target_part",
+    "cq", "math", "result", "assembly", "part", "show_object", "target_part", "i",
 })
 
 _ALLOWED_TOP_KEYS = frozenset({
@@ -89,7 +90,7 @@ _ALLOWED_PARAMETER_KEYS = frozenset({"default", "map"})
 _ALLOWED_DERIVED_KEYS = frozenset({"id", "expr"})
 # A select option value (manifest `options[].value`) as a graph may name it: the
 # charset is closed so json.dumps of it is always a plain Python string literal.
-_OPTION_RE = re.compile(r"^[A-Za-z0-9_.\- ]{0,64}$")
+_OPTION_RE = re.compile(r"^[A-Za-z0-9_./\- ]{0,64}$")
 # What a numeric string must look like to read as a number — the decimal subset of
 # JavaScript's Number(): a non-decimal or underscored spelling is refused, not parsed.
 _NUMERIC_TEXT_RE = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
@@ -155,8 +156,63 @@ def _emit_profile_polyline(v, i, p):
     return f"{v} = cq.Workplane({p['plane']}).polyline({p['points']}).close()"
 
 
+def _emit_profile_slot(v, i, p):
+    return (
+        f"{v} = cq.Workplane({p['plane']}).center({p['x']}, {p['y']})"
+        f".slot2D({p['length']}, {p['width']}, {p['angle']})"
+    )
+
+
+def _emit_profile_ellipse(v, i, p):
+    return (
+        f"{v} = cq.Workplane({p['plane']}).center({p['x']}, {p['y']})"
+        f".ellipse({p['rx']}, {p['ry']}, {p['angle']})"
+    )
+
+
+def _emit_profile_path(v, i, p):
+    return f"{v} = _g_path({p['plane']}, {p['segments']})"
+
+
+def _emit_profile_stack(v, i, p):
+    return f"{v} = _g_stack({i['lower']}, {i['upper']}, {p['height']})"
+
+
 def _emit_extrude(v, i, p):
     return f"{v} = {i['profile']}.extrude({p['height']})"
+
+
+def _emit_extrude_taper(v, i, p):
+    return f"{v} = {i['profile']}.extrude({p['height']}, taper={p['taper']})"
+
+
+def _emit_require(v, i, p):
+    # The check itself runs before anything is built (see `wants` in `transpile`).
+    return f"{v} = {i['shape']}"
+
+
+def _emit_loft(v, i, p):
+    return f"{v} = {i['profile']}.loft(ruled={p['ruled']})"
+
+
+def _emit_sweep_helix(v, i, p):
+    return (
+        f"{v} = {i['profile']}.sweep(cq.Workplane(\"XY\").newObject([cq.Wire.makeHelix("
+        f"{p['pitch']}, {p['height']}, {p['radius']}, lefthand={p['left_handed']})]), "
+        f"isFrenet=True)"
+    )
+
+
+def _emit_cone(v, i, p):
+    # Centred on the origin, as `cylinder` is.
+    return (
+        f"{v} = cq.Workplane(\"XY\").newObject([cq.Solid.makeCone({p['r1']}, {p['r2']}, "
+        f"{p['h']}, cq.Vector(0, 0, -{p['h']} / 2))])"
+    )
+
+
+def _emit_torus(v, i, p):
+    return f"{v} = cq.Workplane(\"XY\").newObject([cq.Solid.makeTorus({p['major']}, {p['minor']})])"
 
 
 def _emit_revolve(v, i, p):
@@ -213,6 +269,13 @@ def _emit_pattern_polar(v, i, p):
     ]
 
 
+def _emit_repeat(v, i, p):
+    return (
+        f"{v} = _g_repeat({i['shape']}, {p['count']}, {p['axis']}, "
+        f"lambda _g_i: ({p['angle']}, ({p['x']}, {p['y']}, {p['z']})))"
+    )
+
+
 def _emit_union(v, i, p):
     return f"{v} = {i['a']}.union({i['b']})"
 
@@ -233,12 +296,33 @@ def _emit_rotate(v, i, p):
     return f"{v} = {i['shape']}.rotate((0, 0, 0), {p['axis']}, {p['angle']})"
 
 
+def _emit_finish(v, i, p, method, size):
+    shape = i["shape"]
+    picked = f"{shape}.faces({p['faces']})" if p["faces"] else shape
+    call = f"{picked}.edges({p['edges']}).{method}({p[size]})"
+    if p["if_possible"] == "False":
+        return f"{v} = {call}"
+    # A rounding that does not fit fails, or comes back as a broken body with no error.
+    # Asked to, keep the body as it was in both cases.
+    return [
+        f"if {p['if_possible']}:",
+        "    try:",
+        f"        {v} = {call}",
+        f"        if not all(_g_s.isValid() for _g_s in {v}.vals()):",
+        f"            {v} = {shape}",
+        "    except Exception:  # noqa: BLE001 - the kernel raises many types here",
+        f"        {v} = {shape}",
+        "else:",
+        f"    {v} = {call}",
+    ]
+
+
 def _emit_fillet(v, i, p):
-    return f"{v} = {i['shape']}.edges({p['edges']}).fillet({p['radius']})"
+    return _emit_finish(v, i, p, "fillet", "radius")
 
 
 def _emit_chamfer(v, i, p):
-    return f"{v} = {i['shape']}.edges({p['edges']}).chamfer({p['distance']})"
+    return _emit_finish(v, i, p, "chamfer", "distance")
 
 
 # Param kinds: "float" (finite number), "count" (int, clamped 1..MAX_PATTERN_COUNT
@@ -267,6 +351,18 @@ NODE_TYPES = {
         "inputs": {},
         "output": "solid",
         "emit": _emit_sphere,
+    },
+    "cone": {
+        "params": {"r1": ("float", 5.0), "r2": ("float", 0.0), "h": ("float", 10.0)},
+        "inputs": {},
+        "output": "solid",
+        "emit": _emit_cone,
+    },
+    "torus": {
+        "params": {"major": ("float", 10.0), "minor": ("float", 2.0)},
+        "inputs": {},
+        "output": "solid",
+        "emit": _emit_torus,
     },
     # ── 2D profiles (consumed by extrude) ─────────────────────────────────────
     "profile_rect": {
@@ -305,11 +401,69 @@ NODE_TYPES = {
         "output": "profile",
         "emit": _emit_profile_polyline,
     },
+    "profile_slot": {
+        "params": {
+            "length": ("float", 20.0), "width": ("float", 8.0), "angle": ("float", 0.0),
+            "x": ("float", 0.0), "y": ("float", 0.0), "plane": ("plane", "XY"),
+        },
+        "inputs": {},
+        "output": "profile",
+        "emit": _emit_profile_slot,
+    },
+    "profile_ellipse": {
+        "params": {
+            "rx": ("float", 10.0), "ry": ("float", 5.0), "angle": ("float", 0.0),
+            "x": ("float", 0.0), "y": ("float", 0.0), "plane": ("plane", "XY"),
+        },
+        "inputs": {},
+        "output": "profile",
+        "emit": _emit_profile_ellipse,
+    },
+    "profile_path": {
+        "params": {
+            "segments": ("path", [
+                {"to": [10.0, 0.0]}, {"via": [5.0, 5.0], "to": [0.0, 0.0]},
+            ]),
+            "plane": ("plane", "XY"),
+        },
+        "inputs": {},
+        "output": "profile",
+        "emit": _emit_profile_path,
+    },
+    "profile_stack": {
+        # `upper` drawn `height` above `lower`: the sections a loft joins. A stack may be
+        # the lower half of another, so any number of sections needs no further node.
+        "params": {"height": ("float", 10.0)},
+        "inputs": {"lower": "profile", "upper": "profile"},
+        "output": "profile",
+        "emit": _emit_profile_stack,
+    },
     "extrude": {
         "params": {"height": ("float", 10.0)},
         "inputs": {"profile": "profile"},
         "output": "solid",
         "emit": _emit_extrude,
+    },
+    "extrude_taper": {
+        "params": {"height": ("float", 10.0), "taper": ("float", 5.0)},
+        "inputs": {"profile": "profile"},
+        "output": "solid",
+        "emit": _emit_extrude_taper,
+    },
+    "loft": {
+        "params": {"ruled": ("condition", False)},
+        "inputs": {"profile": "profile"},
+        "output": "solid",
+        "emit": _emit_loft,
+    },
+    "sweep_helix": {
+        "params": {
+            "pitch": ("float", 2.0), "height": ("float", 10.0), "radius": ("float", 5.0),
+            "left_handed": ("condition", False),
+        },
+        "inputs": {"profile": "profile"},
+        "output": "solid",
+        "emit": _emit_sweep_helix,
     },
     "revolve": {
         "params": {"angle": ("float", 360.0), "axis": ("axis", "z")},
@@ -363,6 +517,13 @@ NODE_TYPES = {
         "emit": _emit_select,
     },
     # ── Patterns ──────────────────────────────────────────────────────────────
+    "require": {
+        # Passes its body on, or refuses the settings when `when` is not met.
+        "params": {"when": ("condition", True)},
+        "inputs": {"shape": "solid"},
+        "output": "solid",
+        "emit": _emit_require,
+    },
     "pattern_linear": {
         "params": {
             "count": ("count", 3),
@@ -378,15 +539,34 @@ NODE_TYPES = {
         "output": "solid",
         "emit": _emit_pattern_polar,
     },
+    "repeat": {
+        # Copies placed by formula: each may read `i`, which counts 0, 1, 2 ...
+        # A copy is turned first and then moved. For rows, grids and rings a plain
+        # pattern cannot make.
+        "params": {
+            "count": ("count", 3),
+            "x": ("series", {"expr": "20 * i"}), "y": ("series", 0.0),
+            "z": ("series", 0.0), "angle": ("series", 0.0), "axis": ("axis", "z"),
+        },
+        "inputs": {"shape": "solid"},
+        "output": "solid",
+        "emit": _emit_repeat,
+    },
     # ── Finishing ─────────────────────────────────────────────────────────────
     "fillet": {
-        "params": {"edges": ("selector", ""), "radius": ("float", 1.0)},
+        "params": {
+            "edges": ("selector", ""), "radius": ("float", 1.0),
+            "faces": ("selector", ""), "if_possible": ("condition", False),
+        },
         "inputs": {"shape": "solid"},
         "output": "solid",
         "emit": _emit_fillet,
     },
     "chamfer": {
-        "params": {"edges": ("selector", ""), "distance": ("float", 1.0)},
+        "params": {
+            "edges": ("selector", ""), "distance": ("float", 1.0),
+            "faces": ("selector", ""), "if_possible": ("condition", False),
+        },
         "inputs": {"shape": "solid"},
         "output": "solid",
         "emit": _emit_chamfer,
@@ -413,7 +593,13 @@ PARAM_KINDS = {
     "float": {"bindable": True, "expr": True, "literal": "number"},
     "count": {"bindable": True, "expr": True, "literal": "integer"},
     "condition": {"bindable": False, "expr": True, "literal": "boolean"},
+    # A float for each copy of a `repeat`: its formula may also read `i`.
+    "series": {"bindable": False, "expr": True, "literal": "number", "reads": ["i"]},
     "points": {"bindable": False, "expr": True, "literal": "array of [x, y] number pairs"},
+    "path": {
+        "bindable": False, "expr": True,
+        "literal": "array of {to: [x, y]} or {via: [x, y], to: [x, y]}, back to its start",
+    },
     "selector": {"bindable": False, "expr": False, "literal": "string"},
     "axis": {"bindable": False, "expr": False, "literal": "x | y | z"},
     "plane": {"bindable": False, "expr": False, "literal": "XY | XZ | YZ"},
@@ -469,7 +655,7 @@ def _condition_literal(value, where: str) -> str:
 def _literal(kind: str, value, where: str) -> str:
     if kind == "condition":
         return _condition_literal(value, where)
-    if kind == "float":
+    if kind in ("float", "series"):
         return _float_literal(value, where)
     if kind == "count":
         return _count_literal(value, where)
@@ -496,7 +682,7 @@ def _bound_expr(kind: str, pid: str, default_literal: str, where: str) -> str:
         return (
             f"min(max(int(_param(lambda: {pid}, {default_literal})), 1), {MAX_PATTERN_COUNT})"
         )
-    if kind in ("selector", "axis", "plane", "condition", "points"):
+    if kind in ("selector", "axis", "plane", "condition", "points", "path", "series"):
         raise GraphError(f"{where}: {kind} params cannot be bound to manifest parameters")
     raise GraphError(f"{where}: unknown param kind {kind!r}")  # pragma: no cover
 
@@ -520,6 +706,15 @@ _EXPR_OPERATORS = (
     "===", "!==", "<=", ">=", "&&", "||", "==", "!=", "+", "-", "*", "/", "%", "<", ">", "!",
 )
 _EXPR_COMPARISON = frozenset({"<", "<=", ">", ">=", "==", "!=", "===", "!=="})
+# The functions a formula may call, with how many values each takes. Angles are radians.
+# A value outside a function's domain is NaN, as in JavaScript, so the unused side of a
+# ternary may hold one; a node that reads it fails by name in `_g_float`.
+EXPR_FUNCTIONS = {
+    "sqrt": (1, 1), "sin": (1, 1), "cos": (1, 1), "tan": (1, 1), "asin": (1, 1),
+    "acos": (1, 1), "atan": (1, 1), "floor": (1, 1), "ceil": (1, 1), "round": (1, 1),
+    "abs": (1, 1), "exp": (1, 1), "log": (1, 1), "atan2": (2, 2), "hypot": (2, 2),
+    "pow": (2, 2), "min": (2, 8), "max": (2, 8),
+}
 # CPython refuses source nested more than 200 brackets deep; stay clear of it.
 _MAX_EMITTED_NESTING = 150
 
@@ -556,7 +751,7 @@ def _expr_tokenize(source: str, where: str) -> list:
                 index += 1
             tokens.append(("identifier", source[start:index]))
             continue
-        if char in "()?:":
+        if char in "()?:,":
             tokens.append((char, char))
             index += 1
             continue
@@ -662,6 +857,8 @@ class _ExprParser:
             return ("number", number)
         if kind == "identifier":
             self.cursor += 1
+            if self.current()[0] == "(":
+                return self.call(value)
             return ("name", value)
         if kind == "(":
             self.cursor += 1
@@ -672,6 +869,24 @@ class _ExprParser:
             return tree
         self.fail("expected value")
         return None  # pragma: no cover - fail() raises
+
+
+    def call(self, name):
+        if name not in EXPR_FUNCTIONS:
+            self.fail(f"unknown function {name!r}")
+        self.cursor += 1
+        values = [self.conditional()]
+        while self.current()[0] == ",":
+            self.cursor += 1
+            values.append(self.conditional())
+        if self.current()[0] != ")":
+            self.fail("expected closing parenthesis")
+        self.cursor += 1
+        low, high = EXPR_FUNCTIONS[name]
+        if not low <= len(values) <= high:
+            wanted = str(low) if low == high else f"{low} to {high}"
+            self.fail(f"{name} takes {wanted} values, got {len(values)}")
+        return ("call", name, *values)
 
 
 def _expr_names(tree) -> set:
@@ -721,6 +936,9 @@ def _emit_expr_tree(tree, scope: dict) -> str:
         return f"_g_and({_emit_expr_tree(tree[1], scope)}, {_emit_expr_tree(tree[2], scope)})"
     if head == "or":
         return f"_g_or({_emit_expr_tree(tree[1], scope)}, {_emit_expr_tree(tree[2], scope)})"
+    if head == "call":
+        values = ", ".join(_emit_expr_tree(child, scope) for child in tree[2:])
+        return f"_g_call({json.dumps(tree[1])}, {values})"
     # "if"
     parts = ", ".join(_emit_expr_tree(child, scope) for child in tree[1:])
     return f"_g_if({parts})"
@@ -745,22 +963,23 @@ class _ExprScope:
         self.used: set[str] = set()
         self.compiled = 0
 
-    def compile(self, value, where: str) -> str:
+    def compile(self, value, where: str, extra=None) -> str:
         if not isinstance(value, dict) or set(value) != {"expr"}:
             raise GraphError(f"{where}: an expression must be an object with one key, 'expr'")
         source = value["expr"]
         if not isinstance(source, str) or not source.strip():
             raise GraphError(f"{where}: 'expr' must be a non-empty string")
         tree = _ExprParser(source, where).parse()
-        unknown = sorted(_expr_names(tree) - set(self.variables))
+        variables = {**self.variables, **(extra or {})}
+        unknown = sorted(_expr_names(tree) - set(variables))
         if unknown:
             raise GraphError(
                 f"{where}: expression reads {unknown}, which the graph does not declare in "
                 f"'parameters' or 'derived' (declared: {sorted(self.variables)})"
             )
-        self.used |= _expr_names(tree)
+        self.used |= _expr_names(tree) - set(extra or {})
         self.compiled += 1
-        emitted = _emit_expr_tree(tree, self.variables)
+        emitted = _emit_expr_tree(tree, variables)
         if _nesting(emitted) > _MAX_EMITTED_NESTING:
             raise GraphError(f"{where}: expression nests too deeply")
         return emitted
@@ -935,6 +1154,55 @@ def _g_count(value, where):
 '''.replace("{max_count}", str(MAX_PATTERN_COUNT))
 
 
+_CALL_HELPER = '''def _g_call(name, *values):
+    values = [float(value) for value in values]
+    if name in ("min", "max"):
+        if any(value != value for value in values):
+            return math.nan
+        return min(values) if name == "min" else max(values)
+    if name in ("floor", "ceil", "round"):
+        if not math.isfinite(values[0]):
+            return values[0]
+        whole = {"floor": math.floor, "ceil": math.ceil, "round": round}[name]
+        return float(whole(values[0]))
+    try:
+        result = abs(values[0]) if name == "abs" else getattr(math, name)(*values)
+    except Exception:  # the sandbox names few exceptions, and math raises only its own
+        return math.nan
+    return float(result)
+'''
+
+
+_PATH_HELPER = '''def _g_path(plane, segments):
+    drawn = cq.Workplane(plane).moveTo(*segments[-1][-1])
+    for points in segments:
+        drawn = drawn.lineTo(*points[0]) if len(points) == 1 else drawn.threePointArc(*points)
+    return drawn.close()
+'''
+
+
+_STACK_HELPER = '''def _g_stack(lower, upper, height):
+    lift = lower.plane.zDir * float(height)
+    out = cq.Workplane(lower.plane)
+    out.ctx.pendingWires.extend(lower.ctx.pendingWires)
+    out.ctx.pendingWires.extend(wire.translate(lift) for wire in upper.ctx.pendingWires)
+    return out
+'''
+
+
+_REPEAT_HELPER = '''def _g_repeat(shape, count, axis, place):
+    copies = []
+    for index in range(count):
+        angle, offset = place(float(index))
+        copy = shape.rotate((0, 0, 0), axis, angle) if angle else shape
+        copies.append(copy.translate(offset))
+    if count == 1:
+        return copies[0]
+    others = cq.Workplane("XY").newObject([solid for copy in copies[1:] for solid in copy.vals()])
+    return copies[0].union(others)
+'''
+
+
 _REVOLVE_HELPER = '''def _g_revolve(profile, angle, axis, where):
     angle = float(angle)
     if not 0.0 < angle <= 360.0:
@@ -1091,6 +1359,16 @@ def _validate_nodes(nodes: list, where: str) -> dict:
                         f"{where}: profile '{ref}' feeds both '{consumer}' and '{node_id}'; "
                         f"a profile can feed one node — duplicate the profile node"
                     )
+            # A stack is several sections, which only a loft (or a taller stack) can read;
+            # a loft of one section has nothing to join.
+            stacked = by_id[ref]["type"] == "profile_stack"
+            if got == "profile" and stacked != (node["type"] == "loft") \
+                    and not (node["type"] == "profile_stack" and socket == "lower"):
+                raise GraphError(
+                    f"{where}: node '{node_id}' cannot take '{ref}'; "
+                    + ("a stack of profiles feeds a loft" if stacked
+                       else "a loft needs a stack of two or more profiles")
+                )
             # A revolve axis must lie in its profile's plane (the plane is a literal,
             # so this is decidable here).
             if node["type"] == "revolve":
@@ -1147,10 +1425,11 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
     declaration_lines += _compile_derived(doc, scope, source_name)
 
     def _expression(raw, kind: str, where: str, tag: str) -> str:
-        if kind not in ("float", "count", "condition"):
+        if kind not in ("float", "count", "condition", "series"):
             raise GraphError(f"{where}: {kind} params take literal values, not expressions")
-        emitted = scope.compile(raw, where)
-        if kind == "float":
+        reads = {name: f"_g_{name}" for name in PARAM_KINDS[kind].get("reads", ())}
+        emitted = scope.compile(raw, where, reads)
+        if kind in ("float", "series"):
             return f"_g_float({emitted}, {json.dumps(tag)})"
         if kind == "count":
             return f"_g_count({emitted}, {json.dumps(tag)})"
@@ -1173,13 +1452,36 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
             pairs.append(f"({coords[0]}, {coords[1]})")
         return "[" + ", ".join(pairs) + "]"
 
+    def _path_expr(node: dict, raw, where: str) -> str:
+        if not isinstance(raw, list) or not 2 <= len(raw) <= MAX_POLYLINE_POINTS:
+            raise GraphError(f"{where}: expected 2..{MAX_POLYLINE_POINTS} segments")
+        out = []
+        for idx, segment in enumerate(raw):
+            if not isinstance(segment, dict) or set(segment) not in ({"to"}, {"via", "to"}):
+                raise GraphError(f"{where}: segment {idx} must be {{to}} or {{via, to}}")
+            points = []
+            for key in ("via", "to"):
+                if key not in segment:
+                    continue
+                if not isinstance(segment[key], list) or len(segment[key]) != 2:
+                    raise GraphError(f"{where}: segment {idx} '{key}' must be an [x, y] pair")
+                coords = [
+                    _expression(value, "float", f"{where} segment {idx}",
+                                f"{node['id']}.segments[{idx}].{key}[{axis_idx}]")
+                    if _is_expr(value) else _float_literal(value, f"{where} segment {idx}")
+                    for axis_idx, value in enumerate(segment[key])
+                ]
+                points.append(f"({coords[0]}, {coords[1]})")
+            out.append(f"[{', '.join(points)}]")
+        return "[" + ", ".join(out) + "]"
+
     def _param_expr(node: dict, name: str, kind: str, default) -> str:
         where = f"{source_name}: node '{node['id']}' param '{name}'"
         raw = node.get("params", {}).get(name, default)
         pid = bindings.get((node["id"], name))
-        if kind == "points" and pid is not None:
+        if kind in ("points", "path") and pid is not None:
             _bound_expr(kind, pid, "", where)  # raises: points are never bindable
-        if _is_expr(raw) or kind == "points":
+        if _is_expr(raw) or kind in ("points", "path"):
             if pid is not None:
                 raise GraphError(
                     f"{where}: bound to manifest parameter '{pid}' and also carries an "
@@ -1187,12 +1489,20 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
                 )
             if kind == "points":
                 return _points_expr(node, raw, where)
+            if kind == "path":
+                return _path_expr(node, raw, where)
             return _expression(raw, kind, where, f"{node['id']}.{name}")
         default_literal = _literal(kind, raw, where)
         if pid is None:
             return default_literal
         return _bound_expr(kind, pid, default_literal, where)
 
+    # Only what the requested part needs is built, when there is a choice to make: several
+    # parts, or a `select`, whose other side may not exist at this setting (a hole of
+    # diameter 0). A graph with neither is emitted straight through.
+    on_demand = len(outputs) > 1 or any(
+        n["type"] in ("select", "require") for n in by_id.values())
+    wants: list[str] = []
     body: list[str] = []
     emitted: set[str] = set()
     remaining = list(by_id.values())
@@ -1211,7 +1521,24 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
                 for name, (kind, default) in spec["params"].items()
             }
             rendered = spec["emit"](f"_n_{node['id']}", input_vars, param_exprs)
-            body.extend([rendered] if isinstance(rendered, str) else rendered)
+            rendered = [rendered] if isinstance(rendered, str) else rendered
+            if on_demand:
+                own, needs = json.dumps(node["id"]), node.get("inputs", {})
+                rendered = [f"if {own} in _need:", *(f"    {line}" for line in rendered)]
+                if node["type"] == "select":
+                    yes, no = (json.dumps(needs[s]) for s in ("if_true", "if_false"))
+                    wants.append(f"if {own} in _need:\n"
+                                 f"    _need.add({yes} if {param_exprs['when']} else {no})")
+                elif node["type"] == "require":
+                    refusal = json.dumps(f"{node['id']}: this design does not allow these settings")
+                    wants.append(f"if {own} in _need:\n"
+                                 f"    if not {param_exprs['when']}:\n"
+                                 f"        raise ValueError({refusal})\n"
+                                 f"    _need.add({json.dumps(needs['shape'])})")
+                elif needs:
+                    listed = ", ".join(json.dumps(ref) for ref in dict.fromkeys(needs.values()))
+                    wants.append(f"if {own} in _need:\n    _need.update([{listed}])")
+            body.extend(rendered)
             emitted.add(node["id"])
             progressed = True
         if not progressed:
@@ -1247,15 +1574,43 @@ def transpile(doc: dict, bindings: dict | None = None, source_name: str = "graph
         "",
         "",
     ])
-    if any(node["type"] == "revolve" for node in by_id.values()):
-        lines.extend(_REVOLVE_HELPER.splitlines())
-        lines.extend(["", ""])
+    used = {node["type"] for node in by_id.values()}
+    for wanted, helper in (
+        (any("_g_call(" in line for line in (*declaration_lines, *body)), _CALL_HELPER),
+        ("profile_path" in used, _PATH_HELPER),
+        ("profile_stack" in used, _STACK_HELPER),
+        ("revolve" in used, _REVOLVE_HELPER),
+        ("repeat" in used, _REPEAT_HELPER),
+    ):
+        if wanted:
+            lines.extend(helper.splitlines())
+            lines.extend(["", ""])
     if declaration_lines:
         lines.extend(declaration_lines)
         lines.append("")
-    lines.extend(body)
 
     default_part = next(iter(outputs))
+    if on_demand:
+        lines.append("_outputs = {")
+        for part_id, ref in outputs.items():
+            lines.append(f"    {json.dumps(part_id)}: {json.dumps(ref)},")
+        lines.append("}")
+        lines.append(f"_target = str(_param(lambda: target_part, {json.dumps(default_part)}))")
+        lines.append("if _target not in _outputs:")
+        lines.append("    raise ValueError(\"Unknown target_part: \" + _target)")
+        lines.append("_need = {_outputs[_target]}")
+        for want in reversed(wants):
+            lines.extend(want.split("\n"))
+        lines.append("")
+        lines.extend(body)
+        lines.append("")
+        # A plain chain of names, not a lookup: only the asked-for one exists.
+        for part_id, ref in outputs.items():
+            lines.append(f"if _target == {json.dumps(part_id)}:")
+            lines.append(f"    result = _n_{ref}")
+        lines.append("")
+        return "\n".join(lines)
+    lines.extend(body)
     lines.append("")
     lines.append("_outputs = {")
     for part_id, ref in outputs.items():

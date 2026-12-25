@@ -147,6 +147,7 @@ export default function GraphViewFrame(props: GraphViewFrameProps) {
               onRetry={graph.retry}
               bindings={bindings}
               values={values}
+              parameters={parameters}
               labelOf={labelOf}
               activeParamId={activeParamId}
               partIds={partIds}

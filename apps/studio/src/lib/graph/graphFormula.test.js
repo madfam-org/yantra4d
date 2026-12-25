@@ -63,7 +63,7 @@ describe('the manifest constraint dialect', () => {
 describe('why a formula is refused', () => {
   it.each([
     ['9'.repeat(257), 'too_long'], ['1 @ 2', 'token'], ['!'.repeat(129) + '1', 'too_many'], ['1 2', 'trailing'],
-    ['1 ? 2', 'otherwise'], ['foo(1)', 'function'], ['sin(1, 2)', 'takes'], ['min(1)', 'takes_range'], ['(1', 'parenthesis'],
+    ['1 ? 2', 'otherwise'], ['foo(1)', 'function'], ['sin(1, 2)', 'takes_one'], ['pow(1)', 'takes_two'], ['min(1)', 'takes_range'], ['(1', 'parenthesis'],
     ['1 +', 'value'], ['-'.repeat(76) + '1', 'too_deep'], ['size', 'missing'], ['1 / 0', 'zero'],
   ])('says why for %.24s', (source, code) => {
     expect(codeOf(source)).toBe(code)
@@ -108,7 +108,13 @@ describe('a condition as rows', () => {
     expect(writeComparisons([{ left: 'a > 1 ? 2 : 3', sign: '<', right: 'b' }])).toBe('(a > 1 ? 2 : 3) < b')
   })
 
-  it.each(['size', 'a > 1 || b > 1', '!(a > 1)', '1 < a < 3', 'a >'])('leaves %s as a formula', (source) => {
+  it('reads a name that has to be on or off', () => {
+    const rows = [{ left: 'lid', sign: 'on', right: '' }, { left: 'open', sign: 'off', right: '' }]
+    expect(readComparisons('lid && !(open)')).toEqual(rows)
+    expect(writeComparisons(rows)).toBe('lid && !open')
+  })
+
+  it.each(['size + 1', 'a > 1 || b > 1', '!(a > 1)', '1 < a < 3', 'a >'])('leaves %s as a formula', (source) => {
     expect(readComparisons(source)).toBeNull()
   })
 })
@@ -130,5 +136,10 @@ describe('a formula in words', () => {
     ['size > 3 ? wall : 2', 'Wall if Size > 3, otherwise 2'],
   ])('%s', (source, said) => {
     expect(sayFormula(readFormula(source), words)).toBe(said)
+  })
+
+  it('says an option by its name', () => {
+    const optionOf = (name, value) => (name === 'size' && value === 2 ? 'Large' : null)
+    expect(sayFormula(readFormula('size == 2 && wall == 2'), { ...words, optionOf })).toBe('Size = Large and Wall = 2')
   })
 })

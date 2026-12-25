@@ -1,14 +1,18 @@
-import { memo } from 'react'
+import { memo, useContext } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps, Node } from '@xyflow/react'
-import { AlertTriangle, Flag, SlidersHorizontal } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, Flag, OctagonX, SlidersHorizontal } from 'lucide-react'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
 import type { GraphIssue, GraphNode, NodeTypeSpec } from '../../../lib/graph/graphDocument'
 import { CARD_FOOT, CARD_LINE, CARD_SOCKETS, CARD_WIDTH } from '../../../lib/graph/graphLayout'
 import type { StackPlace } from '../../../lib/graph/graphLayout'
+import { kindWords, say } from '../../../lib/graph/graphWords'
+import { FoldToggle } from './flowSettings'
 import { NodeIcon } from './nodeWords'
 
 export const OUTPUT_HANDLE = 'out'
+/** Where wires enter a card that stands for its steps too: as a whole, not at one of its inputs. */
+export const FOLDED_HANDLE = 'folded'
 /** How far from the card's left edge wires run: under the middle of the icon. */
 export const WIRE_X = 25
 
@@ -40,13 +44,24 @@ export interface GraphNodeData extends Record<string, unknown> {
   highlighted?: boolean
   /** On the side of a choice that is not taken with the current settings. */
   unused?: boolean
+  /** The steps that belong to it, when the card says so: folded into it, or opened by the visitor. */
+  steps?: { count: number; folded: boolean }
+  /** A limit on the settings that the current ones break. */
+  limitBroken?: boolean
 }
 
 export type GraphFlowNode = Node<GraphNodeData, 'graphNode'>
 
 /** The card's exact height, so the layout can place cards before they are drawn. */
-export function cardHeight({ sockets, parts, issues }: { sockets: number; parts: number; issues: number }): number {
-  return CARD_LINE + (sockets > 1 ? CARD_SOCKETS : 0) + (parts > 0 ? CARD_FOOT : 0) + (issues > 0 ? CARD_FOOT : 0)
+export function cardHeight({ sockets, parts, issues, steps = false, limitBroken = false }: {
+  sockets: number
+  parts: number
+  issues: number
+  steps?: boolean
+  limitBroken?: boolean
+}): number {
+  const feet = [parts > 0, issues > 0, steps, limitBroken].filter(Boolean).length
+  return CARD_LINE + (sockets > 1 ? CARD_SOCKETS : 0) + feet * CARD_FOOT
 }
 
 /** Where along the top edge each socket sits: the body on the left, the rest towards the right. */
@@ -77,9 +92,15 @@ const HANDLE_STILL = '!size-[7px] !min-h-0 !min-w-0 !border !cursor-[inherit]'
  */
 function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNode>) {
   const { t } = useLanguage()
-  const { node, spec, issues, name, typeName, summary, sockets, parts, feeds, adjustable, stack, highlighted = false, unused = false } = data
+  const { node, spec, issues, name, typeName, summary, sockets, parts, feeds, adjustable, stack, highlighted = false, unused = false, steps, limitBroken = false } = data
   const givesOutline = spec !== undefined && spec.output !== 'solid'
+  const toggle = useContext(FoldToggle)
   const hasIssue = issues.length > 0
+  const folded = steps?.folded ?? false
+  // On the read-only canvas the card itself is the button, and the keyboard opens it with "+".
+  const sayKind = (kind: string) => say(kindWords(kind), t)
+  const Steps = isConnectable ? 'button' : 'span'
+  const Chevron = folded ? ChevronRight : ChevronDown
 
   return (
     <div
@@ -87,11 +108,12 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
       data-has-issue={hasIssue ? 'true' : 'false'}
       data-highlighted={highlighted ? 'true' : 'false'}
       data-unused={unused ? 'true' : 'false'}
-      style={{ width: CARD_WIDTH, height: cardHeight({ sockets: sockets.length, parts: parts.length, issues: issues.length }) }}
+      data-folded={folded ? 'true' : 'false'}
+      style={{ width: CARD_WIDTH, height: cardHeight({ sockets: sockets.length, parts: parts.length, issues: issues.length, steps: steps !== undefined, limitBroken }) }}
       className={[
         'relative flex flex-col border bg-card text-card-foreground transition-colors motion-reduce:transition-none',
         CORNERS[stack],
-        hasIssue ? 'border-destructive-readable' : highlighted ? 'border-primary-readable' : parts.length > 0 ? 'border-foreground' : unused ? 'border-dashed border-muted-foreground' : 'border-border',
+        hasIssue || limitBroken ? 'border-destructive-readable' : highlighted ? 'border-primary-readable' : parts.length > 0 ? 'border-foreground' : unused ? 'border-dashed border-muted-foreground' : 'border-border',
         highlighted ? 'z-10 ring-1 ring-primary-readable' : '',
         selected ? 'z-10 outline outline-2 outline-offset-2 outline-ring' : '',
       ].join(' ')}
@@ -105,7 +127,7 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
               <span
                 key={socket}
                 data-testid={`graph-socket-${node.id}-${socket}`}
-                title={problem?.message}
+                title={problem && (problem.said ? say(problem.said, t) : problem.message)}
                 className={['absolute max-w-[45%] truncate', problem ? 'font-medium text-destructive-readable' : chosen ? 'font-medium text-foreground' : ''].join(' ')}
                 style={last ? { right: CARD_WIDTH - socketX(index, sockets.length) + 9 } : { left: socketX(index, sockets.length) + 9 }}
               >
@@ -136,6 +158,30 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
         </span>
       </div>
 
+      {steps && (
+        <Steps
+          onClick={(event: React.MouseEvent) => { event.stopPropagation(); toggle(node.id) }}
+          {...(isConnectable ? { type: 'button' as const, 'aria-expanded': !folded } : { 'aria-hidden': true })}
+          data-testid={`graph-steps-${node.id}`}
+          className={[
+            'nodrag nokey relative flex w-full shrink-0 cursor-pointer items-center gap-1.5 border-t border-border px-2.5 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground',
+            // A finger needs more than the line is high; what is around it only selects the card.
+            'after:absolute after:inset-x-0 after:-top-2 after:-bottom-2.5 after:content-[""] md:after:inset-y-0',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            parts.length > 0 || hasIssue || limitBroken || stack === 'first' || stack === 'middle' ? '' : 'rounded-b-md',
+          ].join(' ')}
+          style={{ height: CARD_FOOT }}
+        >
+          <Chevron aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{t(`graph.${folded ? 'steps' : 'steps_fold'}${steps.count === 1 ? '_one' : ''}`, { count: steps.count })}</span>
+        </Steps>
+      )}
+      {limitBroken && (
+        <div className="flex shrink-0 items-center gap-1.5 px-2.5 text-xs text-destructive-readable" style={{ height: CARD_FOOT }}>
+          <OctagonX aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate">{t('graph.limit_broken')}</span>
+        </div>
+      )}
       {parts.length > 0 && (
         <div className="flex shrink-0 items-center gap-1.5 bg-foreground px-2.5 text-xs font-medium text-background" style={{ height: CARD_FOOT }}>
           <Flag aria-hidden="true" className="size-3 shrink-0" />
@@ -144,12 +190,16 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
       )}
       {hasIssue && (
         <div className="flex shrink-0 items-center gap-1.5 px-2.5 text-xs text-destructive-readable" style={{ height: CARD_FOOT }}
-          title={issues.map((i) => i.message).join('\n')}>
+          title={issues.map((i) => (i.said ? say(i.said, t) : i.message)).join('\n')}>
           <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
           <span className="truncate">{t('graph.node_issue_count', { count: issues.length })}</span>
         </div>
       )}
 
+      {folded && (
+        <Handle type="target" id={FOLDED_HANDLE} position={Position.Top} isConnectable={false}
+          className={`${HANDLE} ${HANDLE_STILL} !bg-foreground ${stack === 'middle' || stack === 'last' ? '!hidden' : ''}`} style={{ left: WIRE_X }} aria-hidden="true" />
+      )}
       {sockets.map(({ socket, type, label }, index) => (
         <Handle
           key={socket}
@@ -160,7 +210,7 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
           className={[HANDLE, type === 'solid' ? '!bg-foreground' : '!bg-background', isConnectable ? HANDLE_LIVE : HANDLE_STILL,
             stack === 'middle' || stack === 'last' ? '!hidden' : '', issues.some((i) => i.socket === socket) ? '!border-destructive-readable' : ''].join(' ')}
           style={{ left: socketX(index, sockets.length) }}
-          aria-label={t('graph.socket_handle', { socket: label, type: t(`graph.kind.${type}`) })}
+          aria-label={t('graph.socket_handle', { socket: label, type: sayKind(type) })}
         />
       ))}
       <Handle

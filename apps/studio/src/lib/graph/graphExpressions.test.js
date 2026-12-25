@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as E from './graphExpressions'
+import { english } from './graphWords'
 
 const base = () => ({
   version: '1.0.0',
@@ -15,6 +16,11 @@ describe('expressionIdentifiers', () => {
 
   it('scans like the safeFormula tokenizer: a number ends before an identifier starts', () => {
     expect(E.expressionIdentifiers('2abc + .5 + x1')).toEqual(['abc', 'x1'])
+  })
+
+  it('leaves out the functions a formula calls, also while it is half typed', () => {
+    expect(E.expressionIdentifiers('max(width, sqrt (wall)) + min')).toEqual(['width', 'wall', 'min'])
+    expect(E.expressionIdentifiers('max(width, ')).toEqual(['width'])
   })
 
   it('returns nothing for a literal', () => {
@@ -77,7 +83,7 @@ describe('buildScope', () => {
     const { issues } = E.buildScope(doc)
     expect(issues).toHaveLength(1)
     expect(issues[0]).toMatchObject({ derivedId: 'x' })
-    expect(issues[0].message).toMatch(/"y"/)
+    expect(issues[0].message).toMatch(/reads y/)
   })
 
   it('refuses duplicates, collisions with parameters and bad ids', () => {
@@ -88,10 +94,10 @@ describe('buildScope', () => {
     }
     const messages = E.buildScope(doc).issues.map((i) => i.message)
     expect(messages).toEqual(expect.arrayContaining([
-      expect.stringMatching(/"bad-id" is not a plain identifier/),
-      expect.stringMatching(/"nodefault" needs a default/),
-      expect.stringMatching(/"x" is defined twice/),
-      expect.stringMatching(/"a" is defined twice/),
+      expect.stringMatching(/"bad-id" cannot be a name/),
+      expect.stringMatching(/nodefault: needs a default/),
+      expect.stringMatching(/x: is defined twice/),
+      expect.stringMatching(/a: is defined twice/),
       expect.stringMatching(/"9z"/),
     ]))
   })
@@ -99,9 +105,9 @@ describe('buildScope', () => {
   it('refuses a named-option default without a map, as the engine does', () => {
     const doc = { ...base(), parameters: { nema: { default: 'NEMA17' } }, derived: [{ id: 'size', expr: 'nema * 2' }] }
     const { issues } = E.buildScope(doc)
-    expect(issues[0].message).toMatch(/"NEMA17", which is neither numeric nor in its map/)
-    // and the derived value that reads it cannot be evaluated either
-    expect(issues[1].message).toMatch(/Missing numeric parameter: nema/)
+    // The derived value that reads it has no value either, but that is the same problem, said once.
+    expect(issues.map((i) => i.message)).toEqual(['nema: the default “NEMA17” needs a number'])
+    expect(E.checkExpression('nema * 2', doc.parameters, {}, [])).toMatchObject({ waits: true, readable: true })
   })
 
   it('accepts the same declaration once the map names the default', () => {
@@ -117,24 +123,26 @@ describe('buildScope', () => {
       parameters: {
         result: { default: 1 },
         extra: { default: 1, unit: 'mm' },
-        badmap: { default: 'a', map: { 'a/b': 1 } },
+        badmap: { default: 'a', map: { 'a&b': 1 } },
+        slashed: { default: '1/2', map: { '1/2': 0.5 } },
         nanmap: { default: 'a', map: { a: 'x' } },
         emptymap: { default: 1, map: {} },
         weird: { default: { nested: true } },
         inf: { default: Infinity },
       },
-      derived: [{ id: 'cq', expr: '1' }, { id: 'ok', expr: '1', note: 'x' }],
+      derived: [{ id: 'cq', expr: '1' }, { id: 'i', expr: '1' }, { id: 'ok', expr: '1', note: 'x' }],
     }
     const messages = E.buildScope(doc).issues.map((i) => i.message).join('\n')
-    expect(messages).toMatch(/"result" is a reserved name/)
-    expect(messages).toMatch(/"extra" has unknown keys: unit/)
-    expect(messages).toMatch(/"badmap" maps "a\/b"/)
-    expect(messages).toMatch(/"nanmap" maps "a" to something that is not a number/)
-    expect(messages).toMatch(/"emptymap" has an empty or malformed 'map'/)
-    expect(messages).toMatch(/"weird" has a default that is not a number/)
-    expect(messages).toMatch(/"inf" has a default that is not finite/)
-    expect(messages).toMatch(/"cq" is a reserved name/)
-    expect(messages).toMatch(/"ok" must have exactly "id" and "expr"/)
+    expect(messages).toMatch(/result is a reserved name/)
+    expect(messages).toMatch(/extra: has entries the engine does not know: unit/)
+    expect(messages).toMatch(/badmap: “a&b” is not a plain option name/)
+    expect(messages).toMatch(/nanmap: “a” needs a number/)
+    expect(messages).toMatch(/emptymap: the numbers for its options are missing/)
+    expect(messages).toMatch(/weird: the default must be a number/)
+    expect(messages).toMatch(/inf: the default must be a number/)
+    expect(messages).toMatch(/cq is a reserved name/)
+    expect(messages).toMatch(/ok: must have a name and a formula, and nothing else/)
+    expect(messages).not.toMatch(/slashed/)
   })
 
   it('takes manifest defaults over declared fallbacks', () => {
@@ -158,13 +166,22 @@ describe('checkExpression', () => {
   it('names identifiers that are not declared', () => {
     const check = E.checkExpression('width + height', declared, scope, [])
     expect(check.undeclared).toEqual(['height'])
-    expect(check.error).toMatch(/"height"/)
+    expect(english(check.problem)).toMatch(/height/)
   })
 
   it('reports an empty expression and a syntax error', () => {
-    expect(E.checkExpression('  ', declared, scope, []).error).toMatch(/empty/)
-    expect(E.checkExpression(42, declared, scope, []).error).toMatch(/empty/)
-    expect(E.checkExpression('width +', declared, scope, []).error).toBeTruthy()
+    expect(english(E.checkExpression('  ', declared, scope, []).problem)).toMatch(/empty/)
+    expect(english(E.checkExpression(42, declared, scope, []).problem)).toMatch(/empty/)
+    expect(english(E.checkExpression('width +', declared, scope, []).problem)).toMatch(/a value is missing/)
+  })
+
+  it('reads a name that has a value only here', () => {
+    expect(E.checkExpression('i * wall', declared, scope, []).undeclared).toEqual(['i'])
+    expect(E.checkExpression('i * wall', declared, scope, [], { i: 3 }).value).toBe(6)
+  })
+
+  it('does not take a name every object has for a declared one', () => {
+    expect(E.checkExpression('constructor + 1', declared, scope, []).undeclared).toEqual(['constructor'])
   })
 })
 
@@ -197,7 +214,7 @@ describe('declaration edits', () => {
   })
 
   it('refuses an id that is not an identifier, or is reserved', () => {
-    expect(() => E.declareParameter(base(), 'bad-id', { default: 1 })).toThrow(/identifier/)
+    expect(() => E.declareParameter(base(), 'bad-id', { default: 1 })).toThrow(/cannot be a name/)
     expect(() => E.declareParameter(base(), 'math', { default: 1 })).toThrow(/reserved/)
     expect(() => E.addDerived(base(), 'lambda', '1')).toThrow(/reserved/)
   })
@@ -222,7 +239,7 @@ describe('declaration edits', () => {
     doc = E.addDerived(doc, 'y', 'x * 2')
     expect(() => E.addDerived(doc, 'x', '1')).toThrow(/already defined/)
     expect(() => E.addDerived(doc, 'a', '1')).toThrow(/already defined/)
-    expect(() => E.addDerived(doc, 'no good', '1')).toThrow(/identifier/)
+    expect(() => E.addDerived(doc, 'no good', '1')).toThrow(/cannot be a name/)
     doc = E.setDerivedExpr(doc, 'y', 'x * 3')
     expect(doc.derived[1]).toEqual({ id: 'y', expr: 'x * 3' })
     doc = E.moveDerived(doc, 'y', -1)

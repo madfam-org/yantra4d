@@ -28,7 +28,7 @@ vi.mock('../../config/graph-node-catalog.json', async (importOriginal) => {
   return { default: catalog }
 })
 
-const G = await import('./graphDocument')
+const G = { ...await import('./graphDocument'), ...await import('./graphValidation') }
 
 function ring() {
   return {
@@ -56,14 +56,14 @@ describe('Wave D catalog', () => {
     expect(G.isExpressible('profile_polyline', 'points')).toBe(false)
     const doc = ring()
     doc.nodes[0].params.points = { expr: 'od' }
-    expect(G.validateGraph(doc)[0].message).toMatch(/put expressions on its coordinates/)
+    expect(G.validateGraph(doc)[0].message).toMatch(/Put formulas in its numbers/)
   })
 
   it('checks every expression coordinate, and says which one', () => {
     const doc = ring()
     doc.nodes[0].params.points[2][1] = { expr: 'id / 3' }
     expect(G.validateGraph(doc)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ nodeId: 'section', param: 'points', message: expect.stringMatching(/point 3 y.*"id"/) }),
+      expect.objectContaining({ nodeId: 'section', param: 'points', message: expect.stringMatching(/point 3 Y.*reads id/) }),
     ]))
   })
 
@@ -77,7 +77,7 @@ describe('Wave D catalog', () => {
     const doc = ring()
     doc.nodes[1].params.axis = 'y'
     expect(G.validateGraph(doc)).toEqual([
-      expect.objectContaining({ nodeId: 'body', param: 'axis', message: expect.stringMatching(/not in the profile's XZ plane/) }),
+      expect.objectContaining({ nodeId: 'body', param: 'axis', message: expect.stringMatching(/XZ plane.*cannot turn around Y/) }),
     ])
   })
 
@@ -99,17 +99,17 @@ describe('Wave D catalog', () => {
     const doc = ring()
     doc.nodes.push({ id: 'slab', type: 'extrude', inputs: { profile: 'section' }, params: { height: 2 } })
     expect(G.validateGraph(doc)).toEqual([
-      expect.objectContaining({ nodeId: 'slab', socket: 'profile', message: expect.stringMatching(/already feeds "body"/) }),
+      expect.objectContaining({ nodeId: 'slab', socket: 'profile', message: expect.stringMatching(/already feeds body/) }),
     ])
   })
 
   it('refuses a second profile consumer before the connection is made', () => {
     let doc = ring()
     doc = G.addNode(doc, 'extrude', 'slab')
-    expect(G.connectionProblem(doc, 'slab', 'profile', 'section')).toMatch(/already feeds "body"/)
-    expect(() => G.connect(doc, 'slab', 'profile', 'section')).toThrow(/one node/)
+    expect(G.connectionRefusal(doc, 'slab', 'profile', 'section')).toEqual({ reason: 'outline_used', other: 'body' })
+    expect(() => G.connect(doc, 'slab', 'profile', 'section')).toThrow(/outline_used/)
     // re-pointing the same consumer is not a second consumer
-    expect(G.connectionProblem(doc, 'body', 'profile', 'section')).toBeNull()
+    expect(G.connectionRefusal(doc, 'body', 'profile', 'section')).toBeNull()
   })
 
   it('a select reads a boolean or an expression, numbers included', () => {
@@ -128,7 +128,7 @@ describe('Wave D catalog', () => {
     doc.nodes[2].params.when = { expr: 'count - 2' }
     expect(G.validateGraph(doc)).toEqual([])
     doc.nodes[2].params.when = 1
-    expect(G.validateGraph(doc)[0].message).toMatch(/true or false/)
+    expect(G.validateGraph(doc)[0].message).toMatch(/yes, no or a formula/)
   })
 
   it('enforces the declaration limits', () => {
@@ -138,9 +138,9 @@ describe('Wave D catalog', () => {
     doc.parameters.c = { default: 'm', map: { m: 1, n: 2, o: 3 } }
     const messages = G.validateGraph(doc).map((i) => i.message)
     expect(messages).toEqual(expect.arrayContaining([
-      'Too many declared parameters: 4 (limit 3).',
-      'Too many derived values: 3 (limit 2).',
-      'Declared parameter "c" maps 3 options (limit 2).',
+      'Too many declared parameters: 4. The limit is 3.',
+      'Too many derived values: 3. The limit is 2.',
+      'c has numbers for 3 options. The limit is 2.',
     ]))
   })
 })

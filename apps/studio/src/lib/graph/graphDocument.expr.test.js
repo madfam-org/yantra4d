@@ -15,7 +15,8 @@ vi.mock('../../config/graph-node-catalog.json', async (importOriginal) => {
   return { default: catalog }
 })
 
-const G = await import('./graphDocument')
+const G = { ...await import('./graphDocument'), ...await import('./graphValidation') }
+const { EXPRESSION_LIMITS } = await import('./graphFormula')
 
 function doc() {
   return {
@@ -30,7 +31,7 @@ function doc() {
 
 describe('expression-valued params', () => {
   it('reads the catalog expression block', () => {
-    expect(G.EXPRESSION_LIMITS.max_length).toBe(64)
+    expect(EXPRESSION_LIMITS.max_length).toBe(64)
     expect(G.isExpressible('box', 'w')).toBe(true)
     expect(G.isExpressible('chamfer', 'edges')).toBe(false)
   })
@@ -43,14 +44,20 @@ describe('expression-valued params', () => {
     const d = doc()
     d.nodes[0].params.w = { expr: 'height / 2' }
     expect(G.validateGraph(d)).toContainEqual(
-      { message: '"w": reads "height", which is not declared.', nodeId: 'body', param: 'w' },
+      expect.objectContaining({ message: 'Width: the formula reads height, which this graph does not declare', nodeId: 'body', param: 'w' }),
     )
   })
 
-  it('refuses an expression that gives a boolean for a number', () => {
+  it('takes yes as 1 where a number is wanted, as the engine does', () => {
     const d = doc()
-    d.nodes[0].params.w = { expr: 'width > 10' }
-    expect(G.validateGraph(d)[0].message).toMatch(/true\/false/)
+    d.nodes[0].params.w = { expr: 'inner > 10' }
+    expect(G.validateGraph(d)).toEqual([])
+  })
+
+  it('refuses a formula that gives no number on a node these settings build', () => {
+    const d = doc()
+    d.nodes[0].params.w = { expr: 'sqrt(-inner)' }
+    expect(G.validateGraph(d)).toEqual([expect.objectContaining({ message: 'Width: the formula does not give a number here' })])
   })
 
   it('refuses an expression the evaluator rejects', () => {
@@ -70,7 +77,7 @@ describe('expression-valued params', () => {
     d.nodes.push({ id: 'soft', type: 'chamfer', inputs: { shape: 'body' }, params: { edges: { expr: '1' } } })
     d.outputs = { part: 'soft' }
     expect(G.validateGraph(d)).toEqual([
-      { message: '"edges" does not accept an expression.', nodeId: 'soft', param: 'edges' },
+      expect.objectContaining({ message: 'Edges: does not take a formula', nodeId: 'soft', param: 'edges' }),
     ])
   })
 })

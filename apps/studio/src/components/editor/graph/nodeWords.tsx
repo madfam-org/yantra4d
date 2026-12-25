@@ -1,58 +1,25 @@
 import { useMemo } from 'react'
-import {
-  Box, Circle, CircleDashed, CircleDot, Cone, Cylinder, Drill, Ellipsis, FlipHorizontal, FlipHorizontal2,
-  Globe, Hexagon, Move, Octagon, PackageOpen, RectangleHorizontal, Rotate3d, RotateCw, Shapes, Split,
-  SquareRoundCorner, SquaresIntersect, SquaresSubtract, SquaresUnite, Waypoints, ArrowUpFromLine,
-} from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
-import { NODE_TYPES } from '../../../lib/graph/graphDocument'
+import { NODE_TYPES, isExpressionValue } from '../../../lib/graph/graphDocument'
 import type { GraphNode } from '../../../lib/graph/graphDocument'
-import { formatValue, nodeName } from '../../../lib/graph/graphReadOnly'
+import { copiesOf, formatValue, nodeName } from '../../../lib/graph/graphReadOnly'
 import type { ValueOf } from '../../../lib/graph/graphReadOnly'
+import { paramWords, say as sayWords, socketWords, typeWords } from '../../../lib/graph/graphWords'
+import { formulaSayer } from './formulaWords'
+import type { FormulaSayer, FormulaSource } from './formulaWords'
+import { saySelector } from './selectorWords'
 
-/** One icon per node type. A type the engine adds later shows the neutral one until it gets its own. */
-const NODE_ICONS: Record<string, LucideIcon> = {
-  box: Box,
-  cylinder: Cylinder,
-  sphere: Globe,
-  profile_rect: RectangleHorizontal,
-  profile_circle: Circle,
-  profile_polygon: Hexagon,
-  profile_polyline: Waypoints,
-  extrude: ArrowUpFromLine,
-  revolve: Rotate3d,
-  union: SquaresUnite,
-  cut: SquaresSubtract,
-  intersect: SquaresIntersect,
-  translate: Move,
-  rotate: RotateCw,
-  mirror: FlipHorizontal,
-  reflect: FlipHorizontal2,
-  select: Split,
-  pattern_linear: Ellipsis,
-  pattern_polar: CircleDashed,
-  fillet: SquareRoundCorner,
-  chamfer: Octagon,
-  shell: PackageOpen,
-  hole: Drill,
-  cone: Cone,
-  torus: CircleDot,
-}
-
-export function NodeIcon({ type, className }: { type: string; className?: string }) {
-  const Icon = NODE_ICONS[type] ?? Shapes
-  return <Icon className={className} aria-hidden="true" />
-}
+export { settingLabel } from './formulaWords'
+export { NodeIcon } from './nodeIcons'
 
 /** Params measured as an angle; every other number that is not a count is a length. */
-const ANGLES = new Set(['angle'])
-export const EDGE_WORDS: Record<string, string> = { '': 'all', '|Z': 'upright', '>Z': 'top', '<Z': 'bottom' }
-export const FACE_WORDS: Record<string, string> = { '>Z': 'top', '<Z': 'bottom' }
+const ANGLES = new Set(['angle', 'taper'])
 const MM_PER_INCH = 25.4
+/** How many values of a list are said before "…". */
+const LISTED = 3
 
 /** Without trailing zeros, and with a real minus sign. */
-const trimmed = (value: number, digits: number) => String(Number(value.toFixed(digits))).replace('-', '−')
+const trimmed = (value: number, digits: number) => String(Number(value.toFixed(digits)) || 0).replace('-', '−')
 const asNumber = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
 
 export interface NodeWords {
@@ -64,30 +31,27 @@ export interface NodeWords {
   /** One plain sentence on what the type does, or null for a type without one. */
   does: (type: string) => string | null
   socketName: (type: string, socket: string) => string
-  paramName: (param: string) => string
-  /** What a param is measured in, or '' when it has no unit. */
+  paramName: (type: string, param: string) => string
+  /** What a param is measured in, or '' when it has no unit or none that is known. */
   unitOf: (type: string, param: string) => string
   /** One param's value in words: with its unit, or what it selects. */
   value: (type: string, param: string, value: unknown) => string
   /** The values that matter most on a node, short enough for its card. */
   summary: (node: GraphNode, valueOf: ValueOf) => string
+  /** Names and formulas as a person would say them. */
+  say: FormulaSayer
 }
 
-/** A manifest parameter's label in the visitor's language, or its id. */
-export function settingLabel(parameter: { id: string }, language: string): string {
-  const label = (parameter as { label?: unknown }).label
-  if (typeof label === 'string') return label
-  if (label && typeof label === 'object') {
-    const words = label as Record<string, unknown>
-    const text = words[language] ?? words.en ?? Object.values(words)[0]
-    if (typeof text === 'string') return text
-  }
-  return parameter.id
-}
+const NO_SOURCE: FormulaSource = { doc: null, settings: [] }
 
-/** Everything the graph surfaces say about nodes, in the visitor's language and unit. */
-export function useNodeWords(unit: 'mm' | 'in' = 'mm'): NodeWords {
+/**
+ * Everything the graph surfaces say about nodes, in the visitor's language and
+ * unit. `source` is the document and the settings its formulas read; without it
+ * a formula is said with the names it is written with.
+ */
+export function useNodeWords(unit: 'mm' | 'in' = 'mm', source: FormulaSource = NO_SOURCE): NodeWords {
   const { t, language } = useLanguage()
+  const { doc, settings } = source
   return useMemo(() => {
     /** The translation, or null when the Studio has no words for it (t gives the key back). */
     const known = (key: string) => {
@@ -96,29 +60,49 @@ export function useNodeWords(unit: 'mm' | 'in' = 'mm'): NodeWords {
     }
     const length = (mm: number) => (unit === 'in' ? trimmed(mm / MM_PER_INCH, 3) : trimmed(mm, 2))
     const angle = (degrees: number) => `${trimmed(degrees, 2)}°`
+    const say = formulaSayer({ doc, settings }, t, language, (n) => trimmed(n, 4))
 
-    const typeName = (type: string) => (NODE_TYPES[type] ? known(`graph.type.${type}`) : null) ?? type.replace(/_/g, ' ')
+    const typeName = (type: string) => sayWords(typeWords(type), t)
+    const paramName = (type: string, param: string) => sayWords(paramWords(type, param), t)
+
+    /** 'length', 'angle', or null for a number whose measure the Studio cannot tell. */
+    const measure = (type: string, param: string) => {
+      const kind = NODE_TYPES[type]?.params?.[param]?.kind
+      if (kind !== 'float' && kind !== 'series') return null
+      if (ANGLES.has(param)) return 'angle'
+      return typeof paramWords(type, param) === 'string' ? null : 'length'
+    }
+    const measured = (type: string, param: string, number: number) => {
+      const as = measure(type, param)
+      return as === 'angle' ? angle(number) : as === 'length' ? `${length(number)} ${unit}` : trimmed(number, 4)
+    }
 
     const value = (type: string, param: string, raw: unknown): string => {
       const kind = NODE_TYPES[type]?.params?.[param]?.kind
       if (raw === undefined) return ''
+      if (isExpressionValue(raw)) return say.formula(raw.expr)
       if (kind === 'condition') return t(raw ? 'graph.value.yes' : 'graph.value.no')
       if (kind === 'points' && Array.isArray(raw)) return t('graph.value.points', { count: raw.length })
-      if (kind === 'axis') return String(raw).toUpperCase()
-      if (kind === 'selector') {
-        const word = param === 'face' ? FACE_WORDS[String(raw)] : EDGE_WORDS[String(raw)]
-        return word ? t(`graph.${param === 'face' ? 'face' : 'edges'}.${word}`) : String(raw)
+      if (kind === 'path' && Array.isArray(raw)) return t('graph.value.pieces', { count: raw.length })
+      if (kind === 'series' && Array.isArray(raw)) {
+        const numbers = raw.map(asNumber)
+        if (numbers.some((n) => n === null)) return ''
+        const list = numbers as number[]
+        if (list.length > 0 && list.every((n) => n === list[0])) return measured(type, param, list[0])
+        const plain = (n: number) => (measure(type, param) === 'angle' ? angle(n) : length(n))
+        const shown = list.length > LISTED + 1 ? [...list.slice(0, LISTED).map(plain), '…', plain(list[list.length - 1])] : list.map(plain)
+        return `${shown.join(', ')}${measure(type, param) === 'length' ? ` ${unit}` : ''}`
       }
+      if (kind === 'axis') return String(raw).toUpperCase()
+      if (kind === 'selector') return saySelector(param, String(raw), t)
       const number = asNumber(raw)
       if (number === null) return formatValue(raw)
-      if (kind === 'count') return trimmed(number, 0)
-      if (kind !== 'float') return trimmed(number, 4)
-      return ANGLES.has(param) ? angle(number) : `${length(number)} ${unit}`
+      return kind === 'count' ? trimmed(number, 0) : measured(type, param, number)
     }
 
     const summary = (node: GraphNode, valueOf: ValueOf): string => {
       const read = (param: string) => valueOf(node, param)
-      const say = (param: string) => value(node.type, param, read(param))
+      const said = (param: string) => value(node.type, param, read(param))
       const lengths = (...params: string[]) => {
         const numbers = params.map((p) => asNumber(read(p)))
         return numbers.some((n) => n === null) ? '' : `${numbers.map((n) => length(n as number)).join(' × ')} ${unit}`
@@ -127,44 +111,78 @@ export function useNodeWords(unit: 'mm' | 'in' = 'mm'): NodeWords {
         const number = asNumber(read(param))
         return number === null ? '' : `⌀ ${length(number * factor)} ${unit}`
       }
-      const alongAxes = (axes: Array<[string, string]>, alone: boolean) => {
-        const numbers = axes.map(([param, axis]) => [asNumber(read(param)), axis] as const)
-        if (numbers.some(([n]) => n === null)) return null
-        const moved = numbers.filter(([n]) => n !== 0) as Array<readonly [number, string]>
+      const along = (axes: Array<[string, number | null]>, alone: boolean) => {
+        if (axes.some(([, n]) => n === null)) return null
+        const moved = axes.filter(([, n]) => n !== 0) as Array<[string, number]>
         if (moved.length === 0) return ''
-        const text = moved.map(([n, axis]) => (alone && moved.length === 1 ? length(n) : `${axis} ${length(n)}`)).join(' ')
+        const text = moved.map(([axis, n]) => (alone && moved.length === 1 ? length(n) : `${axis} ${length(n)}`)).join(' ')
         return `${text} ${unit}`
       }
       const joined = (...parts: string[]) => parts.filter(Boolean).join(' · ')
+      const condition = () => {
+        const when = node.params?.when
+        return isExpressionValue(when) ? say.formula(when.expr) : said('when')
+      }
 
       switch (node.type) {
         case 'box': return lengths('w', 'd', 'h')
-        case 'cylinder': return joined(across('r', 2), say('h'))
+        case 'cylinder': return joined(across('r', 2), said('h'))
+        case 'cone': {
+          const [low, high] = [asNumber(read('r1')), asNumber(read('r2'))]
+          return low === null || high === null ? '' : joined(`⌀ ${length(2 * low)} → ${length(2 * high)} ${unit}`, said('h'))
+        }
+        case 'torus': return joined(across('major', 2), across('minor', 2))
         case 'sphere':
         case 'profile_circle': return across('r', 2)
+        case 'profile_ellipse': {
+          const [rx, ry] = [asNumber(read('rx')), asNumber(read('ry'))]
+          return rx === null || ry === null ? '' : `⌀ ${length(2 * rx)} × ${length(2 * ry)} ${unit}`
+        }
         case 'profile_rect': return lengths('w', 'd')
-        case 'profile_polygon': return joined(t('graph.value.sides', { count: say('sides') }), across('diameter'))
-        case 'profile_polyline': return say('points')
-        case 'extrude': return say('height')
-        case 'revolve': return t('graph.value.about', { angle: say('angle'), axis: say('axis') })
-        case 'rotate': return t('graph.value.about', { angle: say('angle'), axis: say('axis') })
+        case 'profile_slot': return lengths('length', 'width')
+        case 'profile_polygon': return joined(t('graph.value.sides', { count: said('sides') }), across('diameter'))
+        case 'profile_polyline': return said('points')
+        case 'profile_path': return said('segments')
+        case 'profile_stack': return said('height') && t('graph.value.above', { height: said('height') })
+        case 'extrude': return said('height')
+        case 'extrude_taper': return joined(said('height'), said('taper'))
+        case 'loft': return read('ruled') ? t('graph.value.ruled') : ''
+        case 'sweep_helix': {
+          const [height, pitch] = [asNumber(read('height')), asNumber(read('pitch'))]
+          return joined(across('radius', 2), height === null || !pitch ? '' : t('graph.value.turns', { count: trimmed(height / pitch, 1) }))
+        }
+        case 'revolve':
+        case 'rotate': return t('graph.value.about', { angle: said('angle'), axis: said('axis') })
         case 'translate': {
-          const text = alongAxes([['x', 'X'], ['y', 'Y'], ['z', 'Z']], false)
+          const text = along([['X', asNumber(read('x'))], ['Y', asNumber(read('y'))], ['Z', asNumber(read('z'))]], false)
           return text === '' ? t('graph.value.in_place') : text ?? ''
         }
         case 'mirror':
         case 'reflect': return t('graph.value.across', { plane: String(read('plane') ?? '') })
         case 'pattern_linear': {
-          const step = alongAxes([['dx', 'X'], ['dy', 'Y'], ['dz', 'Z']], true)
-          return step ? t('graph.value.every', { count: say('count'), step }) : ''
+          const step = along([['X', asNumber(read('dx'))], ['Y', asNumber(read('dy'))], ['Z', asNumber(read('dz'))]], true)
+          return step ? t('graph.value.every', { count: said('count'), step }) : ''
         }
-        case 'pattern_polar': return t('graph.value.every', { count: say('count'), step: say('angle') })
-        case 'fillet': return say('radius')
-        case 'chamfer': return say('distance')
-        case 'shell': return say('thickness')
+        case 'pattern_polar': return t('graph.value.every', { count: said('count'), step: said('angle') })
+        case 'repeat': {
+          const count = trimmed(copiesOf(node, valueOf), 0)
+          const steps = ['x', 'y', 'z', 'angle'].map((param) => evenStep(read(param)))
+          const step = steps.some((s) => s === null) ? null : joined(
+            along([['X', steps[0]], ['Y', steps[1]], ['Z', steps[2]]], true) ?? '', steps[3] ? angle(steps[3]) : '')
+          return step ? t('graph.value.every', { count, step }) : t('graph.value.copies', { count })
+        }
+        case 'fillet': return said('radius')
+        case 'chamfer': return said('distance')
+        case 'shell': return said('thickness')
         case 'hole': return across('diameter')
-        case 'select': return say('when')
-        default: return ''
+        case 'select':
+        case 'require': return condition()
+        // A type the engine gained since: its first numbers, by name.
+        default: return joined(...Object.entries(NODE_TYPES[node.type]?.params ?? {})
+          .filter(([param, spec]) => (spec.kind === 'float' || spec.kind === 'count') && asNumber(read(param)) !== null)
+          .sort(([a], [b]) => Number(b in (node.params ?? {})) - Number(a in (node.params ?? {})))
+          .slice(0, 2)
+          .map(([param]) => `${paramName(node.type, param)} ${said(param)}`))
       }
     }
 
@@ -173,14 +191,41 @@ export function useNodeWords(unit: 'mm' | 'in' = 'mm'): NodeWords {
       typeName,
       verb: (type) => known(`graph.short.${type}`) ?? typeName(type),
       does: (type) => known(`graph.does.${type}`),
-      socketName: (type, socket) => known(`graph.socket.${type}.${socket}`) ?? known(`graph.socket.${socket}`) ?? socket,
-      paramName: (param) => known(`graph.param.${param}`) ?? param,
+      socketName: (type, socket) => sayWords(socketWords(type, socket), t),
+      paramName,
       unitOf: (type, param) => {
-        if (NODE_TYPES[type]?.params?.[param]?.kind !== 'float') return ''
-        return ANGLES.has(param) ? '°' : unit
+        const as = measure(type, param)
+        return as === 'angle' ? '°' : as === 'length' ? unit : ''
       },
       value,
       summary,
+      say,
     }
-  }, [t, language, unit])
+  }, [t, language, unit, doc, settings])
 }
+
+/**
+ * What to call each node where several are listed: by its name, and by what it
+ * does and its id too when another node has the same name.
+ */
+export function distinctNames(nodes: GraphNode[], words: NodeWords): (id: string) => string {
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const named = new Map<string, number>()
+  for (const node of nodes) named.set(words.name(node), (named.get(words.name(node)) ?? 0) + 1)
+  return (id) => {
+    const node = byId.get(id)
+    if (!node) return id
+    const name = words.name(node)
+    return (named.get(name) as number) > 1 ? `${name} · ${words.verb(node.type)} · ${id}` : name
+  }
+}
+
+/** How much a value grows from each copy to the next: 0 when it does not, null when it is not even. */
+function evenStep(value: unknown): number | null {
+  if (!Array.isArray(value)) return asNumber(value) === null ? null : 0
+  const list = value.map(asNumber)
+  if (list.some((n) => n === null)) return null
+  const step = list.length > 1 ? (list[1] as number) - (list[0] as number) : 0
+  return list.every((n, i) => i === 0 || Math.abs((n as number) - (list[i - 1] as number) - step) < 1e-6) ? step : null
+}
+

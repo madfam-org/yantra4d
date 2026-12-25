@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
 import { useGraphHistory } from '../../../hooks/editor/useGraphHistory'
 import type { GraphMoment } from '../../../hooks/editor/useGraphHistory'
+import { cardsOf, useGraphView } from '../../../hooks/editor/useGraphView'
 import {
   NODE_TYPES,
   addNode,
   clearPositions,
   connect,
-  connectionProblem,
   connectionRefusal,
+  connectionRules,
   disconnect,
   freezePositions,
   nodePosition,
@@ -21,18 +22,21 @@ import {
   serializeGraph,
   setNodePosition,
   setOutput,
-  validateGraph,
 } from '../../../lib/graph/graphDocument'
 import type { GraphDoc, GraphIssue, GraphNode, NodePosition } from '../../../lib/graph/graphDocument'
 import { bindingChanges, bindingConflicts, dropNodeBindings } from '../../../lib/graph/graphBindings'
 import type { BindingMap } from '../../../lib/graph/graphBindings'
 import { buildScope, checkExpression } from '../../../lib/graph/graphExpressions'
 import type { ManifestParameterLike } from '../../../lib/graph/graphExpressions'
-import { CARD_WIDTH, COLUMN_GAP, layoutGraph, nextFreePosition, socketNames, wiredInputs } from '../../../lib/graph/graphLayout'
-import { nodesDrivenBy, partsByNode, upstreamOf, valueReader } from '../../../lib/graph/graphReadOnly'
+import { isFoldedSocket } from '../../../lib/graph/graphFold'
+import { CARD_WIDTH, COLUMN_GAP, layoutGraph, nextFreePosition, socketKind, socketNames, socketsOf, wiredInputs } from '../../../lib/graph/graphLayout'
+import { limitsBroken, nodesDrivenBy, partsByNode, unusedNow, upstreamOf, valueReader } from '../../../lib/graph/graphReadOnly'
+import type { ValueOf } from '../../../lib/graph/graphReadOnly'
+import { refusalWords, validateGraph } from '../../../lib/graph/graphValidation'
+import { say } from '../../../lib/graph/graphWords'
 import { detour } from '../../../lib/graph/graphWire'
 import type { PlacedCard } from '../../../lib/graph/graphWire'
-import GraphNodeCard, { OUTPUT_HANDLE, WIRE_X, cardHeight } from './GraphNodeCard'
+import GraphNodeCard, { FOLDED_HANDLE, OUTPUT_HANDLE, WIRE_X, cardHeight } from './GraphNodeCard'
 import type { GraphFlowNode } from './GraphNodeCard'
 import GraphWire from './GraphWire'
 import type { GraphFlowEdge } from './GraphWire'
@@ -40,8 +44,9 @@ import GraphZoomControls from './GraphZoomControls'
 import GraphPalette, { PALETTE_DRAG_TYPE } from './GraphPalette'
 import GraphInspector from './GraphInspector'
 import GraphDeclarations from './GraphDeclarations'
+import GraphViewBar, { needsViewBar } from './GraphViewBar'
 import GraphIssues from '../GraphIssues'
-import { controlsHeight, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
+import { FoldToggle, MAP_FROM, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
 import { useNodeWords } from './nodeWords'
 import { useIsMobile } from '../../../hooks/system/useMediaQuery'
 
@@ -81,8 +86,9 @@ export interface GraphEditorProps {
 const nodeTypes = { graphNode: GraphNodeCard }
 const edgeTypes = { wire: GraphWire }
 const NO_PARTS: string[] = []
-/** From here on a graph is larger than the canvas, and a map of it helps. */
-const MAP_FROM = 30
+const NO_ISSUES: GraphIssue[] = []
+/** From this many cards on, only those in sight are drawn. */
+const CULL_FROM = 80
 const TOOL = 'h-11 gap-1.5 px-2.5 text-xs md:h-8'
 const ICON_TOOL = 'size-11 md:size-8'
 
@@ -112,16 +118,17 @@ function GraphEditorInner(props: GraphEditorProps) {
   const { t } = useLanguage()
   const colorMode = useCanvasTheme()
   const ariaLabelConfig = useFlowLabels(true)
-  // A graph is written in millimetres whatever unit the visitor reads sizes in.
-  const words = useNodeWords('mm')
   const flow = useReactFlow<GraphFlowNode, GraphFlowEdge>()
   const { doc } = useMemo(() => parse(props.content), [props.content])
+  // A graph is written in millimetres whatever unit the visitor reads sizes in.
+  const words = useNodeWords('mm', useMemo(() => ({ doc, settings: props.manifestParameters }), [doc, props.manifestParameters]))
   const { selectedId, onSelect: setSelectedId, onDocumentChange, onBindingsChange, bindings, partLabel = String, shownParts = NO_PARTS } = props
   // The palette starts open on an empty graph (there is nothing else to do) and
   // closed otherwise, so the canvas gets the room in a narrow editor column.
   const [paletteOpen, setPaletteOpen] = useState(() => (parse(props.content).doc?.nodes.length ?? 0) === 0)
   const [declarationsOpen, setDeclarationsOpen] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ text: string; refused: boolean } | null>(null)
+  const view = useGraphView(doc, { shownParts, selectedId, onSelect: setSelectedId, editing: true })
   // A phone's bottom sheet leaves no room for a graph, so there it opens in the
   // whole window, with the details under the canvas instead of beside it.
   const phone = useIsMobile()
@@ -139,9 +146,19 @@ function GraphEditorInner(props: GraphEditorProps) {
   const scope = useMemo(() => (doc ? buildScope(doc, manifestDefaults).scope : {}), [doc, manifestDefaults])
   const derivedIds = useMemo(() => (doc?.derived ?? []).map((d) => d.id), [doc])
   const checkExpr = useCallback(
-    (expr: string) => checkExpression(expr, doc?.parameters ?? {}, scope, derivedIds),
+    (expr: string, also?: Record<string, number>) => checkExpression(expr, doc?.parameters ?? {}, scope, derivedIds, also),
     [doc, scope, derivedIds],
   )
+  const valueOf = useMemo<ValueOf>(() => (doc ? valueReader(doc, bindings, manifestDefaults) : () => undefined), [doc, bindings, manifestDefaults])
+  // Problems and broken limits show on the card a node is folded into, too.
+  const { issuesOf, broken } = useMemo(() => {
+    const issuesOf = new Map<string, GraphIssue[]>()
+    for (const issue of issues) {
+      const card = issue.nodeId && view.cardOf.get(issue.nodeId)
+      if (card) issuesOf.set(card, [...(issuesOf.get(card) ?? []), issue])
+    }
+    return { issuesOf, broken: doc ? limitsBroken(doc, valueOf, unusedNow(doc, valueOf)) : new Set<string>() }
+  }, [doc, issues, valueOf, view.cardOf])
 
   // ── Every edit goes out through here, and can be taken back.
   const now = useMemo<GraphMoment>(() => ({ content: props.content, bindings }), [props.content, bindings])
@@ -167,8 +184,8 @@ function GraphEditorInner(props: GraphEditorProps) {
   const holdFocus = useCallback(() => {
     if (!canvas.current?.contains(document.activeElement)) canvas.current?.focus({ preventScroll: true })
   }, [])
-  const opened = useRef(expanded)
-  useEffect(() => { if (opened.current) canvas.current?.focus({ preventScroll: true }) }, [])
+  const startedWide = useRef(expanded)
+  useEffect(() => { if (startedWide.current) canvas.current?.focus({ preventScroll: true }) }, [])
   const worked = useRef(false)
   useEffect(() => {
     if (worked.current && document.activeElement === document.body) canvas.current?.focus({ preventScroll: true })
@@ -187,35 +204,38 @@ function GraphEditorInner(props: GraphEditorProps) {
   // author moves a card; from then on every card stays where it is.
   const roots = useMemo(() => Object.values(doc?.outputs ?? {}), [doc])
   const arranged = useMemo(() => Boolean(doc?.nodes.some((n) => nodePosition(n))), [doc])
+  const { nodes: shown, folded, opened, stepsOf } = view
+  const brokenCards = useMemo(() => cardsOf(view.cardOf, broken), [view.cardOf, broken])
   const { positions, cards } = useMemo(() => {
     const cards = new Map<string, PlacedCard>()
     if (!doc) return { positions: new Map<string, NodePosition>(), cards }
     const parts = partsByNode(doc)
     const heightOf = (n: GraphNode) => cardHeight({
-      sockets: Object.keys(NODE_TYPES[n.type]?.inputs ?? {}).length,
+      sockets: folded.has(n.id) ? 0 : socketsOf(n).length,
       parts: (parts.get(n.id) ?? []).length,
-      issues: issues.filter((i) => i.nodeId === n.id).length,
+      issues: issuesOf.get(n.id)?.length ?? 0,
+      steps: folded.has(n.id) || opened.has(n.id),
+      limitBroken: brokenCards.has(n.id),
     })
-    const { positions } = layoutGraph(doc.nodes, { roots, heightOf })
-    for (const node of doc.nodes) cards.set(node.id, { id: node.id, ...positions.get(node.id)!, width: CARD_WIDTH, height: heightOf(node) })
+    const { positions } = layoutGraph(shown, { roots, heightOf })
+    for (const node of shown) cards.set(node.id, { id: node.id, ...positions.get(node.id)!, width: CARD_WIDTH, height: heightOf(node) })
     return { positions, cards }
-  }, [doc, roots, issues])
+  }, [doc, shown, folded, opened, roots, issuesOf, brokenCards])
 
   // ── Canvas nodes: derived from the document, with React Flow's own changes
   // (measuring, dragging) applied on top until the document changes again.
   const derivedNodes = useMemo<GraphFlowNode[]>(() => {
     if (!doc) return []
     const parts = partsByNode(doc)
-    const fed = new Set(doc.nodes.flatMap((n) => Object.values(n.inputs ?? {})))
-    const valueOf = valueReader(doc, bindings, manifestDefaults)
-    const adjustable = new Set(props.manifestParameters.flatMap((p) => [...nodesDrivenBy(doc, bindings, p.id)]))
-    return doc.nodes.map((node) => {
-      const spec = NODE_TYPES[node.type]
+    const fed = new Set(shown.flatMap((n) => Object.values(n.inputs ?? {})))
+    const adjustable = cardsOf(view.cardOf, props.manifestParameters.flatMap((p) => [...nodesDrivenBy(doc, bindings, p.id)]))
+    return shown.map((node) => {
       const name = words.name(node)
       const typeName = words.verb(node.type)
       const summary = words.summary(node, valueOf)
       const labels = (parts.get(node.id) ?? []).map(partLabel)
-      const own = issues.filter((i) => i.nodeId === node.id)
+      const own = issuesOf.get(node.id) ?? NO_ISSUES
+      const inside = folded.get(node.id)?.length
       return {
         id: node.id,
         type: 'graphNode' as const,
@@ -227,25 +247,30 @@ function GraphEditorInner(props: GraphEditorProps) {
           name,
           [typeName, summary].filter(Boolean).join(' '),
           ...(labels.length > 0 ? [t('inside.produces', { parts: labels.join(', ') })] : []),
+          ...(brokenCards.has(node.id) ? [t('graph.limit_broken')] : []),
           ...(own.length > 0 ? [t('graph.node_issue_count', { count: own.length })] : []),
         ].join('. '),
         domAttributes: { 'aria-roledescription': undefined },
         data: {
           node,
-          spec,
+          spec: NODE_TYPES[node.type],
           issues: own,
           name,
           typeName,
           summary,
-          sockets: socketNames(node.type).map((socket) => ({ socket, type: spec.inputs[socket], label: words.socketName(node.type, socket) })),
+          sockets: inside ? [] : socketsOf(node).map((socket) => ({ socket, type: socketKind(node.type, socket), label: words.socketName(node.type, socket) })),
           parts: labels,
           feeds: fed.has(node.id),
           adjustable: adjustable.has(node.id),
           stack: 'single' as const,
+          steps: inside || opened.has(node.id) ? { count: inside ?? stepsOf(node.id), folded: inside !== undefined } : undefined,
+          limitBroken: brokenCards.has(node.id),
         },
       }
     })
-  }, [doc, issues, selectedId, bindings, manifestDefaults, props.manifestParameters, positions, words, partLabel, t])
+    // `stepsOf` only counts, and changes whenever the cards do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, shown, folded, opened, issuesOf, brokenCards, selectedId, bindings, valueOf, props.manifestParameters, positions, words, partLabel, t])
 
   const [flowNodes, setFlowNodes] = useState<GraphFlowNode[]>(derivedNodes)
   const [flowSource, setFlowSource] = useState(derivedNodes)
@@ -262,15 +287,17 @@ function GraphEditorInner(props: GraphEditorProps) {
 
   const edges = useMemo<GraphFlowEdge[]>(() => {
     if (!doc) return []
-    const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+    const byId = new Map(shown.map((n) => [n.id, n]))
     const all = [...cards.values()]
-    return doc.nodes.flatMap((node) => wiredInputs(node, byId).map(({ socket, from }) => ({
+    return shown.flatMap((node) => wiredInputs(node, byId).map(({ socket, from }) => ({
       id: edgeId(from, node.id, socket),
       type: 'wire' as const,
       source: from,
       sourceHandle: OUTPUT_HANDLE,
       target: node.id,
-      targetHandle: socket,
+      targetHandle: isFoldedSocket(socket) ? FOLDED_HANDLE : socket,
+      // A wire into a folded card belongs to a step inside it: open the card to change it.
+      ...(isFoldedSocket(socket) ? { deletable: false, selectable: false, focusable: false } : {}),
       ariaLabel: t('graph.edge_label', { source: words.name(byId.get(from)!), target: words.name(node) }),
       data: {
         via: detour(cards.get(from)!, cards.get(node.id)!, WIRE_X, all, COLUMN_GAP),
@@ -278,7 +305,7 @@ function GraphEditorInner(props: GraphEditorProps) {
         active: from === selectedId || node.id === selectedId,
       },
     })))
-  }, [doc, cards, words, selectedId, t])
+  }, [doc, shown, cards, words, selectedId, t])
 
   // ── Keep the node being worked on in view: a new one, one picked in the list
   // of problems, one the inspector would push out of sight.
@@ -290,22 +317,39 @@ function GraphEditorInner(props: GraphEditorProps) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [expanded])
-  // The side pane and the full window each open on their own best view.
-  const openedIn = useRef<boolean | null>(null)
+  // The side pane and the full window each open on their own best view, and so
+  // does what the visitor asks to see instead. A card opened or folded stays
+  // under the pointer while the others move around it.
+  const openedIn = useRef<string | null>(null)
+  const [touched, setTouched] = useState<{ id: string } | null>(null)
+  const drawn = useRef<{ cards: Map<string, PlacedCard>; touched: typeof touched } | null>(null)
   useEffect(() => {
     if (!doc || size.width === 0 || size.height === 0) return
+    const before = drawn.current
+    drawn.current = { cards, touched }
     const from = flow.getViewport()
     let to = from
-    if (openedIn.current !== size.expanded) {
-      openedIn.current = size.expanded
-      const ends = shownParts.flatMap((part) => doc.outputs[part] ?? [])
-      const part = [...upstreamOf(doc.nodes, ends)].flatMap((id) => cards.get(id) ?? [])
+    const opening = `${size.expanded} ${view.epoch}`
+    let wanted = selectedId ? [selectedId] : []
+    if (openedIn.current !== opening) {
+      openedIn.current = opening
+      const ends = view.scope === 'all' ? shownParts.flatMap((part) => doc.outputs[part] ?? []) : view.roots
+      const part = [...upstreamOf(shown, ends)].flatMap((id) => cards.get(id) ?? [])
       if (cards.size > 0) to = openingView(size, [...cards.values()], part, cards.get(ends[0] ?? roots[0]))
+    } else if (touched && before && before.touched !== touched) {
+      to = heldView(from, before.cards, cards, [touched.id])
+      const steps = Object.values(doc.nodes.find((n) => n.id === touched.id)?.inputs ?? {})
+      wanted = [touched.id, ...(folded.has(touched.id) ? [] : steps)]
     }
-    const card = selectedId ? cards.get(selectedId) : undefined
-    if (card) to = panInto(to, { width: size.width, height: size.height - controlsHeight() }, [card])
-    if (to !== from) void flow.setViewport(to, { duration: moveDuration() })
-  }, [doc, shownParts, roots, selectedId, cards, size, flow])
+    const found = wanted.flatMap((id) => cards.get(id) ?? [])
+    if (to !== from) void flow.setViewport(to, { duration: touched === before?.touched ? moveDuration() : 0 })
+    if (found.length === 0) return
+    const next = panInto(to, { width: size.width, height: size.height - controlsHeight() }, found)
+    if (next.x !== to.x || next.y !== to.y || next.zoom !== to.zoom) void flow.setViewport(next, { duration: moveDuration() })
+  }, [doc, shown, folded, shownParts, roots, view.epoch, view.scope, view.roots, touched, selectedId, cards, size, flow])
+  const { toggle } = view
+  const toggleCard = (id: string) => { setTouched({ id }); toggle(id) }
+  const goTo = (id: string) => { setSelectedId(id); focusSoon(canvas.current, id) }
 
   const onNodesChange = useCallback((changes: NodeChange<GraphFlowNode>[]) => {
     // React Flow reports a click on another node as two changes, in either
@@ -329,12 +373,19 @@ function GraphEditorInner(props: GraphEditorProps) {
       if (was && Math.round(was.x) === Math.round(n.position.x) && Math.round(was.y) === Math.round(n.position.y)) continue
       next = setNodePosition(next, n.id, n.position)
       changed = true
+      // The steps folded into a card go where it goes.
+      for (const step of was ? folded.get(n.id) ?? [] : []) {
+        const at = nodePosition(doc.nodes.find((s) => s.id === step)!)
+        if (at) next = setNodePosition(next, step, { x: at.x + n.position.x - was!.x, y: at.y + n.position.y - was!.y })
+      }
     }
     if (changed) emit(next, true)
-  }, [doc, arranged, positions, emit])
+  }, [doc, arranged, positions, folded, emit])
 
-  const removeNodes = useCallback((ids: string[]) => {
-    if (!doc || ids.length === 0) return
+  /** Remove cards: a folded one with the steps that are only there for it. */
+  const removeNodes = useCallback((cards: string[]) => {
+    if (!doc || cards.length === 0) return
+    const ids = cards.flatMap((id) => [id, ...(folded.get(id) ?? [])])
     let next = doc
     let map = bindings
     for (const id of ids) {
@@ -344,27 +395,23 @@ function GraphEditorInner(props: GraphEditorProps) {
     if (ids.includes(selectedId ?? '')) setSelectedId(null)
     const bindingsChanged = Object.keys(bindingChanges(bindings, map)).length > 0
     emit(next, false, bindingsChanged ? map : undefined)
-  }, [doc, emit, bindings, selectedId, setSelectedId])
+    const steps = ids.length - cards.length
+    if (steps > 0) setNotice({ text: t(steps === 1 ? 'graph.removed_steps_one' : 'graph.removed_steps', { count: steps }), refused: false })
+  }, [doc, folded, emit, bindings, selectedId, setSelectedId, t])
 
   /** Connect, or say in the visitor's language why these two do not go together. */
   const tryConnect = useCallback((source: string, target: string, socket: string) => {
     if (!doc) return
     const refusal = connectionRefusal(doc, target, socket, source)
-    if (connectionProblem(doc, target, socket, source) === null) {
+    if (!refusal) {
       emit(connect(doc, target, socket, source))
+      if (folded.has(target)) toggle(target)
       return
     }
-    if (!refusal) return
     const nameOf = (id: string) => { const n = doc.nodes.find((x) => x.id === id); return n ? words.name(n) : id }
-    const targetType = doc.nodes.find((n) => n.id === target)?.type ?? ''
-    setNotice(
-      refusal.reason === 'kind'
-        ? t('graph.refused_kind', { socket: words.socketName(targetType, socket), needed: t(`graph.kind.${refusal.needed}`), source: nameOf(source), given: t(`graph.kind.${refusal.given}`) })
-        : refusal.reason === 'loop'
-          ? t('graph.refused_loop', { source: nameOf(source), target: nameOf(target) })
-          : t('graph.refused_outline_used', { source: nameOf(source), other: nameOf(refusal.other) }),
-    )
-  }, [doc, emit, t, words])
+    const node = doc.nodes.find((n) => n.id === target)
+    if (node) setNotice({ text: say(refusalWords(refusal, source, node, nameOf), t), refused: true })
+  }, [doc, folded, toggle, emit, t, words])
 
   const onConnect = useCallback((conn: Connection) => {
     if (conn.targetHandle) tryConnect(conn.source, conn.target, conn.targetHandle)
@@ -372,7 +419,7 @@ function GraphEditorInner(props: GraphEditorProps) {
 
   const isValidConnection = useCallback((conn: Connection | Edge) => {
     if (!doc || !conn.targetHandle) return false
-    return connectionProblem(doc, conn.target, conn.targetHandle, conn.source) === null
+    return connectionRefusal(doc, conn.target, conn.targetHandle, conn.source) === null
   }, [doc])
 
   // A wire let go on a card, not on a dot, still means that card; one let go on
@@ -390,11 +437,12 @@ function GraphEditorInner(props: GraphEditorProps) {
     if (aimed) { tryConnect(source, target, aimed); return }
     // Only a free input is filled by guessing: replacing one has to be meant.
     const sockets = socketNames(node.type)
-    const fitting = sockets.filter((s) => connectionProblem(doc, target, s, source) === null)
+    const refusalOf = connectionRules(doc, target)
+    const fitting = sockets.filter((s) => refusalOf(s, source) === null)
     const free = (s: string) => !node.inputs?.[s]
     const socket = fitting.find(free) ?? (fitting.length === 0 ? sockets.find(free) ?? sockets[0] : undefined)
     if (socket) tryConnect(source, target, socket)
-    else if (sockets.length > 0) setNotice(t('graph.refused_full', { target: words.name(node) }))
+    else if (sockets.length > 0) setNotice({ text: t('graph.refused_full', { target: words.name(node) }), refused: true })
   }, [doc, tryConnect, t, words])
 
   const onEdgesChange = useCallback((changes: EdgeChange<GraphFlowEdge>[]) => {
@@ -416,7 +464,7 @@ function GraphEditorInner(props: GraphEditorProps) {
     // An operation on one shape, added while a shape is selected, is meant for
     // that shape. If it was the finished part, the result now is.
     const sockets = socketNames(type)
-    if (!at && selectedId && sockets.length === 1 && connectionProblem(next, created.id, sockets[0], selectedId) === null) {
+    if (!at && selectedId && sockets.length === 1 && connectionRefusal(next, created.id, sockets[0], selectedId) === null) {
       next = connect(next, created.id, sockets[0], selectedId)
       if (NODE_TYPES[type].output === 'solid') {
         for (const [part, ref] of Object.entries(doc.outputs)) if (ref === selectedId) next = setOutput(next, part, created.id)
@@ -528,6 +576,8 @@ function GraphEditorInner(props: GraphEditorProps) {
         </Button>
       </div>
 
+      {needsViewBar(doc, view) && <GraphViewBar doc={doc} view={view} words={words} valueOf={valueOf} partLabel={partLabel} onPick={goTo} />}
+
       <div className={beside ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col'}>
         {(paletteOpen || declarationsOpen) && (
           <div className={beside ? 'w-80 shrink-0 overflow-y-auto border-r border-border' : 'max-h-[50%] shrink-0 overflow-y-auto border-b border-border'}>
@@ -550,8 +600,9 @@ function GraphEditorInner(props: GraphEditorProps) {
           onDrop={onDrop}>
           {/* Over the canvas, so a wire that is refused does not move the cards under the pointer. */}
           {notice && (
-            <div className="absolute inset-x-2 top-2 z-20 mx-auto flex max-w-lg items-start gap-2 rounded-md border border-destructive-readable bg-card px-3 py-1.5 text-xs leading-5 text-destructive-readable" role="alert">
-              <span className="min-w-0 flex-1 self-center">{notice}</span>
+            <div role={notice.refused ? 'alert' : 'status'} data-testid="graph-notice"
+              className={`absolute inset-x-2 top-2 z-20 mx-auto flex max-w-lg items-start gap-2 rounded-md border bg-card px-3 py-1.5 text-xs leading-5 ${notice.refused ? 'border-destructive-readable text-destructive-readable' : 'border-border'}`}>
+              <span className="min-w-0 flex-1 self-center">{notice.text}</span>
               <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-6"
                 onClick={() => setNotice(null)} aria-label={t('graph.dismiss')}>
                 <X className="size-3.5" aria-hidden="true" />
@@ -565,6 +616,7 @@ function GraphEditorInner(props: GraphEditorProps) {
           )}
           {/* Sized by the canvas around it: a percentage height is nothing in a sheet that only has a maximum. */}
           <div className="absolute inset-0">
+            <FoldToggle.Provider value={toggleCard}>
             <ReactFlow<GraphFlowNode, GraphFlowEdge>
               nodes={flowNodes}
               edges={edges}
@@ -587,12 +639,14 @@ function GraphEditorInner(props: GraphEditorProps) {
               deleteKeyCode={['Backspace', 'Delete']}
               proOptions={{ hideAttribution: false }}
               attributionPosition="bottom-left"
+              onlyRenderVisibleElements={shown.length >= CULL_FROM}
             >
               <Background gap={16} size={1} />
-              {doc.nodes.length >= MAP_FROM && beside && (
+              {shown.length >= MAP_FROM && beside && (
                 <MiniMap pannable zoomable position="top-right" className="!bg-card" style={{ width: 140, height: 100 }} />
               )}
             </ReactFlow>
+            </FoldToggle.Provider>
           </div>
           <GraphZoomControls
             onZoomIn={() => void flow.zoomIn({ duration: moveDuration() })}
@@ -616,6 +670,9 @@ function GraphEditorInner(props: GraphEditorProps) {
               manifestParameters={props.manifestParameters}
               partIds={props.partIds}
               checkExpression={checkExpr}
+              valueOf={valueOf}
+              view={{ ...view, toggle: toggleCard }}
+              limitBroken={broken.has(selected.id)}
               onDocChange={(next) => emit(next)}
               onBindingsChange={changeBindings}
               onDelete={(id) => removeNodes([id])}

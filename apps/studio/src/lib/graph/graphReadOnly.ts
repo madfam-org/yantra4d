@@ -16,12 +16,13 @@
  * Pure functions over the same model the editor uses (`graphDocument.ts`); no
  * React, no I/O.
  */
-import { NODE_TYPES, dependenciesOf, isExpressionValue } from './graphDocument'
+import { LIMITS, NODE_TYPES, dependenciesOf, formulasIn, isExpressionValue, kindReads } from './graphDocument'
 import type { GraphDoc, GraphNode, ParamValue } from './graphDocument'
 import { bindingKey } from './graphBindings'
 import type { BindingMap } from './graphBindings'
-import { socketNames } from './graphLayout'
+import { socketsOf } from './graphLayout'
 import { buildScope, checkExpression, expressionIdentifiers } from './graphExpressions'
+import { plainWords } from './graphWords'
 
 export type ParamSource =
   | { kind: 'bound'; parameterId: string; value: ParamValue | undefined }
@@ -59,11 +60,13 @@ export function readGraph(content: string): GraphDoc | null {
   return doc
 }
 
-/** Every expression string inside a param value (a whole value, or coordinates in a list). */
-function expressionsIn(value: unknown): string[] {
-  if (isExpressionValue(value)) return [value.expr]
-  if (Array.isArray(value)) return value.flatMap(expressionsIn)
-  return []
+/** Work out something about a document once, and keep it for as long as the document is in use. */
+function once<T>(work: (doc: GraphDoc) => T): (doc: GraphDoc) => T {
+  const known = new WeakMap<GraphDoc, T>()
+  return (doc) => {
+    if (!known.has(doc)) known.set(doc, work(doc))
+    return known.get(doc) as T
+  }
 }
 
 /**
@@ -71,7 +74,7 @@ function expressionsIn(value: unknown): string[] {
  * are evaluated in list order and may only read earlier ones, so one pass in
  * order resolves the whole chain.
  */
-function derivedReads(doc: GraphDoc): Map<string, Set<string>> {
+const derivedReads = once((doc) => {
   const declared = new Set(Object.keys(doc.parameters ?? {}))
   const reads = new Map<string, Set<string>>()
   for (const d of doc.derived ?? []) {
@@ -84,18 +87,30 @@ function derivedReads(doc: GraphDoc): Map<string, Set<string>> {
     reads.set(d.id, out)
   }
   return reads
-}
+})
 
 /** The manifest parameters an expression reads, directly or through derived values. */
-function parametersRead(expr: string, doc: GraphDoc, derived: Map<string, Set<string>>): string[] {
-  const declared = new Set(Object.keys(doc.parameters ?? {}))
+function parametersRead(expr: string, doc: GraphDoc): string[] {
+  const declared = doc.parameters ?? {}
+  const derived = derivedReads(doc)
   const out = new Set<string>()
   for (const ident of expressionIdentifiers(expr)) {
-    if (declared.has(ident)) out.add(ident)
+    if (Object.prototype.hasOwnProperty.call(declared, ident)) out.add(ident)
     for (const p of derived.get(ident) ?? []) out.add(p)
   }
   return [...out]
 }
+
+/** The nodes whose formulas read each manifest parameter. */
+const nodesReading = once((doc) => {
+  const readers = new Map<string, Set<string>>()
+  for (const node of doc.nodes) {
+    for (const { expr } of formulasIn(node.params ?? {})) {
+      for (const id of parametersRead(expr, doc)) readers.set(id, (readers.get(id) ?? new Set()).add(node.id))
+    }
+  }
+  return readers
+})
 
 /** What drives each param of a node, in catalog order, then any extra params the node carries. */
 export function paramRows(
@@ -107,8 +122,6 @@ export function paramRows(
   const spec = NODE_TYPES[node.type]
   const names = [...Object.keys(spec?.params ?? {})]
   for (const name of Object.keys(node.params ?? {})) if (!names.includes(name)) names.push(name)
-  const derived = derivedReads(doc)
-
   return names.map((name) => {
     const key = bindingKey(node.id, name)
     const boundTo = Object.entries(bindings).find(([, targets]) => targets.includes(key))?.[0]
@@ -117,24 +130,23 @@ export function paramRows(
     }
     const value = node.params?.[name]
     if (value === undefined) return { name, source: { kind: 'default', value: spec?.params?.[name]?.default } }
-    const exprs = expressionsIn(value)
     if (isExpressionValue(value)) {
-      return { name, source: { kind: 'expression', expr: value.expr, reads: parametersRead(value.expr, doc, derived) } }
+      return { name, source: { kind: 'expression', expr: value.expr, reads: parametersRead(value.expr, doc) } }
     }
-    if (exprs.length > 0) {
-      const reads = [...new Set(exprs.flatMap((e) => parametersRead(e, doc, derived)))]
+    const formulas = formulasIn(value)
+    if (formulas.length > 0) {
+      const reads = [...new Set(formulas.flatMap((f) => parametersRead(f.expr, doc)))]
       return { name, source: { kind: 'expression', expr: formatValue(value), reads } }
     }
     return { name, source: { kind: 'literal', value } }
   })
 }
 
-/** The node's input sockets and what is wired into each. */
+/** The node's input sockets and what is wired into each. A type the catalog lacks has the sockets it is wired by. */
 export function socketRows(node: GraphNode): SocketRow[] {
-  const spec = NODE_TYPES[node.type]
-  return socketNames(node.type).map((socket) => ({
+  return socketsOf(node).map((socket) => ({
     socket,
-    type: spec.inputs[socket],
+    type: NODE_TYPES[node.type]?.inputs[socket] ?? 'solid',
     from: node.inputs?.[socket] ?? null,
   }))
 }
@@ -145,21 +157,10 @@ export function socketRows(node: GraphNode): SocketRow[] {
  * derived value).
  */
 export function nodesDrivenBy(doc: GraphDoc, bindings: BindingMap, parameterId: string): Set<string> {
-  const driven = new Set<string>()
+  const driven = new Set(nodesReading(doc).get(parameterId) ?? [])
   for (const target of bindings[parameterId] ?? []) {
     const dot = target.indexOf('.')
     if (dot > 0) driven.add(target.slice(0, dot))
-  }
-  if (!(parameterId in (doc.parameters ?? {}))) return driven
-  const derived = derivedReads(doc)
-  for (const node of doc.nodes) {
-    if (driven.has(node.id)) continue
-    for (const value of Object.values(node.params ?? {})) {
-      if (expressionsIn(value).some((e) => parametersRead(e, doc, derived).includes(parameterId))) {
-        driven.add(node.id)
-        break
-      }
-    }
   }
   return driven
 }
@@ -215,24 +216,40 @@ export type ValueOf = (node: GraphNode, param: string) => unknown
 
 /**
  * What each param is worth with the current slider values: a bound parameter's
- * value, an evaluated expression, a literal, or the node's default. An
+ * value, an evaluated expression, a literal, or the node's default. A value for
+ * each copy (`series`) that differs between copies is the list of them. An
  * expression that cannot be evaluated gives undefined, never a guess.
  */
 export function valueReader(doc: GraphDoc, bindings: BindingMap, values: Record<string, unknown>): ValueOf {
   const { scope } = buildScope(doc, values)
   const declared = doc.parameters ?? {}
-  const derivedIds = (doc.derived ?? []).map((d) => d.id)
+  const derivedIds = new Set((doc.derived ?? []).map((d) => d.id))
   const boundTo = new Map(Object.entries(bindings).flatMap(([pid, targets]) => targets.map((target) => [target, pid] as const)))
-  const resolve = (value: unknown): unknown => {
-    if (isExpressionValue(value)) return checkExpression(value.expr, declared, scope, derivedIds).value
-    return Array.isArray(value) ? value.map(resolve) : value
+  const resolve = (value: unknown, also?: Record<string, number>): unknown => {
+    if (isExpressionValue(value)) return checkExpression(value.expr, declared, scope, derivedIds, also).value
+    if (Array.isArray(value)) return value.map((v) => resolve(v))
+    if (typeof value !== 'object' || value === null) return value
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, resolve(inner)]))
   }
-  return (node, param) => {
+  const valueOf: ValueOf = (node, param) => {
     const parameterId = boundTo.get(bindingKey(node.id, param))
     if (parameterId !== undefined && values[parameterId] !== undefined) return values[parameterId]
-    const stored = node.params?.[param]
-    return stored === undefined ? NODE_TYPES[node.type]?.params?.[param]?.default : resolve(stored)
+    const spec = NODE_TYPES[node.type]?.params?.[param]
+    const stored = node.params?.[param] ?? spec?.default
+    const counters = isExpressionValue(stored) ? kindReads(spec?.kind ?? '').filter((name) => expressionIdentifiers(stored.expr).includes(name)) : []
+    if (counters.length > 0) {
+      return Array.from({ length: copiesOf(node, valueOf) }, (_, copy) => resolve(stored, Object.fromEntries(counters.map((c) => [c, copy]))))
+    }
+    const value = resolve(stored)
+    return typeof value === 'boolean' && isExpressionValue(stored) && spec?.kind !== 'condition' ? Number(value) : value
   }
+  return valueOf
+}
+
+/** How many copies a node makes with these values, as the engine counts them. */
+export function copiesOf(node: GraphNode, valueOf: ValueOf): number {
+  const count = Number(valueOf(node, 'count'))
+  return Number.isFinite(count) ? Math.min(Math.max(Math.trunc(count), 1), LIMITS.max_pattern_count) : 1
 }
 
 /** The input a `select` node passes on with the current values, or null when that is unknown. */
@@ -243,16 +260,29 @@ export function chosenInput(node: GraphNode, valueOf: ValueOf): string | null {
   return when ? 'if_true' : 'if_false'
 }
 
-/** Nodes that reach no finished part with the current values: the side of a choice not taken. */
-export function unusedNow(doc: GraphDoc, valueOf: ValueOf): Set<string> {
-  const chosen = doc.nodes.map((node) => {
+/** The nodes with each choice wired only to the side it takes with the current values. */
+export function choicesMade(nodes: GraphNode[], valueOf: ValueOf): GraphNode[] {
+  return nodes.map((node) => {
     const socket = chosenInput(node, valueOf)
     const from = socket ? node.inputs?.[socket] : undefined
     return socket && from ? { ...node, inputs: { [socket]: from } } : node
   })
-  const used = upstreamOf(chosen, Object.values(doc.outputs))
+}
+
+/** Nodes that reach no finished part with the current values: the side of a choice not taken. */
+export function unusedNow(doc: GraphDoc, valueOf: ValueOf): Set<string> {
+  const used = upstreamOf(choicesMade(doc.nodes, valueOf), Object.values(doc.outputs))
   const reachable = upstreamOf(doc.nodes, Object.values(doc.outputs))
   return new Set([...reachable].filter((id) => !used.has(id)))
+}
+
+/** Limits (`require`) the current values break: the engine refuses to build past them. */
+export function limitsBroken(doc: GraphDoc, valueOf: ValueOf, unused: Set<string>): Set<string> {
+  return new Set(doc.nodes.filter((node) => {
+    if (node.type !== 'require' || unused.has(node.id)) return false
+    const when = valueOf(node, 'when')
+    return (typeof when === 'boolean' || typeof when === 'number') && !when
+  }).map((node) => node.id))
 }
 
 /** A node's name in the visitor's language: its `meta.label`, or its id read as words. */
@@ -264,6 +294,6 @@ export function nodeName(node: GraphNode, language = 'en'): string {
     const text = byLanguage[language] ?? byLanguage.en ?? byLanguage.es ?? Object.values(byLanguage)[0]
     if (typeof text === 'string' && text.trim()) return text
   }
-  const words = node.id.replace(/_+/g, ' ').trim()
-  return words ? words[0].toUpperCase() + words.slice(1) : node.id
+  const words = plainWords(node.id)
+  return words[0].toUpperCase() + words.slice(1)
 }

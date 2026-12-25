@@ -150,6 +150,13 @@ class Parser {
 
   private get token(): Token { return this.tokens[this.at] }
 
+  /** Step over a sign that must be here, and say where it ended. */
+  private expect(kind: Token['kind'], otherwise: string): number {
+    if (this.token.kind !== kind) throw new FormulaError(otherwise)
+    this.at += 1
+    return this.tokens[this.at - 1].end
+  }
+
   private match(...signs: string[]): string | null {
     if (this.token.kind !== 'operator' || !signs.includes(this.token.value)) return null
     this.at += 1
@@ -167,8 +174,7 @@ class Parser {
     if (this.token.kind !== '?') return when
     this.at += 1
     const yes = this.conditional()
-    if (this.token.kind !== ':') throw new FormulaError('otherwise')
-    this.at += 1
+    this.expect(':', 'otherwise')
     const no = this.conditional()
     return { op: 'if', when, yes, no, start: when.start, end: no.end }
   }
@@ -234,7 +240,7 @@ class Parser {
     if (kind === '(') {
       this.at += 1
       const of = this.conditional()
-      return { op: 'group', of, start, end: this.close() }
+      return { op: 'group', of, start, end: this.expect(')', 'parenthesis') }
     }
     throw new FormulaError('value')
   }
@@ -248,19 +254,12 @@ class Parser {
       this.at += 1
       values.push(this.conditional())
     }
-    const end = this.close()
+    const end = this.expect(')', 'parenthesis')
     const [low, high] = takes
     if (values.length < low || values.length > high) {
-      throw new FormulaError(low === high ? 'takes' : 'takes_range', { name, count: values.length, low, high })
+      throw new FormulaError(low < high ? 'takes_range' : low === 1 ? 'takes_one' : 'takes_two', { name, count: values.length, low, high })
     }
     return { op: 'call', name, values, start, end }
-  }
-
-  /** Step over a closing parenthesis and say where it ended. */
-  private close(): number {
-    if (this.token.kind !== ')') throw new FormulaError('parenthesis')
-    this.at += 1
-    return this.tokens[this.at - 1].end
   }
 }
 
@@ -444,7 +443,7 @@ export function writeSteps({ first, step }: Steps, counter = 'i'): string {
   return Number(first) === 0 && first.trim() !== '' ? grows : `${held(first, false)} + ${grows}`
 }
 
-/** One comparison of a condition: `left sign right`. */
+/** One line of a condition: `left sign right`, or a name that must be `on` or `off`. */
 export interface Comparing {
   left: string
   sign: string
@@ -457,6 +456,12 @@ export function readComparisons(source: string): Comparing[] | null {
   const collect = (tree: FormulaTree): boolean => {
     const t = bare(tree)
     if (t.op === 'and') return collect(t.left) && collect(t.right)
+    const off = t.op === 'unary' && t.sign === '!'
+    const name = off ? bare(t.of) : t
+    if (name.op === 'name') {
+      rows.push({ left: name.name, sign: off ? 'off' : 'on', right: '' })
+      return true
+    }
     if (t.op !== 'compare' || bare(t.left).op === 'compare' || bare(t.right).op === 'compare') return false
     const sign = t.sign === '===' ? '==' : t.sign === '!==' ? '!=' : t.sign
     rows.push({ left: textOf(t.left, source), sign, right: textOf(t.right, source) })
@@ -467,7 +472,10 @@ export function readComparisons(source: string): Comparing[] | null {
 }
 
 export function writeComparisons(rows: Comparing[]): string {
-  return rows.map(({ left, sign, right }) => `${held(left, false)} ${sign} ${held(right, false)}`).join(' && ')
+  return rows.map(({ left, sign, right }) => {
+    if (sign === 'on') return held(left, true)
+    return sign === 'off' ? `!${held(left, true)}` : `${held(left, false)} ${sign} ${held(right, false)}`
+  }).join(' && ')
 }
 
 // ── Saying a formula in words ─────────────────────────────────────────────────
@@ -475,6 +483,8 @@ export function writeComparisons(rows: Comparing[]): string {
 export interface FormulaWords {
   /** What a name is called: a setting's label, or the name itself. */
   nameOf: (name: string) => string
+  /** What a setting is set to when it has this value: "GT2" rather than 0. */
+  optionOf?: (name: string, value: number) => string | null
   number: (value: number) => string
   and: string
   or: string
@@ -504,6 +514,10 @@ export function sayFormula(tree: FormulaTree, words: FormulaWords): string {
     case 'call': return `${tree.name}(${tree.values.map(say).join(', ')})`
     case 'and':
     case 'or': return `${say(tree.left)} ${tree.op === 'and' ? words.and : words.or} ${say(tree.right)}`
-    default: return `${say(tree.left)} ${SIGNS[tree.sign] ?? tree.sign} ${say(tree.right)}`
+    default: {
+      const [left, right] = [bare(tree.left), bare(tree.right)]
+      const option = tree.op === 'compare' && /=/.test(tree.sign) && left.op === 'name' && right.op === 'number' ? words.optionOf?.(left.name, right.value) : null
+      return `${say(tree.left)} ${SIGNS[tree.sign] ?? tree.sign} ${option ?? say(tree.right)}`
+    }
   }
 }

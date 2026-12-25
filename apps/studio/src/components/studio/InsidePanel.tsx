@@ -1,19 +1,24 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ListTree, Loader2, Maximize2, Minimize2, RotateCcw, Workflow, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, ListFilter, ListTree, Loader2, Maximize2, Minimize2, OctagonX, RotateCcw, Workflow, X } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
+import { cardsOf, useGraphView } from '../../hooks/editor/useGraphView'
+import type { GraphView } from '../../hooks/editor/useGraphView'
+import GraphViewBar, { needsViewBar } from '../editor/graph/GraphViewBar'
 import GraphViewCanvas from '../editor/graph/GraphViewCanvas'
-import { NodeIcon, useNodeWords } from '../editor/graph/nodeWords'
+import { focusSoon } from '../editor/graph/flowSettings'
+import { NodeIcon, distinctNames, useNodeWords } from '../editor/graph/nodeWords'
 import type { NodeWords } from '../editor/graph/nodeWords'
-import { NODE_TYPES } from '../../lib/graph/graphDocument'
+import { NODE_TYPES, consumersOf } from '../../lib/graph/graphDocument'
 import type { GraphDoc, GraphNode } from '../../lib/graph/graphDocument'
 import type { BindingMap } from '../../lib/graph/graphBindings'
+import type { ManifestParameterLike } from '../../lib/graph/graphExpressions'
 import { buildOrder } from '../../lib/graph/graphLayout'
 import {
   chosenInput,
   formatValue,
-  graphForParts,
+  limitsBroken,
   nodesDrivenBy,
   paramRows,
   partsByNode,
@@ -33,6 +38,8 @@ export interface InsidePanelProps {
   bindings: BindingMap
   /** Current manifest parameter values, so every node shows the sizes it has now. */
   values: Record<string, unknown>
+  /** The settings themselves, whose names and options the formulas are said with. */
+  parameters?: ManifestParameterLike[]
   /** A manifest parameter's label in the visitor's language. */
   labelOf: (parameterId: string) => string
   /** The parameter the visitor is hovering or changing, or null. */
@@ -53,6 +60,12 @@ const RAIL_ITEM = 'h-11 whitespace-nowrap min-w-0 rounded-sm px-2.5 text-xs font
 const LINK = 'rounded-sm text-left underline decoration-border underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[44px] md:min-h-0'
 const NO_NODES: Set<string> = new Set()
 const NO_PARTS: string[] = []
+const NO_SETTINGS: ManifestParameterLike[] = []
+/** More links than this in one place are not read; the rest wait behind a button. */
+const LINKS = 6
+/** In a graph this small there is nothing to gain from showing only a part of it. */
+const MANY = 12
+const ACTION = 'flex min-h-[44px] items-center gap-1.5 rounded-sm font-medium text-primary-readable hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[28px]'
 const NOTHING_COVERED = { bottom: 0, right: 0 }
 
 /**
@@ -65,33 +78,38 @@ const NOTHING_COVERED = { bottom: 0, right: 0 }
 export default function InsidePanel(props: InsidePanelProps) {
   const {
     state, onRetry, bindings, values, labelOf, activeParamId,
-    partIds = NO_PARTS, partLabel = String, unit = 'mm', expanded = false, onExpandedChange, onPartsFocus,
+    parameters = NO_SETTINGS, partIds = NO_PARTS, partLabel = String, unit = 'mm', expanded = false, onExpandedChange, onPartsFocus,
   } = props
   const { t } = useLanguage()
-  const words = useNodeWords(unit)
   const [layout, setLayout] = useState<InsideLayout>('canvas')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [followed, setFollowed] = useState('')
-  const [wholeGraph, setWholeGraph] = useState(false)
 
   const content = state.status === 'ready' ? state.graph.content : null
-  const full = useMemo(() => (content === null ? null : readGraph(content)), [content])
-  const ofMode = useMemo(() => (full ? graphForParts(full, partIds) : null), [full, partIds])
-  const doc = wholeGraph ? full : ofMode
+  const doc = useMemo(() => (content === null ? null : readGraph(content)), [content])
+  const words = useNodeWords(unit, useMemo(() => ({ doc, settings: parameters }), [doc, parameters]))
+  const view = useGraphView(doc, { shownParts: partIds, selectedId, onSelect: setSelectedId })
+  const { within, roots } = view
   const valueOf = useMemo<ValueOf>(() => (doc ? valueReader(doc, bindings, values) : () => undefined), [doc, bindings, values])
-  const unused = useMemo(() => (doc ? unusedNow(doc, valueOf) : NO_NODES), [doc, valueOf])
+  // Which side of a choice is in use depends on what the view ends in.
+  const { unused, broken } = useMemo(() => {
+    if (!doc) return { unused: NO_NODES, broken: NO_NODES }
+    const here = { ...doc, nodes: within, outputs: Object.fromEntries(roots.map((id) => [id, id])) }
+    const unused = unusedNow(here, valueOf)
+    return { unused, broken: limitsBroken(here, valueOf, unused) }
+  }, [doc, within, roots, valueOf])
 
   // Which nodes each setting sets, for the settings that set any.
   const setBy = useMemo(() => {
     const sets = new Map<string, Set<string>>()
     if (!doc) return sets
-    const here = new Set(doc.nodes.map((n) => n.id))
+    const here = new Set(within.map((n) => n.id))
     for (const id of new Set([...Object.keys(doc.parameters ?? {}), ...Object.keys(bindings)])) {
       const nodes = new Set([...nodesDrivenBy(doc, bindings, id)].filter((n) => here.has(n)))
       if (nodes.size > 0) sets.set(id, nodes)
     }
     return sets
-  }, [doc, bindings])
+  }, [doc, within, bindings])
   const adjustable = useMemo(() => new Set([...setBy.values()].flatMap((nodes) => [...nodes])), [setBy])
   const shownParam = activeParamId ?? (followed || null)
   const highlighted = (shownParam && setBy.get(shownParam)) || NO_NODES
@@ -117,11 +135,16 @@ export default function InsidePanel(props: InsidePanelProps) {
   }, [open, expanded])
   const covered = open ? measured : NOTHING_COVERED
 
-  const count = doc?.nodes.length ?? 0
-  const total = full?.nodes.length ?? 0
+  const count = within.length
+  const total = doc?.nodes.length ?? 0
+  const panel = useRef<HTMLElement>(null)
+  const goTo = useCallback((id: string) => {
+    setSelectedId(id)
+    focusSoon(panel.current, id)
+  }, [])
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background" aria-labelledby="inside-title" data-testid="inside-panel">
+    <section ref={panel} className="flex h-full min-h-0 flex-col bg-background" aria-labelledby="inside-title" data-testid="inside-panel">
       <header className="flex items-start gap-x-3 border-b border-border px-3 py-2">
         <div className="min-w-0 flex-1">
           <h2 id="inside-title" className="text-sm font-semibold leading-5">{t('inside.title')}</h2>
@@ -161,7 +184,11 @@ export default function InsidePanel(props: InsidePanelProps) {
         )}
       </header>
 
-      {doc && (
+      {doc && needsViewBar(doc, view) && (
+        <GraphViewBar doc={doc} view={view} words={words} valueOf={valueOf} partLabel={partLabel} onPick={goTo} />
+      )}
+
+      {doc && (setBy.size > 0 || shownParam) && (
         <div className="flex flex-wrap items-center gap-x-3 border-b border-border px-3 py-1.5 text-xs">
           {setBy.size > 0 && (
             <select
@@ -180,12 +207,6 @@ export default function InsidePanel(props: InsidePanelProps) {
               ? <span className="font-medium text-primary-readable">{t(highlighted.size === 1 ? 'inside.drives_one' : 'inside.drives', { label: labelOf(shownParam), count: highlighted.size })}</span>
               : <span className="text-muted-foreground"><span className="text-foreground">{labelOf(shownParam)}</span>{' · '}{t('inside.drives_none')}</span>)}
           </p>
-          {ofMode && ofMode.nodes.length < total && (
-            <button type="button" className={`ml-auto text-muted-foreground hover:text-foreground md:min-h-[32px] ${LINK}`}
-              onClick={() => { setWholeGraph((v) => !v); setSelectedId(null) }}>
-              {wholeGraph ? t('inside.show_mode') : t('inside.show_all', { total })}
-            </button>
-          )}
         </div>
       )}
 
@@ -208,8 +229,8 @@ export default function InsidePanel(props: InsidePanelProps) {
           </div>
         ) : layout === 'canvas' ? (
           <GraphViewCanvas
-            key={wholeGraph ? 'all' : 'mode'}
             doc={doc}
+            view={view}
             words={words}
             valueOf={valueOf}
             selectedId={selectedId}
@@ -217,18 +238,20 @@ export default function InsidePanel(props: InsidePanelProps) {
             highlighted={highlighted}
             adjustable={adjustable}
             unused={unused}
+            broken={broken}
             partLabel={partLabel}
             covered={covered}
           />
         ) : (
-          <NodeList doc={doc} words={words} valueOf={valueOf} selectedId={selectedId} onSelect={setSelectedId}
-            highlighted={highlighted} unused={unused} partLabel={partLabel} covered={covered.bottom} />
+          <NodeList doc={doc} view={view} words={words} valueOf={valueOf} selectedId={selectedId} onSelect={setSelectedId}
+            highlighted={highlighted} unused={unused} broken={broken} partLabel={partLabel} covered={covered.bottom} />
         )}
 
         {doc && selected && (
           <div ref={details} className={`absolute z-20 overflow-y-auto border-border bg-background ${expanded ? 'inset-y-0 right-0 w-96 border-l' : 'inset-x-0 bottom-0 max-h-[50%] border-t'}`} data-testid="inside-details">
             <NodeDetails
               doc={doc}
+              view={view}
               node={selected}
               words={words}
               valueOf={valueOf}
@@ -238,6 +261,7 @@ export default function InsidePanel(props: InsidePanelProps) {
               partLabel={partLabel}
               activeParamId={shownParam}
               unused={unused.has(selected.id)}
+              broken={broken.has(selected.id)}
               onSelect={setSelectedId}
             />
           </div>
@@ -253,22 +277,28 @@ export default function InsidePanel(props: InsidePanelProps) {
 
 interface NodeListProps {
   doc: GraphDoc
+  view: GraphView
   words: NodeWords
   valueOf: ValueOf
   selectedId: string | null
   onSelect: (id: string | null) => void
   highlighted: Set<string>
   unused: Set<string>
+  broken: Set<string>
   partLabel: (partId: string) => string
   covered: number
 }
 
-/** The same nodes as the canvas, in the order they are built, one branch at a time. */
-function NodeList({ doc, words, valueOf, selectedId, onSelect, highlighted, unused, partLabel, covered }: NodeListProps) {
+/** The same cards as the canvas, in the order they are built, one branch at a time. */
+function NodeList({ doc, view, words, valueOf, selectedId, onSelect, highlighted, unused, broken, partLabel, covered }: NodeListProps) {
   const { t } = useLanguage()
-  const order = useMemo(() => buildOrder(doc.nodes, Object.values(doc.outputs)), [doc])
-  const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+  const { nodes, folded, opened, cardOf, roots } = view
+  const order = useMemo(() => buildOrder(nodes, roots), [nodes, roots])
+  const numberOf = new Map(order.map((id, index) => [id, index + 1]))
+  const byId = new Map(nodes.map((n) => [n.id, n]))
   const parts = partsByNode(doc)
+  const driven = cardsOf(cardOf, highlighted)
+  const limits = cardsOf(cardOf, broken)
   const current = useRef<HTMLLIElement>(null)
   useEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }) }, [selectedId, covered])
   return (
@@ -277,13 +307,18 @@ function NodeList({ doc, words, valueOf, selectedId, onSelect, highlighted, unus
         const node = byId.get(id)
         if (!node) return null
         const isSelected = id === selectedId
-        const isDriven = highlighted.has(id)
+        const isDriven = driven.has(id)
+        const inside = folded.get(id)?.length
+        const steps = inside ?? (opened.has(id) ? view.stepsOf(id) : 0)
+        const Chevron = inside ? ChevronRight : ChevronDown
         const produces = (parts.get(id) ?? []).map(partLabel)
         const from = socketRows(node).map((s) => s.from).filter((f): f is string => f !== null && byId.has(f))
         // What came just before needs no saying; anything further up does.
         const elsewhere = from.length > 1 || (from.length === 1 && order[index - 1] !== from[0])
+        const sources = from.slice(0, LINKS).map((f) => `${numberOf.get(f)} ${words.name(byId.get(f)!)}`)
+        if (from.length > LINKS) sources.push(t('graph.more', { count: from.length - LINKS }))
         return (
-          <li key={id} ref={isSelected ? current : undefined}>
+          <li key={id} ref={isSelected ? current : undefined} className="flex items-stretch [contain-intrinsic-size:auto_44px] [content-visibility:auto]">
             <button
               type="button"
               aria-pressed={isSelected}
@@ -291,24 +326,22 @@ function NodeList({ doc, words, valueOf, selectedId, onSelect, highlighted, unus
               data-node={id}
               onClick={() => onSelect(isSelected ? null : id)}
               className={[
-                'flex min-h-[44px] w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-xs transition-colors motion-reduce:transition-none',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left text-xs transition-colors motion-reduce:transition-none',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                 isSelected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
               ].join(' ')}
             >
-              <span className={`w-5 shrink-0 text-right font-mono tabular-nums ${isDriven ? 'font-semibold text-primary-readable' : 'text-muted-foreground'}`}>{index + 1}</span>
+              <span className={`w-6 shrink-0 text-right font-mono tabular-nums ${isDriven ? 'font-semibold text-primary-readable' : 'text-muted-foreground'}`}>{index + 1}</span>
               <NodeIcon type={node.type} className={`size-4 shrink-0 ${isDriven ? 'text-primary-readable' : unused.has(id) ? 'text-muted-foreground' : ''}`} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className={`text-[13px] font-medium ${unused.has(id) ? 'text-muted-foreground' : ''}`} data-testid="inside-list-name">{words.name(node)}</span>
                   <span className="text-muted-foreground">{words.verb(node.type)} <span className="tabular-nums text-foreground">{words.summary(node, valueOf)}</span></span>
                 </span>
+                {limits.has(id) && <span className="block text-destructive-readable">{t('graph.limit_broken')}</span>}
                 {(elsewhere || unused.has(id)) && (
                   <span className="block text-muted-foreground">
-                    {[
-                      elsewhere ? from.map((f) => `${order.indexOf(f) + 1} ${words.name(byId.get(f)!)}`).join(' + ') : '',
-                      unused.has(id) ? t('inside.unused_now') : '',
-                    ].filter(Boolean).join(' · ')}
+                    {[elsewhere ? sources.join(' + ') : '', unused.has(id) ? t('inside.unused_now') : ''].filter(Boolean).join(' · ')}
                   </span>
                 )}
               </span>
@@ -316,6 +349,13 @@ function NodeList({ doc, words, valueOf, selectedId, onSelect, highlighted, unus
                 <span className="shrink-0 rounded-sm bg-foreground px-1.5 py-0.5 font-medium text-background">{t('inside.produces', { parts: produces.join(', ') })}</span>
               )}
             </button>
+            {steps > 0 && (
+              <button type="button" aria-expanded={!inside} onClick={() => view.toggle(id)} data-testid={`inside-list-steps-${id}`}
+                className="flex min-h-[44px] shrink-0 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <Chevron className="size-3.5" aria-hidden="true" />
+                {t(`graph.${inside ? 'steps' : 'steps_fold'}${steps === 1 ? '_one' : ''}`, { count: steps })}
+              </button>
+            )}
           </li>
         )
       })}
@@ -325,6 +365,7 @@ function NodeList({ doc, words, valueOf, selectedId, onSelect, highlighted, unus
 
 interface NodeDetailsProps {
   doc: GraphDoc
+  view: GraphView
   node: GraphNode
   words: NodeWords
   valueOf: ValueOf
@@ -334,12 +375,13 @@ interface NodeDetailsProps {
   partLabel: (partId: string) => string
   activeParamId: string | null
   unused: boolean
+  broken: boolean
   onSelect: (id: string | null) => void
 }
 
 /** What the selected node does, what it is made from, what sets it and where it goes. */
 function NodeDetails(props: NodeDetailsProps) {
-  const { doc, node, words, valueOf, bindings, values, labelOf, partLabel, activeParamId, unused, onSelect } = props
+  const { doc, view, node, words, valueOf, bindings, values, labelOf, partLabel, activeParamId, unused, broken, onSelect } = props
   const { t } = useLanguage()
   const sockets = socketRows(node)
   const rows = paramRows(doc, node, bindings, values)
@@ -347,9 +389,11 @@ function NodeDetails(props: NodeDetailsProps) {
   const known = Boolean(NODE_TYPES[node.type])
   const sentence = words.does(node.type)
   const chosen = chosenInput(node, valueOf)
-  const byId = new Map(doc.nodes.map((n) => [n.id, n]))
-  const goesInto = doc.nodes.filter((n) => Object.values(n.inputs ?? {}).includes(node.id))
-  const nameOf = (id: string) => (byId.has(id) ? words.name(byId.get(id)!) : id)
+  const nameOf = useMemo(() => distinctNames(doc.nodes, words), [doc, words])
+  const goesInto = useMemo(() => consumersOf(doc.nodes), [doc]).get(node.id) ?? []
+  const steps = view.stepsOf(node.id)
+  const isFolded = view.folded.has(node.id)
+  const alone = view.scope === `node:${node.id}`
 
   return (
     <div className="space-y-3 px-3 pb-3 pt-2 text-xs leading-5" data-testid="inside-node-details">
@@ -366,6 +410,26 @@ function NodeDetails(props: NodeDetailsProps) {
         {!known && <p className="text-muted-foreground">{t('inside.unknown_type')}</p>}
         {produces.length > 0 && <p className="font-medium">{t('inside.produces', { parts: produces.join(', ') })}</p>}
         {unused && <p className="text-muted-foreground">{t('inside.unused_now')}</p>}
+        {broken && (
+          <p className="flex gap-1.5 font-medium text-destructive-readable">
+            <OctagonX className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t('inside.limit_broken')}
+          </p>
+        )}
+        {(steps > 0 || (sockets.length > 0 && !alone && view.within.length > MANY)) && (
+          <p className="flex flex-wrap gap-x-4">
+            {steps > 0 && (
+              <button type="button" className={ACTION} aria-expanded={!isFolded} onClick={() => view.toggle(node.id)}>
+                {isFolded ? <ChevronRight className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+                {t(`graph.steps_${isFolded ? 'show' : 'fold'}${steps === 1 ? '_one' : ''}`, { count: steps })}
+              </button>
+            )}
+            {sockets.length > 0 && !alone && view.within.length > MANY && (
+              <button type="button" className={ACTION} onClick={() => view.setScope(`node:${node.id}`)}>
+                <ListFilter className="size-3.5" aria-hidden="true" /> {t('graph.only_this')}
+              </button>
+            )}
+          </p>
+        )}
       </div>
 
       {rows.length > 0 && (
@@ -373,8 +437,8 @@ function NodeDetails(props: NodeDetailsProps) {
           <h4 className="font-medium text-muted-foreground">{t('inside.parameters')}</h4>
           <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4">
             {rows.map((row) => (
-              <ParamLine key={row.name} row={row} label={words.paramName(row.name)}
-                value={words.value(node.type, row.name, valueOf(node, row.name))} labelOf={labelOf} activeParamId={activeParamId} />
+              <ParamLine key={row.name} row={row} label={words.paramName(node.type, row.name)}
+                value={words.value(node.type, row.name, valueOf(node, row.name))} formula={row.source.kind === 'expression' ? words.say.formula(row.source.expr) : null} labelOf={labelOf} activeParamId={activeParamId} />
             ))}
           </dl>
         </div>
@@ -404,12 +468,22 @@ function NodeDetails(props: NodeDetailsProps) {
       {goesInto.length > 0 && (
         <div>
           <h4 className="font-medium text-muted-foreground">{t('inside.used_by')}</h4>
-          <p className="flex flex-wrap gap-x-3">
-            {goesInto.map((n) => <button key={n.id} type="button" className={LINK} onClick={() => onSelect(n.id)}>{words.name(n)}</button>)}
-          </p>
+          <NodeLinks key={node.id} ids={goesInto} nameOf={nameOf} onSelect={onSelect} />
         </div>
       )}
     </div>
+  )
+}
+
+/** Links to other nodes: the first few, and the rest when asked. */
+function NodeLinks({ ids, nameOf, onSelect }: { ids: string[]; nameOf: (id: string) => string; onSelect: (id: string) => void }) {
+  const { t } = useLanguage()
+  const [all, setAll] = useState(ids.length <= LINKS + 1)
+  return (
+    <p className="flex flex-wrap gap-x-3">
+      {(all ? ids : ids.slice(0, LINKS)).map((id) => <button key={id} type="button" className={LINK} onClick={() => onSelect(id)}>{nameOf(id)}</button>)}
+      {!all && <button type="button" className={ACTION} onClick={() => setAll(true)}>{t('graph.more', { count: ids.length - LINKS })}</button>}
+    </p>
   )
 }
 
@@ -417,19 +491,20 @@ interface ParamLineProps {
   row: ParamRow
   label: string
   value: string
+  /** The formula in words, for a value that is worked out. */
+  formula: string | null
   labelOf: (id: string) => string
   activeParamId: string | null
 }
 
 /** One setting: its value now, then the sliders it comes from and the formula that works it out. */
-function ParamLine({ row, label, value, labelOf, activeParamId }: ParamLineProps) {
+function ParamLine({ row, label, value, formula, labelOf, activeParamId }: ParamLineProps) {
   const { t } = useLanguage()
   const { source } = row
   const active = activeParamId !== null && (
     (source.kind === 'bound' && source.parameterId === activeParamId)
     || (source.kind === 'expression' && source.reads.includes(activeParamId))
   )
-  const formula = source.kind === 'expression' ? source.expr : null
   const plain = source.kind === 'expression' && source.reads.length === 1 && source.expr.trim() === source.reads[0]
   return (
     <div className="contents" data-testid={`inside-param-${row.name}`} data-source={source.kind} data-active={active ? 'true' : 'false'}>
@@ -442,7 +517,9 @@ function ParamLine({ row, label, value, labelOf, activeParamId }: ParamLineProps
           {source.kind === 'literal' && t('inside.source_literal')}
           {source.kind === 'default' && t('inside.source_default')}
         </span>
-        {formula && !plain && <code className="block text-muted-foreground">{formula}</code>}
+        {source.kind === 'expression' && formula && !plain && formula !== value && (
+          <span className="block text-muted-foreground" title={source.expr}>{formula}</span>
+        )}
       </dd>
     </div>
   )

@@ -2,23 +2,21 @@
  * G-EXPR on the client: expressions in node params, the parameters a graph
  * declares, and its ordered derived values.
  *
- * The engine evaluates expressions at transpile time with the same safeFormula
- * dialect the manifest constraints use (`../safeFormula.ts`), so the editor
- * evaluates them with that very function. Identifiers are manifest parameter
- * ids, and a graph must declare every id it reads in its top-level
- * `parameters` object; `derived` entries may read declared parameters and
- * EARLIER derived ids, and a node expression may read both.
+ * Expressions are read and worked out by `graphFormula.ts`, a mirror of the
+ * engine's own. Identifiers are manifest parameter ids, and a graph must
+ * declare every id it reads in its top-level `parameters` object; `derived`
+ * entries may read declared parameters and EARLIER derived ids, and a node
+ * expression may read both.
  *
- * Values follow safeFormula's rules: numbers and booleans are used as they
- * are, a numeric string is parsed ("608" → 608), and anything else needs the
- * declaration's `map` (option → number), which the author supplies. The editor
- * never invents those numbers.
- *
- * This module imports only types from graphDocument, so graphDocument can call
- * into it without an import cycle.
+ * Numbers and booleans are used as they are, a numeric string is parsed
+ * ("608" → 608), and anything else needs the declaration's `map` (option →
+ * number), which the author supplies. The editor never invents those numbers.
  */
-import { evaluateSafeFormula } from '../safeFormula'
+import { graphIssue } from './graphDocument'
 import type { DeclaredParameter, DerivedValue, GraphDoc, GraphIssue } from './graphDocument'
+import { FormulaError, evaluateTree, namesIn, parseFormula, readFormula } from './graphFormula'
+import { english } from './graphWords'
+import type { Said } from './graphWords'
 
 export const GRAPH_VERSION_WITH_DECLARATIONS = '1.1.0'
 
@@ -26,34 +24,35 @@ const IDENT_RE = /^[A-Za-z][A-Za-z0-9_]*$/
 // Names the generated script already uses, and Python keywords: the engine
 // refuses both as parameter or derived ids (graph_engine.py _identifier_rules).
 const RESERVED = new Set([
-  'cq', 'math', 'result', 'assembly', 'part', 'show_object', 'target_part',
+  'cq', 'math', 'result', 'assembly', 'part', 'show_object', 'target_part', 'i',
   'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class',
   'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global',
   'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise',
   'return', 'try', 'while', 'with', 'yield',
 ])
 // A map key / option value the engine accepts (graph_engine.py _OPTION_RE).
-const OPTION_RE = /^[A-Za-z0-9_. -]{0,64}$/
+const OPTION_RE = /^[A-Za-z0-9_./ -]{0,64}$/
 const DECLARATION_KEYS = new Set(['default', 'map'])
 
-/** Why `id` cannot name a parameter or derived value, or null. */
-export function identifierProblem(id: unknown): string | null {
-  if (typeof id !== 'string' || !IDENT_RE.test(id)) return 'is not a plain identifier'
-  if (RESERVED.has(id)) return 'is a reserved name'
-  return null
-}
-// The same scan safeFormula's tokenizer makes: a number is consumed before an
-// identifier can start, so `2abc` is the number 2 followed by `abc`.
-const TOKEN_RE = /(\d+(?:\.\d*)?|\.\d+)|([A-Za-z_$][A-Za-z0-9_$]*)/g
+const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key)
 
-/** Every distinct identifier an expression reads, in first-use order. */
+/** Why `id` cannot name a parameter or derived value, or null. */
+export function identifierProblem(id: unknown): Said | null {
+  if (typeof id !== 'string' || !IDENT_RE.test(id)) return { key: 'graph.wrong.identifier', values: { id: JSON.stringify(id ?? null) } }
+  return RESERVED.has(id) ? { key: 'graph.wrong.reserved', values: { id } } : null
+}
+
+// While a formula is still being typed it cannot be read as a tree, so its names
+// are picked out of the text: a number is consumed before a name can start (`2abc`
+// is the number 2, then `abc`), and a name followed by `(` is a function.
+const TOKEN_RE = /(\d+(?:\.\d*)?|\.\d+)|([A-Za-z_$][A-Za-z0-9_$]*)(\s*\()?/g
+
+/** Every distinct name an expression reads, in first-use order. Function names are not read. */
 export function expressionIdentifiers(source: string): string[] {
-  const seen: string[] = []
-  for (const match of source.matchAll(TOKEN_RE)) {
-    const ident = match[2]
-    if (ident && !seen.includes(ident)) seen.push(ident)
-  }
-  return seen
+  const tree = readFormula(source)
+  if (tree) return [...namesIn(tree)]
+  const names = [...source.matchAll(TOKEN_RE)].flatMap(([, , name, call]) => (name && !call ? [name] : []))
+  return [...new Set(names)]
 }
 
 /** A manifest parameter, reduced to what declaring and binding need. */
@@ -67,8 +66,7 @@ export interface ManifestParameterLike {
 
 /**
  * The number (or boolean) a declared parameter contributes to the scope, or
- * undefined when it has none — which is what safeFormula reports as
- * "Missing numeric parameter" when the expression reads it.
+ * undefined when it has none, which is a problem once an expression reads it.
  */
 export function declaredValue(
   decl: DeclaredParameter,
@@ -78,7 +76,7 @@ export function declaredValue(
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined
   if (typeof raw === 'boolean') return raw
   if (typeof raw === 'string') {
-    if (decl.map && Object.prototype.hasOwnProperty.call(decl.map, raw)) return decl.map[raw]
+    if (decl.map && has(decl.map, raw)) return decl.map[raw]
     if (raw.trim() !== '') {
       const parsed = Number(raw)
       if (Number.isFinite(parsed)) return parsed
@@ -92,25 +90,19 @@ export function declaredValue(
  * boolean, or an option value that is numeric text or a key of `map`; map keys
  * are option values and map values finite numbers.
  */
-export function declarationProblem(decl: DeclaredParameter): string | null {
+export function declarationProblem(decl: DeclaredParameter): Said | null {
   if (decl.map !== undefined) {
-    if (typeof decl.map !== 'object' || decl.map === null || Object.keys(decl.map).length === 0) {
-      return "has an empty or malformed 'map'"
-    }
+    if (typeof decl.map !== 'object' || decl.map === null || Object.keys(decl.map).length === 0) return { key: 'graph.wrong.map' }
     for (const [option, number] of Object.entries(decl.map)) {
-      if (!OPTION_RE.test(option)) return `maps ${JSON.stringify(option)}, which is not a plain option value`
-      if (typeof number !== 'number' || !Number.isFinite(number)) return `maps ${JSON.stringify(option)} to something that is not a number`
+      if (!OPTION_RE.test(option)) return { key: 'graph.wrong.map_option', values: { option } }
+      if (typeof number !== 'number' || !Number.isFinite(number)) return { key: 'graph.wrong.map_number', values: { option } }
     }
   }
   const d = decl.default
-  if (typeof d === 'boolean') return null
-  if (typeof d === 'number') return Number.isFinite(d) ? null : 'has a default that is not finite'
-  if (typeof d === 'string' && OPTION_RE.test(d)) {
-    const numeric = d.trim() !== '' && Number.isFinite(Number(d))
-    if (numeric || (decl.map && d in decl.map)) return null
-    return `has the default ${JSON.stringify(d)}, which is neither numeric nor in its map`
-  }
-  return 'has a default that is not a number, a boolean or an option value'
+  if (typeof d === 'boolean' || (typeof d === 'number' && Number.isFinite(d))) return null
+  if (typeof d !== 'string' || !OPTION_RE.test(d)) return { key: 'graph.wrong.default' }
+  const numeric = d.trim() !== '' && Number.isFinite(Number(d))
+  return numeric || (decl.map && has(decl.map, d)) ? null : { key: 'graph.wrong.default_option', values: { option: d } }
 }
 
 /** A select parameter whose options are not all numeric needs a map to be read. */
@@ -134,87 +126,96 @@ export function buildScope(doc: Partial<GraphDoc>, manifestDefaults: Record<stri
   const issues: GraphIssue[] = []
   const declared = doc.parameters ?? {}
 
+  const about = (id: string, problem: Said) => issues.push(graphIssue({ key: 'graph.issue.at', values: { where: id, problem } }))
+
   for (const [id, decl] of Object.entries(declared)) {
     const idProblem = identifierProblem(id)
     if (idProblem) {
-      issues.push({ message: `Declared parameter "${id}" ${idProblem}.` })
+      issues.push(graphIssue({ key: 'graph.issue.declared_id', values: { problem: idProblem } }))
       continue
     }
     if (typeof decl !== 'object' || decl === null || !('default' in decl)) {
-      issues.push({ message: `Declared parameter "${id}" needs a default.` })
+      about(id, { key: 'graph.wrong.no_default' })
       continue
     }
     const unknownKeys = Object.keys(decl).filter((k) => !DECLARATION_KEYS.has(k))
-    if (unknownKeys.length > 0) {
-      issues.push({ message: `Declared parameter "${id}" has unknown keys: ${unknownKeys.join(', ')}.` })
-    }
+    if (unknownKeys.length > 0) about(id, { key: 'graph.wrong.unknown_keys', values: { names: unknownKeys } })
     const declProblem = declarationProblem(decl)
     if (declProblem) {
-      issues.push({ message: `Declared parameter "${id}" ${declProblem}.` })
+      about(id, declProblem)
       continue
     }
     const value = declaredValue(decl, manifestDefaults[id])
     if (value !== undefined) scope[id] = value
   }
 
-  const derived = Array.isArray(doc.derived) ? doc.derived : []
   const seen = new Set<string>()
-  for (const entry of derived) {
+  for (const entry of Array.isArray(doc.derived) ? doc.derived : []) {
     const id = (entry as DerivedValue)?.id
+    const wrong = (problem: Said) => issues.push(graphIssue({ key: 'graph.issue.at', values: { where: id, problem } }, { derivedId: id }))
     const idProblem = identifierProblem(id)
     if (idProblem) {
-      issues.push({ message: `Derived value id ${JSON.stringify(id ?? null)} ${idProblem}.` })
+      issues.push(graphIssue({ key: 'graph.issue.derived_id', values: { problem: idProblem } }))
       continue
     }
     const keys = Object.keys(entry as object)
     if (keys.length !== 2 || !keys.includes('expr')) {
-      issues.push({ message: `Derived value "${id}" must have exactly "id" and "expr".`, derivedId: id })
+      wrong({ key: 'graph.wrong.derived_keys' })
       continue
     }
-    if (seen.has(id) || id in declared) {
-      issues.push({ message: `Derived value "${id}" is defined twice.`, derivedId: id })
+    if (seen.has(id) || has(declared, id)) {
+      wrong({ key: 'graph.wrong.twice' })
       continue
     }
+    const check = checkExpression(entry.expr, declared, scope, seen)
     seen.add(id)
-    const check = checkExpression(entry.expr, declared, scope, [...seen].filter((d) => d !== id))
-    if (check.error) {
-      issues.push({ message: `Derived value "${id}": ${check.error}`, derivedId: id })
-      continue
-    }
-    scope[id] = check.value as number | boolean
+    if (check.value !== undefined) scope[id] = check.value
+    // A value missing because of a problem further up is that problem, not a second one.
+    else if (check.problem && !check.waits) wrong(check.problem)
   }
   return { scope, issues }
 }
 
 export interface ExpressionCheck {
   value?: number | boolean
-  error?: string
+  /** Why there is no value. */
+  problem?: Said
+  /** The formula itself is fine, but something it reads has no value yet. */
+  waits?: boolean
+  /** The formula can be read; it is this set of values it cannot be worked out with. */
+  readable?: boolean
   /** Identifiers that are neither declared parameters nor (earlier) derived ids. */
   undeclared: string[]
 }
 
 /**
- * Validate one expression against what it may read: the declared parameters
- * and the derived ids listed in `derivedIds`. Evaluates it with `scope`.
+ * Validate one expression against what it may read: the declared parameters,
+ * the derived ids listed in `derivedIds`, and `also`, names with a value only
+ * here (`i`, the copy being placed). Evaluates it with `scope`.
  */
 export function checkExpression(
   source: unknown,
   declared: Record<string, DeclaredParameter>,
   scope: Record<string, number | boolean>,
-  derivedIds: string[],
+  derivedIds: Iterable<string>,
+  also: Record<string, number> = {},
 ): ExpressionCheck {
-  if (typeof source !== 'string' || source.trim() === '') {
-    return { error: 'the expression is empty', undeclared: [] }
-  }
-  const undeclared = expressionIdentifiers(source).filter((id) => !(id in declared) && !derivedIds.includes(id))
-  if (undeclared.length > 0) {
-    return { error: `reads ${undeclared.map((u) => `"${u}"`).join(', ')}, which is not declared`, undeclared }
-  }
+  if (typeof source !== 'string' || source.trim() === '') return { problem: { key: 'graph.wrong.empty' }, undeclared: [] }
+  const derived = derivedIds instanceof Set ? derivedIds : new Set(derivedIds)
+  const undeclared = expressionIdentifiers(source).filter((id) => !has(declared, id) && !derived.has(id) && !has(also, id))
   try {
-    const value = evaluateSafeFormula(source, scope)
-    return { value, undeclared }
-  } catch (err) {
-    return { error: (err as Error).message, undeclared }
+    const tree = parseFormula(source)
+    if (undeclared.length > 0) return { problem: { key: 'graph.wrong.undeclared', values: { names: undeclared } }, undeclared }
+    return { value: evaluateTree(tree, Object.keys(also).length > 0 ? { ...scope, ...also } : scope), undeclared }
+  } catch (error) {
+    if (!(error instanceof FormulaError)) throw error
+    const { code, values } = error
+    return {
+      problem: { key: `graph.formula.${code}`, values },
+      ...(code === 'missing' ? { waits: true } : {}),
+      ...(code === 'missing' || code === 'zero' ? { readable: true } : {}),
+      undeclared,
+    }
   }
 }
 
@@ -248,7 +249,7 @@ function withDeclarations(doc: GraphDoc, next: Partial<GraphDoc>): GraphDoc {
 /** Declare a manifest parameter so expressions may read it. */
 export function declareParameter(doc: GraphDoc, id: string, decl: DeclaredParameter): GraphDoc {
   const problem = identifierProblem(id)
-  if (problem) throw new Error(`"${id}" ${problem}`)
+  if (problem) throw new Error(english(problem))
   return withDeclarations(doc, { parameters: { ...(doc.parameters ?? {}), [id]: decl } })
 }
 
@@ -268,7 +269,7 @@ export function setParameterMap(doc: GraphDoc, id: string, map: Record<string, n
 
 export function addDerived(doc: GraphDoc, id: string, expr: string): GraphDoc {
   const problem = identifierProblem(id)
-  if (problem) throw new Error(`"${id}" ${problem}`)
+  if (problem) throw new Error(english(problem))
   const derived = doc.derived ?? []
   if (derived.some((d) => d.id === id) || (doc.parameters && id in doc.parameters)) {
     throw new Error(`"${id}" is already defined`)

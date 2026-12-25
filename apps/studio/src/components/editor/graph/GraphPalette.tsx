@@ -16,25 +16,29 @@ interface PaletteGroup {
 
 const MOVES = new Set(['translate', 'rotate', 'mirror', 'reflect'])
 const FINISHES = new Set(['fillet', 'chamfer', 'shell', 'hole'])
+const COPIES = /^(pattern_|repeat$)/
+/** What decides rather than shapes: a choice between two solids, a limit on the settings. */
+const DECISIONS = new Set(['select', 'require'])
 
 /**
  * Which shelf a node type belongs on, read from what it takes and gives. Only
- * "move" and "finish" need a list, because both turn one solid into one solid;
+ * a few shelves need a list, because all of them turn solids into one solid;
  * a type the engine adds tomorrow still lands on a shelf with no change here.
  */
 function shelfOf(type: string): string {
   const { inputs, output } = NODE_TYPES[type]
   const takes = Object.values(inputs)
+  if (DECISIONS.has(type)) return 'decide'
   if (output !== 'solid') return 'profiles'
   if (takes.length === 0) return 'solids'
   if (takes.some((kind) => kind !== 'solid')) return 'make'
   if (takes.length > 1) return 'combine'
-  if (type.startsWith('pattern_')) return 'repeat'
+  if (COPIES.test(type)) return 'repeat'
   if (MOVES.has(type)) return 'move'
   return FINISHES.has(type) ? 'finish' : 'operations'
 }
 
-const SHELVES = ['solids', 'profiles', 'make', 'combine', 'move', 'repeat', 'finish', 'operations']
+const SHELVES = ['solids', 'profiles', 'make', 'combine', 'move', 'repeat', 'finish', 'decide', 'operations']
 
 /** The catalog by what a person is trying to do, in the order a model is built. */
 export function paletteGroups(): PaletteGroup[] {

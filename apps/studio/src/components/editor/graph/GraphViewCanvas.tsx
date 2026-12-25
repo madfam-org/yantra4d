@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Background, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react'
+import { Background, MiniMap, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react'
 import type { NodeChange, NodeMouseHandler } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
+import { cardsOf } from '../../../hooks/editor/useGraphView'
+import type { GraphView } from '../../../hooks/editor/useGraphView'
 import { NODE_TYPES, downstreamOf } from '../../../lib/graph/graphDocument'
 import type { GraphDoc, GraphNode } from '../../../lib/graph/graphDocument'
-import { CARD_WIDTH, COLUMN_GAP, buildOrder, layoutGraph, socketNames, wiredInputs } from '../../../lib/graph/graphLayout'
+import { isFoldedSocket } from '../../../lib/graph/graphFold'
+import { CARD_WIDTH, COLUMN_GAP, buildOrder, layoutGraph, socketKind, socketsOf, wiredInputs } from '../../../lib/graph/graphLayout'
 import { detour } from '../../../lib/graph/graphWire'
 import type { PlacedCard } from '../../../lib/graph/graphWire'
 import { chosenInput, partsByNode, upstreamOf } from '../../../lib/graph/graphReadOnly'
 import type { ValueOf } from '../../../lib/graph/graphReadOnly'
-import GraphNodeCard, { OUTPUT_HANDLE, WIRE_X, cardHeight } from './GraphNodeCard'
+import GraphNodeCard, { FOLDED_HANDLE, OUTPUT_HANDLE, WIRE_X, cardHeight } from './GraphNodeCard'
 import type { GraphFlowNode } from './GraphNodeCard'
 import GraphWire from './GraphWire'
 import type { GraphFlowEdge } from './GraphWire'
 import GraphZoomControls from './GraphZoomControls'
-import { READABLE, controlsHeight, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
+import { FoldToggle, MAP_FROM, READABLE, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
 import type { NodeWords } from './nodeWords'
 
 export interface GraphViewCanvasProps {
   doc: GraphDoc
+  /** Which nodes are on screen, and which stand for their steps too. */
+  view: GraphView
   words: NodeWords
   valueOf: ValueOf
   selectedId: string | null
@@ -30,6 +35,8 @@ export interface GraphViewCanvasProps {
   adjustable: Set<string>
   /** Nodes on the side of a choice that is not taken with the current values. */
   unused: Set<string>
+  /** Limits on the settings that the current values break. */
+  broken: Set<string>
   partLabel: (partId: string) => string
   /** How much of the canvas the details lie over, so a selected node is never behind them. */
   covered: { bottom: number; right: number }
@@ -39,6 +46,12 @@ const nodeTypes = { graphNode: GraphNodeCard }
 const edgeTypes = { wire: GraphWire }
 
 const MARGIN = 20
+/** Beyond this many cards, side by side never fits, and working it out would be wasted. */
+const WIDE_UP_TO = 60
+/** From this many cards on, only those in sight are drawn. */
+const CULL_FROM = 80
+/** Narrower than this, a map would cover what it helps to find. */
+const MAP_WIDTH = 720
 
 /**
  * The graph as cards and wires, read-only: it opens at a size that can be read,
@@ -47,14 +60,19 @@ const MARGIN = 20
  * dragging, no delete key, no save).
  */
 function GraphViewCanvasInner(props: GraphViewCanvasProps) {
-  const { doc, words, valueOf, selectedId, onSelect, highlighted, adjustable, unused, partLabel, covered } = props
+  const { doc, view, words, valueOf, selectedId, onSelect, partLabel, covered } = props
   const { t } = useLanguage()
   const colorMode = useCanvasTheme()
   const ariaLabelConfig = useFlowLabels(false)
   const flow = useReactFlow<GraphFlowNode, GraphFlowEdge>()
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
-  const roots = useMemo(() => Object.values(doc.outputs), [doc])
+  const { nodes: shown, cardOf, folded, roots, opened, stepsOf } = view
+  // A mark on a step that is folded away is a mark on the card it is folded into.
+  const highlighted = useMemo(() => cardsOf(cardOf, props.highlighted), [cardOf, props.highlighted])
+  const adjustable = useMemo(() => cardsOf(cardOf, props.adjustable), [cardOf, props.adjustable])
+  const broken = useMemo(() => cardsOf(cardOf, props.broken), [cardOf, props.broken])
+  const { unused } = props
 
   useLayoutEffect(() => {
     const el = box.current
@@ -69,34 +87,38 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
 
   // ── Where everything goes: narrow and long, or side by side, whichever is larger on screen.
   const { layout, cards } = useMemo(() => {
-    const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+    // With steps folded away, the places the author chose are far apart: the graph lays itself out instead.
+    const nodes = folded.size === 0 ? shown : shown.map((n) => ({ ...n, meta: { ...n.meta, position: undefined } }))
+    const byId = new Map(nodes.map((n) => [n.id, n]))
     const parts = partsByNode(doc)
-    const heightOf = (n: GraphNode) => cardHeight({ sockets: Object.keys(NODE_TYPES[n.type]?.inputs ?? {}).length, parts: (parts.get(n.id) ?? []).length, issues: 0 })
-    const tall = layoutGraph(doc.nodes, { roots, heightOf, stacked: true, shape: 'tall' })
-    const wide = layoutGraph(doc.nodes, { roots, heightOf, stacked: true, shape: 'wide' })
+    const heightOf = (n: GraphNode) => cardHeight({
+      sockets: folded.has(n.id) ? 0 : socketsOf(n).length,
+      parts: (parts.get(n.id) ?? []).length,
+      issues: 0,
+      steps: folded.has(n.id) || opened.has(n.id),
+      limitBroken: broken.has(n.id),
+    })
+    const tall = layoutGraph(nodes, { roots, heightOf, stacked: true, shape: 'tall' })
+    const wide = nodes.length > WIDE_UP_TO ? null : layoutGraph(nodes, { roots, heightOf, stacked: true, shape: 'wide' })
     const scale = (l: typeof tall) => Math.min(1, (size.width - 2 * MARGIN) / l.width, (size.height - 2 * MARGIN) / l.height)
-    const fitsWide = size.width > 0 && wide.width * READABLE <= size.width - 2 * MARGIN
+    const fitsWide = wide !== null && size.width > 0 && wide.width * READABLE <= size.width - 2 * MARGIN
     const chosen = fitsWide && scale(wide) > scale(tall) ? wide : tall
     const placed = new Map<string, PlacedCard>()
     for (const [id, at] of chosen.positions) placed.set(id, { id, ...at, width: CARD_WIDTH, height: heightOf(byId.get(id)!) })
     return { layout: chosen, cards: placed }
-  }, [doc, roots, size])
+  }, [doc, shown, folded, opened, broken, roots, size])
 
-  const order = useMemo(() => buildOrder(doc.nodes, roots), [doc, roots])
+  const order = useMemo(() => buildOrder(shown, roots), [shown, roots])
   const path = useMemo(() => {
     if (!selectedId) return null
-    return new Set([...upstreamOf(doc.nodes, [selectedId]), ...downstreamOf(doc.nodes, selectedId)])
-  }, [doc, selectedId])
-  const reached = useMemo(() => {
-    const found = new Set<string>()
-    for (const id of highlighted) for (const below of downstreamOf(doc.nodes, id)) found.add(below)
-    return found
-  }, [doc, highlighted])
+    return new Set([...upstreamOf(shown, [selectedId]), ...downstreamOf(shown, selectedId)])
+  }, [shown, selectedId])
+  const reached = useMemo(() => downstreamOf(shown, ...highlighted), [shown, highlighted])
 
   const derivedNodes = useMemo<GraphFlowNode[]>(() => {
-    const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+    const byId = new Map(shown.map((n) => [n.id, n]))
     const parts = partsByNode(doc)
-    const fed = new Set(doc.nodes.flatMap((n) => Object.values(n.inputs ?? {})))
+    const fed = new Set(shown.flatMap((n) => Object.values(n.inputs ?? {})))
     return order.map((id, index) => {
       const node = byId.get(id)!
       const spec = NODE_TYPES[node.type]
@@ -105,6 +127,8 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
       const typeName = words.verb(node.type)
       const summary = words.summary(node, valueOf)
       const labels = (parts.get(id) ?? []).map(partLabel)
+      const inside = folded.get(id)?.length
+      const steps = inside || opened.has(id) ? { count: inside ?? stepsOf(id), folded: inside !== undefined } : undefined
       return {
         id,
         type: 'graphNode' as const,
@@ -119,9 +143,11 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
           `${index + 1}. ${name}`,
           [words.verb(node.type), summary].filter(Boolean).join(' '),
           ...(labels.length > 0 ? [t('inside.produces', { parts: labels.join(', ') })] : []),
+          ...(inside ? [t(inside === 1 ? 'graph.steps_one' : 'graph.steps', { count: inside })] : []),
+          ...(broken.has(id) ? [t('graph.limit_broken')] : []),
           ...(unused.has(id) ? [t('inside.unused_now')] : []),
         ].join('. '),
-        domAttributes: { 'aria-pressed': id === selectedId, 'aria-roledescription': undefined },
+        domAttributes: { 'aria-pressed': id === selectedId, 'aria-expanded': steps && !steps.folded, 'aria-roledescription': undefined },
         data: {
           node,
           spec,
@@ -129,8 +155,8 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
           name,
           typeName,
           summary,
-          sockets: socketNames(node.type).map((socket) => ({
-            socket, type: spec.inputs[socket], label: words.socketName(node.type, socket), chosen: chosen === null ? undefined : chosen === socket,
+          sockets: inside ? [] : socketsOf(node).map((socket) => ({
+            socket, type: socketKind(node.type, socket), label: words.socketName(node.type, socket), chosen: chosen === null ? undefined : chosen === socket,
           })),
           parts: labels,
           feeds: fed.has(id),
@@ -138,10 +164,12 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
           stack: layout.stack.get(id) ?? 'single',
           highlighted: highlighted.has(id),
           unused: unused.has(id),
+          steps,
+          limitBroken: broken.has(id),
         },
       }
     })
-  }, [doc, order, layout, words, valueOf, selectedId, highlighted, adjustable, unused, partLabel, t])
+  }, [doc, shown, folded, opened, stepsOf, order, layout, words, valueOf, selectedId, highlighted, adjustable, unused, broken, partLabel, t])
 
   // React Flow measures every node after it mounts and hides a node it has not
   // measured. New node objects (a hover mark, a selection) would drop those
@@ -175,9 +203,9 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
   }, [selectedId, onSelect])
 
   const edges = useMemo<GraphFlowEdge[]>(() => {
-    const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+    const byId = new Map(shown.map((n) => [n.id, n]))
     const all = [...cards.values()]
-    return doc.nodes.flatMap((node) => {
+    return shown.flatMap((node) => {
       const place = layout.stack.get(node.id)
       // Inside a stack the cards touch; there is no wire to draw.
       if (place === 'middle' || place === 'last') return []
@@ -188,7 +216,7 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
         source: from,
         sourceHandle: OUTPUT_HANDLE,
         target: node.id,
-        targetHandle: socket,
+        targetHandle: isFoldedSocket(socket) ? FOLDED_HANDLE : socket,
         deletable: false,
         focusable: false,
         selectable: false,
@@ -200,22 +228,33 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
           via: detour(cards.get(from)!, cards.get(node.id)!, WIRE_X, all, COLUMN_GAP),
           outline: NODE_TYPES[byId.get(from)!.type]?.output !== 'solid',
           active: path ? path.has(from) && path.has(node.id) : reached.has(from),
-          unused: unused.has(from) || (chosen !== null && chosen !== socket),
+          unused: unused.has(from) || (chosen !== null && chosen !== socket && !isFoldedSocket(socket)),
         },
       }))
     })
-  }, [doc, cards, layout, valueOf, unused, path, reached])
+  }, [shown, cards, layout, valueOf, unused, path, reached])
 
   // ── The view: open readable, stay readable, and leave the visitor's own panning alone.
   const moved = useRef(false)
   const open = useCallback(() => {
-    if (size.width === 0 || size.height === 0) return
     const all = [...cards.values()]
-    if (all.length === 0) return
+    if (size.width === 0 || size.height === 0 || all.length === 0) return
     void flow.setViewport(openingView(size, all, all, roots[0] ? cards.get(roots[0]) : undefined))
   }, [flow, size, cards, roots])
-  useEffect(() => { moved.current = false }, [layout])
-  useEffect(() => { if (!moved.current) open() }, [open])
+  // Opening or folding a card moves the others around it: the one the visitor is at stays under their finger.
+  const [touched, setTouched] = useState<string | null>(null)
+  const drawn = useRef<{ cards: Map<string, PlacedCard>; size: typeof size; epoch: number } | null>(null)
+  useEffect(() => {
+    const before = drawn.current
+    drawn.current = { cards, size, epoch: view.epoch }
+    const replaced = before === null || before.size !== size || before.epoch !== view.epoch
+    if (replaced) moved.current = false
+    if (!replaced && before.cards !== cards) {
+      void flow.setViewport(heldView(flow.getViewport(), before.cards, cards, [touched, selectedId, ...roots]))
+      return
+    }
+    if (!moved.current) open()
+  }, [open, cards, size, view.epoch, touched, selectedId, roots, flow])
 
   // Bring cards into the part of the canvas nothing covers, moving no more than needed.
   const show = useCallback((ids: string[]) => {
@@ -225,6 +264,19 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
     const to = panInto(from, { width: size.width - covered.right, height: size.height - covered.bottom - controlsHeight() }, wanted)
     if (to.x !== from.x || to.y !== from.y || to.zoom !== from.zoom) void flow.setViewport(to, { duration: moveDuration() })
   }, [cards, flow, size, covered.right, covered.bottom])
+
+  const toggle = useCallback((id: string) => {
+    setTouched(id)
+    moved.current = true
+    view.toggle(id)
+  }, [view])
+  // What a card held comes into view with it.
+  const justOpened = touched !== null && opened.has(touched) ? touched : null
+  useEffect(() => {
+    if (!justOpened) return
+    const card = doc.nodes.find((n) => n.id === justOpened)
+    show([justOpened, ...Object.values(card?.inputs ?? {})].filter((id) => cardOf.get(id) === id))
+  }, [justOpened, doc, cardOf, show])
 
   // A node selected from the list, a link or the keyboard, or one the details would cover, comes into view.
   useEffect(() => { if (selectedId) show([selectedId]) }, [selectedId, show])
@@ -240,23 +292,34 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
     onSelect(node.id === selectedId ? null : node.id)
   }, [onSelect, selectedId])
 
-  /** Arrow keys walk the wires: up to what a node is made from, down to what it goes into, across to its neighbours. */
+  /**
+   * Arrow keys walk the wires: up to what a node is made from, opening it when
+   * that is folded away; down to what it goes into; across to its neighbours.
+   * Plus and minus open and fold.
+   */
   const onKeyDown = useCallback((event: React.KeyboardEvent) => {
     keepNodeFocus(event)
     const id = (event.target as HTMLElement).closest<HTMLElement>('.react-flow__node')?.dataset.id
     const node = doc.nodes.find((n) => n.id === id)
-    if (!node || !event.key.startsWith('Arrow')) return
-    const byId = new Map(doc.nodes.map((n) => [n.id, n]))
-    const above = wiredInputs(node, byId).map((i) => i.from)
-    const below = doc.nodes.filter((n) => wiredInputs(n, byId).some((i) => i.from === node.id))
-    const beside = below[0] ? wiredInputs(below[0], byId).map((i) => i.from) : []
+    if (!node) return
+    if ((['+', '='].includes(event.key) && folded.has(node.id)) || (event.key === '-' && stepsOf(node.id) > 0 && !folded.has(node.id))) {
+      event.preventDefault()
+      toggle(node.id)
+      return
+    }
+    if (!event.key.startsWith('Arrow')) return
+    const whole = new Map(view.within.map((n) => [n.id, n]))
+    const cardsById = new Map(shown.map((n) => [n.id, n]))
+    const above = wiredInputs(node, whole).map((i) => i.from)
+    const below = shown.filter((n) => wiredInputs(n, cardsById).some((i) => i.from === node.id))
+    const beside = below[0] ? wiredInputs(below[0], cardsById).map((i) => i.from) : []
     const at = beside.indexOf(node.id)
     const next = { ArrowUp: above[0], ArrowDown: below[0]?.id, ArrowLeft: beside[at - 1], ArrowRight: above[1] ?? beside[at + 1] }[event.key]
     if (!next) return
     event.preventDefault()
     onSelect(next)
-    box.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(next)}"]`)?.focus({ preventScroll: true })
-  }, [doc, onSelect])
+    focusSoon(box.current, next)
+  }, [doc, view.within, shown, folded, stepsOf, toggle, onSelect])
 
   const zoomBy = (factor: number) => {
     moved.current = true
@@ -265,6 +328,7 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
 
   return (
     <div ref={box} className="relative h-full min-h-[160px]" data-testid="graph-view-canvas" aria-label={t('inside.canvas_label')} role="group" onKeyDown={onKeyDown}>
+      <FoldToggle.Provider value={toggle}>
       <ReactFlow<GraphFlowNode, GraphFlowEdge>
         nodes={nodes}
         edges={edges}
@@ -286,9 +350,14 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
         ariaLabelConfig={ariaLabelConfig}
         proOptions={{ hideAttribution: false }}
         attributionPosition="bottom-left"
+        onlyRenderVisibleElements={shown.length >= CULL_FROM}
       >
         <Background gap={16} size={1} />
+        {shown.length >= MAP_FROM && size.width >= MAP_WIDTH && (
+          <MiniMap pannable zoomable position="top-left" className="!bg-card" style={{ width: 140, height: 100 }} />
+        )}
       </ReactFlow>
+      </FoldToggle.Provider>
       <GraphZoomControls
         covered={covered}
         onZoomIn={() => zoomBy(1.25)}

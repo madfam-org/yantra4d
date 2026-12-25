@@ -11,13 +11,15 @@
  *      from it. One representation cannot disagree with itself.
  *   2. Its `fromJSON` was a bare `JSON.parse` with no validation, so a
  *      malformed document failed later and elsewhere. Here, parsing validates
- *      against the same rules the server transpiler enforces, and says why.
+ *      against the same rules the server transpiler enforces, and says why
+ *      (`graphValidation.ts`).
  *
  * The server remains the authority: this model exists so the editor can reject
  * a bad edit immediately instead of round-tripping to a render that will fail.
  */
 import catalog from '../../config/graph-node-catalog.json'
-import { buildScope, checkExpression, expressionIdentifiers, requiredVersion, versionAtLeast11 } from './graphExpressions'
+import { english } from './graphWords'
+import type { Said } from './graphWords'
 
 /**
  * Socket types come from the catalog, not from this file: today `solid` and
@@ -25,7 +27,7 @@ import { buildScope, checkExpression, expressionIdentifiers, requiredVersion, ve
  * equality, so a new socket type needs no change here.
  */
 export type SocketType = string
-/** `float`, `count`, `selector`, `axis`, `plane` today; unknown kinds are edited as JSON. */
+/** `float`, `count`, `selector`, `axis`, `plane`, `condition`, `points`, `path` and `series` today; unknown kinds are edited as JSON. */
 export type ParamKind = string
 
 export interface ParamSpec {
@@ -42,7 +44,7 @@ export interface NodeTypeSpec {
   params: Record<string, ParamSpec>
 }
 
-/** A param value driven by a safeFormula expression (G-EXPR). */
+/** A param value worked out by a formula (G-EXPR). */
 export interface ExpressionValue {
   expr: string
 }
@@ -98,10 +100,14 @@ const rawCatalog = catalog as unknown as {
     max_revolve_extent_mm?: number
   }
   planes: string[]
-  expression?: { dialect?: string; max_length?: number; max_tokens?: number }
+  param_kinds?: Record<string, { reads?: string[] }>
 }
 
 export const NODE_TYPES = rawCatalog.nodes
+/** Names a formula of this kind may read besides the graph's own: `i`, the copy being placed, in a `series`. */
+export function kindReads(kind: ParamKind): string[] {
+  return rawCatalog.param_kinds?.[kind]?.reads ?? []
+}
 /**
  * The engine's limits as the catalog states them. The Wave D limits fall back to
  * the engine's own constants (graph_engine.py MAX_GRAPH_PARAMETERS, MAX_DERIVED,
@@ -122,21 +128,13 @@ export const AXES = ['x', 'y', 'z']
 export const PLANE_AXES: Record<string, string[]> = { XY: ['x', 'y'], XZ: ['x', 'z'], YZ: ['y', 'z'] }
 
 /**
- * Kinds whose whole value may be `{"expr": ...}` when the catalog says `expr`.
- * A `points` value is always a list; its catalog `expr` means each coordinate
- * may be an expression, never the list itself.
+ * Whether a param's whole value may be `{"expr": ...}`. A list (the points of an
+ * outline, the pieces of a path) never is one: there the catalog's `expr` means
+ * each number inside may be a formula.
  */
 export function wholeValueExpressible(spec: ParamSpec | undefined): boolean {
-  return spec?.expr === true && spec.kind !== 'points'
+  return spec?.expr === true && !Array.isArray(spec.default)
 }
-/** Expression limits from the catalog when it declares them, else safeFormula's own. */
-export const EXPRESSION_LIMITS = {
-  max_length: rawCatalog.expression?.max_length ?? 256,
-  max_tokens: rawCatalog.expression?.max_tokens ?? 128,
-}
-
-const ID_RE = /^[A-Za-z][A-Za-z0-9_]*$/
-const VERSION_RE = /^1\.\d+(\.\d+)?$/
 
 /**
  * A validation problem, addressed to whoever is editing the graph. `socket`,
@@ -144,11 +142,20 @@ const VERSION_RE = /^1\.\d+(\.\d+)?$/
  * the marker on the exact row.
  */
 export interface GraphIssue {
+  /** The problem in English. */
   message: string
+  /** The problem as a text to translate. */
+  said?: Said
   nodeId?: string
   socket?: string
   param?: string
+  /** Where inside a list the problem is: `[2, 'to', 0]` is the X the third piece of a path goes to. */
+  at?: Array<string | number>
   derivedId?: string
+}
+
+export function graphIssue(said: Said, where: Omit<GraphIssue, 'message' | 'said'> = {}): GraphIssue {
+  return { message: english(said), said, ...where }
 }
 
 export function isExpressionValue(value: unknown): value is ExpressionValue {
@@ -156,6 +163,14 @@ export function isExpressionValue(value: unknown): value is ExpressionValue {
     typeof value === 'object' && value !== null && !Array.isArray(value) &&
     Object.keys(value).length === 1 && typeof (value as ExpressionValue).expr === 'string'
   )
+}
+
+/** Every formula inside a value, and where: the value itself, or a number in a list. */
+export function formulasIn(value: unknown, at: Array<string | number> = []): Array<{ expr: string; at: Array<string | number> }> {
+  if (isExpressionValue(value)) return [{ expr: value.expr, at }]
+  if (typeof value !== 'object' || value === null) return []
+  const entries: Array<[string | number, unknown]> = Array.isArray(value) ? [...value.entries()] : Object.entries(value)
+  return entries.flatMap(([key, inner]) => formulasIn(inner, [...at, key]))
 }
 
 /** The catalog spec of one param, or undefined. */
@@ -192,246 +207,6 @@ export function defaultParams(type: string): Record<string, ParamValue> {
 
 function structuredCloneValue(value: unknown): unknown {
   return typeof value === 'object' && value !== null ? JSON.parse(JSON.stringify(value)) : value
-}
-
-/**
- * Check one literal value against its param kind — the same checks the
- * server's `_literal` makes before it emits a number. Returns why it is
- * wrong, or null. Unknown kinds are the engine's business, not ours.
- */
-export function literalProblem(kind: ParamKind, value: unknown): string | null {
-  switch (kind) {
-    case 'float':
-      if (typeof value !== 'number' || !Number.isFinite(value)) return 'needs a finite number'
-      return null
-    case 'count':
-      if (typeof value !== 'number' || !Number.isInteger(value)) return 'needs a whole number'
-      if (value < 1 || value > LIMITS.max_pattern_count) return `must be between 1 and ${LIMITS.max_pattern_count}`
-      return null
-    case 'selector':
-      if (typeof value !== 'string') return 'needs an edge selector string'
-      if (value.length > 120) return 'selector is longer than 120 characters'
-      return null
-    case 'axis':
-      return AXES.includes(value as string) ? null : `must be one of ${AXES.join(', ')}`
-    case 'plane':
-      return PLANES.includes(value as string) ? null : `must be one of ${PLANES.join(', ')}`
-    case 'condition':
-      return typeof value === 'boolean' ? null : 'needs true or false (or an expression)'
-    case 'points': {
-      const max = LIMITS.max_polyline_points
-      if (!Array.isArray(value) || value.length < 3 || value.length > max) return `needs 3 to ${max} [x, y] points`
-      for (const [i, point] of value.entries()) {
-        if (!Array.isArray(point) || point.length !== 2) return `point ${i + 1} must be an [x, y] pair`
-        for (const coord of point) {
-          if (isExpressionValue(coord)) continue
-          if (typeof coord !== 'number' || !Number.isFinite(coord)) return `point ${i + 1} needs finite numbers`
-        }
-      }
-      return null
-    }
-    default:
-      return null
-  }
-}
-
-/**
- * Validate a document against the rules the server transpiler enforces.
- * Returns every problem found rather than throwing on the first, so an editor
- * can show them all at once.
- */
-export function validateGraph(doc: unknown): GraphIssue[] {
-  const issues: GraphIssue[] = []
-  const push = (message: string, nodeId?: string) => issues.push({ message, nodeId })
-
-  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) {
-    return [{ message: 'Document must be a JSON object.' }]
-  }
-  const g = doc as Partial<GraphDoc>
-
-  if (typeof g.version !== 'string' || !VERSION_RE.test(g.version)) {
-    push(`Version must look like 1.x (got ${JSON.stringify(g.version ?? null)}).`)
-  }
-  if (g.units !== undefined && g.units !== 'mm') {
-    push(`Only millimetre units are supported (got ${JSON.stringify(g.units)}).`)
-  }
-  if (!Array.isArray(g.nodes) || g.nodes.length === 0) {
-    return [...issues, { message: 'A graph needs at least one node.' }]
-  }
-  if (g.nodes.length > LIMITS.max_nodes) {
-    push(`Too many nodes: ${g.nodes.length} (limit ${LIMITS.max_nodes}).`)
-  }
-
-  const byId = new Map<string, GraphNode>()
-  for (const node of g.nodes) {
-    if (typeof node?.id !== 'string' || !ID_RE.test(node.id)) {
-      push(`Node id ${JSON.stringify(node?.id ?? null)} must start with a letter and use only letters, digits and underscores.`)
-      continue
-    }
-    if (byId.has(node.id)) {
-      push(`Duplicate node id "${node.id}".`, node.id)
-      continue
-    }
-    const spec = NODE_TYPES[node.type]
-    if (!spec) {
-      push(`Unknown node type ${JSON.stringify(node.type)}.`, node.id)
-      continue
-    }
-    for (const name of Object.keys(node.params ?? {})) {
-      if (!(name in spec.params)) issues.push({ message: `"${node.type}" has no parameter "${name}".`, nodeId: node.id, param: name })
-    }
-    const sockets = Object.keys(spec.inputs)
-    const given = Object.keys(node.inputs ?? {})
-    for (const socket of sockets) {
-      if (!given.includes(socket)) issues.push({ message: `Missing input "${socket}".`, nodeId: node.id, socket })
-    }
-    for (const socket of given) {
-      if (!sockets.includes(socket)) issues.push({ message: `"${node.type}" has no input "${socket}".`, nodeId: node.id, socket })
-    }
-    for (const [name, value] of Object.entries(node.params ?? {})) {
-      const def = spec.params[name]
-      if (!def) continue
-      if (isExpressionValue(value)) {
-        if (!wholeValueExpressible(def)) {
-          const where = def.kind === 'points' && def.expr === true ? ' as a whole — put expressions on its coordinates' : ''
-          issues.push({ message: `"${name}" does not accept an expression${where}.`, nodeId: node.id, param: name })
-        }
-        continue
-      }
-      if (def.kind === 'points' && def.expr !== true && Array.isArray(value) &&
-        value.some((p) => Array.isArray(p) && p.some(isExpressionValue))) {
-        issues.push({ message: `"${name}" does not accept expressions in its coordinates.`, nodeId: node.id, param: name })
-        continue
-      }
-      const problem = literalProblem(def.kind, value)
-      if (problem) issues.push({ message: `"${name}" ${problem}.`, nodeId: node.id, param: name })
-    }
-    byId.set(node.id, node)
-  }
-
-  // Reference targets and socket types (needs every id known first).
-  const profileConsumers = new Map<string, string>()
-  for (const node of byId.values()) {
-    const spec = NODE_TYPES[node.type]
-    for (const [socket, ref] of Object.entries(node.inputs ?? {})) {
-      if (!spec?.inputs[socket]) continue
-      if (ref === node.id) {
-        issues.push({ message: `Input "${socket}" connects the node to itself.`, nodeId: node.id, socket })
-        continue
-      }
-      const source = byId.get(ref)
-      if (!source) {
-        issues.push({ message: `Input "${socket}" points at unknown node "${ref}".`, nodeId: node.id, socket })
-        continue
-      }
-      const produced = NODE_TYPES[source.type]?.output
-      if (produced && produced !== spec.inputs[socket]) {
-        issues.push({
-          message: `Input "${socket}" needs a ${spec.inputs[socket]}, but "${ref}" produces a ${produced}.`,
-          nodeId: node.id,
-          socket,
-        })
-        continue
-      }
-      if (produced === 'profile') {
-        const consumer = profileConsumers.get(ref)
-        if (consumer === undefined) profileConsumers.set(ref, node.id)
-        else if (consumer !== node.id) {
-          issues.push({
-            message: `Profile "${ref}" already feeds "${consumer}"; a profile can feed one node — duplicate the profile node.`,
-            nodeId: node.id,
-            socket,
-          })
-        }
-      }
-      const axisProblem = revolveAxisProblem(node, source)
-      if (axisProblem) issues.push({ message: axisProblem, nodeId: node.id, param: 'axis' })
-    }
-    const extentProblem = revolveExtentProblem(node, byId)
-    if (extentProblem) issues.push({ message: extentProblem, nodeId: node.id })
-    const angleProblem = revolveAngleProblem(node)
-    if (angleProblem) issues.push({ message: angleProblem, nodeId: node.id, param: 'angle' })
-  }
-
-  // G-EXPR: declarations, derived values and every expression-valued param.
-  if (requiredVersion(g) === '1.1' && !versionAtLeast11(g.version)) {
-    push('A graph that declares parameters or derived values must be version 1.1.')
-  }
-  if (g.parameters && typeof g.parameters === 'object' && Object.keys(g.parameters).length > LIMITS.max_parameters) {
-    push(`Too many declared parameters: ${Object.keys(g.parameters).length} (limit ${LIMITS.max_parameters}).`)
-  }
-  if (Array.isArray(g.derived) && g.derived.length > LIMITS.max_derived) {
-    push(`Too many derived values: ${g.derived.length} (limit ${LIMITS.max_derived}).`)
-  }
-  for (const [pid, decl] of Object.entries(g.parameters ?? {})) {
-    const entries = decl && typeof decl === 'object' && decl.map ? Object.keys(decl.map).length : 0
-    if (entries > LIMITS.max_map_entries) push(`Declared parameter "${pid}" maps ${entries} options (limit ${LIMITS.max_map_entries}).`)
-  }
-  const { scope, issues: scopeIssues } = buildScope(g)
-  issues.push(...scopeIssues)
-  const declared = g.parameters ?? {}
-  // Names some expression reads — a derived value's or a node param's. The
-  // engine refuses a declaration nothing reads (G-DEADPARAM).
-  const read = new Set<string>()
-  for (const entry of Array.isArray(g.derived) ? g.derived : []) {
-    if (typeof entry?.expr === 'string') for (const id of expressionIdentifiers(entry.expr)) read.add(id)
-  }
-  const derivedIds = (Array.isArray(g.derived) ? g.derived : []).map((d) => d?.id).filter((d): d is string => typeof d === 'string')
-  for (const node of byId.values()) {
-    const spec = NODE_TYPES[node.type]
-    for (const [name, value] of Object.entries(node.params ?? {})) {
-      const def = spec?.params[name]
-      if (!def || def.expr !== true) continue
-      const expressions: Array<{ expr: string; label: string; numeric: boolean }> = []
-      if (isExpressionValue(value) && def.kind !== 'points') {
-        expressions.push({ expr: value.expr, label: `"${name}"`, numeric: def.kind !== 'condition' })
-      } else if (def.kind === 'points' && Array.isArray(value)) {
-        value.forEach((point, i) => {
-          if (!Array.isArray(point)) return
-          point.forEach((coord, axis) => {
-            if (isExpressionValue(coord)) expressions.push({ expr: coord.expr, label: `"${name}" point ${i + 1} ${axis === 0 ? 'x' : 'y'}`, numeric: true })
-          })
-        })
-      }
-      for (const { expr, label, numeric } of expressions) {
-        for (const id of expressionIdentifiers(expr)) read.add(id)
-        const problem = expressionProblem(expr, declared, scope, derivedIds, numeric)
-        if (problem) issues.push({ message: `${label}: ${problem}.`, nodeId: node.id, param: name })
-      }
-    }
-  }
-
-  for (const id of Object.keys(declared)) {
-    if (!read.has(id)) push(`Declared parameter "${id}" is never read by any expression.`)
-  }
-  for (const entry of Array.isArray(g.derived) ? g.derived : []) {
-    if (typeof entry?.id === 'string' && !read.has(entry.id)) {
-      issues.push({ message: `Derived value "${entry.id}" is never read by any expression.`, derivedId: entry.id })
-    }
-  }
-
-  for (const cycle of findCycles(Array.from(byId.values()))) {
-    push(`These nodes feed each other in a loop: ${cycle.join(' → ')}.`)
-  }
-
-  const outputs = g.outputs
-  if (typeof outputs !== 'object' || outputs === null || Array.isArray(outputs) || Object.keys(outputs).length === 0) {
-    push('A graph needs at least one output part.')
-  } else {
-    if (Object.keys(outputs).length > LIMITS.max_outputs) {
-      push(`Too many outputs: ${Object.keys(outputs).length} (limit ${LIMITS.max_outputs}).`)
-    }
-    for (const [partId, ref] of Object.entries(outputs)) {
-      const source = byId.get(ref)
-      if (!source) {
-        push(`Output "${partId}" points at unknown node "${ref}".`)
-      } else if (NODE_TYPES[source.type]?.output !== 'solid') {
-        push(`Output "${partId}" is a profile — extrude it into a solid first.`)
-      }
-    }
-  }
-
-  return issues
 }
 
 /** Every dependency cycle, each as the node ids involved. */
@@ -488,23 +263,20 @@ export function dependenciesOf(node: GraphNode): string[] {
  * Returns null when the graph contains a cycle.
  */
 export function topologicalOrder(nodes: GraphNode[]): string[] | null {
-  const byId = new Map(nodes.map((n) => [n.id, n]))
-  const emitted = new Set<string>()
-  const order: string[] = []
-  let remaining = nodes.slice()
-
+  const known = new Set(nodes.map((n) => n.id))
+  const built = new Set<string>()
+  let remaining = nodes
+  // Pass after pass over what is left, in document order: the order the engine writes its script in.
   while (remaining.length > 0) {
-    const ready = remaining.filter((n) =>
-      dependenciesOf(n).every((dep) => !byId.has(dep) || emitted.has(dep)),
-    )
-    if (ready.length === 0) return null
-    for (const node of ready) {
-      emitted.add(node.id)
-      order.push(node.id)
-    }
-    remaining = remaining.filter((n) => !emitted.has(n.id))
+    const waiting = remaining.filter((node) => {
+      if (dependenciesOf(node).some((dep) => known.has(dep) && !built.has(dep))) return true
+      built.add(node.id)
+      return false
+    })
+    if (waiting.length === remaining.length) return null
+    remaining = waiting
   }
-  return order
+  return [...built]
 }
 
 /**
@@ -525,27 +297,25 @@ export function dependencyDepth(nodes: GraphNode[]): Map<string, number> | null 
   return depth
 }
 
-/** Ids of every node downstream of the given one, including itself. */
-export function downstreamOf(nodes: GraphNode[], nodeId: string): Set<string> {
-  const dirty = new Set<string>([nodeId])
-  let grew = true
-  while (grew) {
-    grew = false
-    for (const node of nodes) {
-      if (dirty.has(node.id)) continue
-      if (dependenciesOf(node).some((dep) => dirty.has(dep))) {
-        dirty.add(node.id)
-        grew = true
-      }
+/** The nodes each node goes into, in document order. */
+export function consumersOf(nodes: GraphNode[]): Map<string, string[]> {
+  const users = new Map<string, string[]>()
+  for (const node of nodes) {
+    for (const from of new Set(dependenciesOf(node))) {
+      const known = users.get(from)
+      if (known) known.push(node.id)
+      else users.set(from, [node.id])
     }
   }
-  return dirty
+  return users
 }
 
-/** Would connecting source → target create a cycle? */
-export function wouldCycle(nodes: GraphNode[], sourceId: string, targetId: string): boolean {
-  if (sourceId === targetId) return true
-  return downstreamOf(nodes, targetId).has(sourceId)
+/** Ids of every node downstream of the given ones, themselves included. */
+export function downstreamOf(nodes: GraphNode[], ...nodeIds: string[]): Set<string> {
+  const users = consumersOf(nodes)
+  const found = new Set<string>(nodeIds)
+  for (const id of found) for (const user of users.get(id) ?? []) found.add(user)
+  return found
 }
 
 /** A node id not already used, derived from the type name. */
@@ -610,17 +380,16 @@ export function clearNodeParam(doc: GraphDoc, nodeId: string, name: string): Gra
  * so moving a node never changes the geometry or the render cache key.
  */
 export function setNodePosition(doc: GraphDoc, nodeId: string, position: NodePosition): GraphDoc {
-  const x = Math.round(position.x)
-  const y = Math.round(position.y)
-  return {
-    ...doc,
-    nodes: doc.nodes.map((n) => (n.id === nodeId ? { ...n, meta: { ...(n.meta ?? {}), position: { x, y } } } : n)),
-  }
+  return { ...doc, nodes: doc.nodes.map((n) => (n.id === nodeId ? placed(n, position) : n)) }
+}
+
+function placed(node: GraphNode, at: NodePosition): GraphNode {
+  return { ...node, meta: { ...(node.meta ?? {}), position: { x: Math.round(at.x), y: Math.round(at.y) } } }
 }
 
 /** Keep every node where it is drawn now, so moving one leaves the others alone. */
 export function freezePositions(doc: GraphDoc, positions: Map<string, NodePosition>): GraphDoc {
-  return [...positions].reduce((next, [id, at]) => setNodePosition(next, id, at), doc)
+  return { ...doc, nodes: doc.nodes.map((n) => (positions.has(n.id) ? placed(n, positions.get(n.id)!) : n)) }
 }
 
 /** Forget every stored place, so the graph is laid out from its wires again. */
@@ -644,54 +413,62 @@ export function nodePosition(node: GraphNode): NodePosition | null {
   return { x: pos.x, y: pos.y }
 }
 
-/**
- * Why source → target.socket may not be connected, or null when it may. The
- * same rules `connect()` enforces, as a question rather than a throw, so a
- * drag can be refused while it is still a drag.
- */
-export function connectionProblem(doc: GraphDoc, targetId: string, socket: string, sourceId: string): string | null {
-  const target = doc.nodes.find((n) => n.id === targetId)
-  if (!target) return `Unknown node "${targetId}"`
-  const spec = NODE_TYPES[target.type]
-  if (!spec?.inputs[socket]) return `"${target.type}" has no input "${socket}"`
-  const source = doc.nodes.find((n) => n.id === sourceId)
-  if (!source) return `Unknown node "${sourceId}"`
-  const produced = NODE_TYPES[source.type]?.output
-  if (produced !== spec.inputs[socket]) {
-    return `Input "${socket}" needs a ${spec.inputs[socket]}, but "${sourceId}" produces a ${produced}`
-  }
-  if (wouldCycle(doc.nodes, sourceId, targetId)) {
-    return `Connecting "${sourceId}" to "${targetId}" would create a loop`
-  }
-  if (produced === 'profile') {
-    const other = doc.nodes.find((n) => n.id !== targetId && Object.values(n.inputs ?? {}).includes(sourceId))
-    if (other) return `Profile "${sourceId}" already feeds "${other.id}"; a profile can feed one node — duplicate the profile node`
-  }
-  return null
-}
-
 export type ConnectionRefusal =
-  | { reason: 'kind'; needed: string; given: string }
+  | { reason: 'no_node'; id: string }
+  | { reason: 'no_socket'; type: string; socket: string }
+  | { reason: 'kind'; socket: string; needed: string; given: string }
   | { reason: 'loop' }
+  | { reason: 'stack_needed' }
+  | { reason: 'stack_only' }
   | { reason: 'outline_used'; other: string }
 
-/** The same rules as `connectionProblem`, as facts an interface can put in the visitor's language. */
+/**
+ * A stack is several outlines, which only a loft or a taller stack can read,
+ * and a loft of a single outline has nothing to join.
+ */
+export function stackRefusal(sourceType: string, targetType: string, socket: string): ConnectionRefusal | null {
+  if (NODE_TYPES[sourceType]?.output !== 'profile') return null
+  const stacked = sourceType === 'profile_stack'
+  if (stacked === (targetType === 'loft') || (targetType === 'profile_stack' && socket === 'lower')) return null
+  return { reason: stacked ? 'stack_only' : 'stack_needed' }
+}
+
+/**
+ * What may be connected to one node: `(socket, source)` gives null, or why not.
+ * The rules `connect()` enforces, as facts an interface can put in the visitor's
+ * language. Built once per node, so asking it about every node of a large graph
+ * stays quick.
+ */
+export function connectionRules(doc: GraphDoc, targetId: string): (socket: string, sourceId: string) => ConnectionRefusal | null {
+  const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+  const target = byId.get(targetId)
+  const below = target ? downstreamOf(doc.nodes, targetId) : new Set<string>()
+  const users = consumersOf(doc.nodes)
+  return (socket, sourceId) => {
+    if (!target) return { reason: 'no_node', id: targetId }
+    const needed = NODE_TYPES[target.type]?.inputs[socket]
+    if (!needed) return { reason: 'no_socket', type: target.type, socket }
+    const source = byId.get(sourceId)
+    if (!source) return { reason: 'no_node', id: sourceId }
+    const given = NODE_TYPES[source.type]?.output
+    if (given !== needed) return { reason: 'kind', socket, needed, given: given ?? '' }
+    if (below.has(sourceId)) return { reason: 'loop' }
+    const stack = stackRefusal(source.type, target.type, socket)
+    if (stack) return stack
+    const other = given === 'profile' ? (users.get(sourceId) ?? []).find((id) => id !== targetId) : undefined
+    return other ? { reason: 'outline_used', other } : null
+  }
+}
+
+/** Why source → target.socket may not be connected, or null when it may. */
 export function connectionRefusal(doc: GraphDoc, targetId: string, socket: string, sourceId: string): ConnectionRefusal | null {
-  if (connectionProblem(doc, targetId, socket, sourceId) === null) return null
-  const typeOf = (id: string) => NODE_TYPES[doc.nodes.find((n) => n.id === id)?.type ?? '']
-  const needed = typeOf(targetId)?.inputs[socket]
-  const given = typeOf(sourceId)?.output
-  if (needed === undefined || given === undefined) return null
-  if (needed !== given) return { reason: 'kind', needed, given }
-  if (wouldCycle(doc.nodes, sourceId, targetId)) return { reason: 'loop' }
-  const other = doc.nodes.find((n) => n.id !== targetId && Object.values(n.inputs ?? {}).includes(sourceId))
-  return other ? { reason: 'outline_used', other: other.id } : null
+  return connectionRules(doc, targetId)(socket, sourceId)
 }
 
 /** Connect source → target.socket, refusing a connection that would loop. */
 export function connect(doc: GraphDoc, targetId: string, socket: string, sourceId: string): GraphDoc {
-  const problem = connectionProblem(doc, targetId, socket, sourceId)
-  if (problem) throw new Error(problem)
+  const refusal = connectionRefusal(doc, targetId, socket, sourceId)
+  if (refusal) throw new Error(`Cannot connect "${sourceId}" to "${targetId}.${socket}": ${JSON.stringify(refusal)}`)
   return {
     ...doc,
     nodes: doc.nodes.map((n) =>
@@ -718,80 +495,6 @@ export function setOutput(doc: GraphDoc, partId: string, nodeId: string): GraphD
 export function removeOutput(doc: GraphDoc, partId: string): GraphDoc {
   const { [partId]: _removed, ...rest } = doc.outputs
   return { ...doc, outputs: rest }
-}
-
-// ── Engine rules the editor mirrors ───────────────────────────────────────────
-
-/** Why an expression cannot stand where it is, or null. */
-export function expressionProblem(
-  expr: string,
-  declared: Record<string, DeclaredParameter>,
-  scope: Record<string, number | boolean>,
-  derivedIds: string[],
-  numeric: boolean,
-): string | null {
-  if (expr.length > EXPRESSION_LIMITS.max_length) {
-    return `the expression is longer than ${EXPRESSION_LIMITS.max_length} characters`
-  }
-  const check = checkExpression(expr, declared, scope, derivedIds)
-  if (check.error) return check.error
-  if (numeric && typeof check.value !== 'number') return 'the expression gives a true/false, not a number'
-  return null
-}
-
-/** A revolve's axis must lie in its profile's plane (both are literals). */
-function revolveAxisProblem(node: GraphNode, source: GraphNode): string | null {
-  if (node.type !== 'revolve' || NODE_TYPES[source.type]?.output !== 'profile') return null
-  const axis = node.params?.axis ?? paramSpec('revolve', 'axis')?.default
-  const plane = source.params?.plane ?? paramSpec(source.type, 'plane')?.default ?? 'XY'
-  const inPlane = PLANE_AXES[plane as string]
-  if (!inPlane || typeof axis !== 'string' || !AXES.includes(axis)) return null
-  return inPlane.includes(axis) ? null : `The revolve axis "${axis}" is not in the profile's ${plane} plane.`
-}
-
-/** A literal revolve angle must be in (0, 360]; the engine checks expressions at render. */
-function revolveAngleProblem(node: GraphNode): string | null {
-  if (node.type !== 'revolve') return null
-  const angle = node.params?.angle
-  if (typeof angle !== 'number') return null
-  return angle > 0 && angle <= 360 ? null : '"angle" must be more than 0 and at most 360 degrees.'
-}
-
-/**
- * A revolve may reach at most `max_revolve_extent_mm` from the origin. Decidable
- * here only for a literal polyline profile; the engine checks every case at render.
- */
-function revolveExtentProblem(node: GraphNode, byId: Map<string, GraphNode>): string | null {
-  if (node.type !== 'revolve') return null
-  const profile = byId.get(node.inputs?.profile ?? '')
-  if (!profile || profile.type !== 'profile_polyline' || !Array.isArray(profile.params?.points)) return null
-  let reach = 0
-  for (const point of profile.params.points as unknown[]) {
-    if (!Array.isArray(point) || typeof point[0] !== 'number' || typeof point[1] !== 'number') return null
-    reach = Math.max(reach, Math.hypot(point[0], point[1]))
-  }
-  const max = LIMITS.max_revolve_extent_mm
-  return reach > max ? `The profile reaches ${Math.round(reach)} mm from the origin; a revolve may reach ${max} mm.` : null
-}
-
-// ── Serialization ─────────────────────────────────────────────────────────────
-
-/** Parse and validate. Throws with every problem listed, not just the first. */
-export function parseGraph(text: string): GraphDoc {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch (err) {
-    throw new Error(`That file is not valid JSON: ${(err as Error).message}`)
-  }
-  const issues = validateGraph(parsed)
-  if (issues.length > 0) {
-    throw new Error(
-      `This graph has ${issues.length} problem${issues.length === 1 ? '' : 's'}:\n` +
-        issues.map((i) => `• ${i.nodeId ? `${i.nodeId}: ` : ''}${i.message}`).join('\n'),
-    )
-  }
-  return parsed as GraphDoc
 }
 
 export function serializeGraph(doc: GraphDoc): string {

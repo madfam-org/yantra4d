@@ -9,8 +9,9 @@
  * validates against the graph on disk.
  */
 import type { ManifestParameterLike } from './graphExpressions'
-import { isExpressionValue } from './graphDocument'
+import { graphIssue, isExpressionValue } from './graphDocument'
 import type { GraphDoc, GraphIssue } from './graphDocument'
+import { paramWords } from './graphWords'
 
 /** Manifest parameter id → the node params it drives ("nodeId.param"). */
 export type BindingMap = Record<string, string[]>
@@ -104,11 +105,10 @@ export function bindingConflicts(doc: GraphDoc, map: BindingMap): GraphIssue[] {
       const [nodeId, param] = target.split('.')
       const node = doc.nodes.find((n) => n.id === nodeId)
       if (node && isExpressionValue(node.params?.[param])) {
-        issues.push({
-          message: `"${param}" is bound to manifest parameter "${pid}" and also carries an expression; use one or the other.`,
-          nodeId,
-          param,
-        })
+        issues.push(graphIssue(
+          { key: 'graph.issue.at', values: { where: paramWords(node.type, param), problem: { key: 'graph.issue.bound_twice', values: { setting: pid } } } },
+          { nodeId, param },
+        ))
       }
     }
   }

@@ -949,11 +949,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Upgrade Message Always Names the Feature** (2026-12-24). Closing it and pressing another
   locked feature within about 0.3 seconds opened a message that read "Upgrade your plan to access: ."
   and had lost its free alternatives. Closing the message no longer clears the text of the next one.
-- **The API Reference Describes the Materials List as It Is** (2026-12-25). `GET /api/materials`
-  answers a plain list; `openapi.yaml`, also served as `/api/openapi.json`, said an object with a
-  `materials` key.
-  - A change to `packages/commons-sandbox` now redeploys the API, which installs that package. It
-    rebuilt the web apps only. A test compares the deploy filter with what the API image copies.
 - **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
   offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
   and the API looked for it one folder too high there. The folder is now in the image and its
@@ -968,6 +963,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     renders made in the browser.
   - The Studio renders again when a material is picked. It used to show the model it already
     had, because its cache ignored a setting the project's manifest does not declare.
+- **The API Reference Describes the Materials List as It Is** (2026-12-25). `GET /api/materials`
+  answers a plain list; `openapi.yaml`, also served as `/api/openapi.json`, said an object with a
+  `materials` key.
+  - A change to `packages/commons-sandbox` now redeploys the API, which installs that package. It
+    rebuilt the web apps only. A test compares the deploy filter with what the API image copies.
 - **Choosing TPU No Longer Distorts the Lattice** — `implicit-lattice-hyperobject` came out stretched
   tenfold along its height with TPU chosen, without anybody asking for heat. The implicit engine
   compared 0 °C with TPU's glass transition, -40 °C, and took the part for molten. A material that is

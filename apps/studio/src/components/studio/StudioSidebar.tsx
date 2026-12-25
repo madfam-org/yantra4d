@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Controls from '../controls/Controls'
 import ExportPanel from '../export/ExportPanel'
 import BomPanel from '../bom/BomPanel'
@@ -387,10 +387,17 @@ interface StudioSidebarProps {
   onToggleCompare?: () => void
   variant?: 'desktop' | 'mobile'
   onCollapse?: () => void
+  /** Told when the phone's settings sheet opens and closes, also when it goes away with this component. */
+  onSheetOpenChange?: (open: boolean) => void
 }
 
-export default function StudioSidebar({ compareMode, onToggleCompare, variant, onCollapse }: StudioSidebarProps) {
+export default function StudioSidebar({ compareMode, onToggleCompare, variant, onCollapse, onSheetOpenChange }: StudioSidebarProps) {
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open || !onSheetOpenChange) return
+    onSheetOpenChange(true)
+    return () => onSheetOpenChange(false)
+  }, [open, onSheetOpenChange])
   const { manifest, mode, setMode, getLabel, loading } = useProject()
   const { language, t } = useLanguage()
 

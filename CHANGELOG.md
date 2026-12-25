@@ -850,6 +850,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     On those projects a shared link, or a reload, lost its values to the first preset.
     The storefront's share button works for them, and never copies the word "undefined".
   - On a phone, one tap on a mode took two presses of Back to undo.
+- **On a phone, notices no longer cover the mode tabs** (2026-12-24). They appeared over the top of the
+  page and took the taps meant for the project list, sign-in, the menu, the settings button and the
+  first mode tabs, for up to six seconds. They now stand low, above the console or the AI chat's message
+  box. While the settings or the code editor is open they stand at the top instead, left of the
+  close button, so that Generate stays free. On a tablet they no longer cover the console strip.
 - **The Preview Banner No Longer Covers the View Buttons** (2026-12-24) — the "Prerendered preview"
   banner shared the viewer's top row with the camera buttons and hid some of them: "Isometric" on
   `clamshell-dual-screen-handheld` in a 1100 px window, and two buttons on `book-fold-phone` in

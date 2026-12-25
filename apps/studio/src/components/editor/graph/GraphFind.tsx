@@ -81,7 +81,7 @@ export default function GraphFind({ nodes, words, valueOf, onPick }: GraphFindPr
   }
 
   return (
-    <div className="relative min-w-[9rem] flex-1" data-testid="graph-find">
+    <div className="relative min-w-0 flex-[2_1_10rem]" data-testid="graph-find">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input
         ref={input}
@@ -107,7 +107,7 @@ export default function GraphFind({ nodes, words, valueOf, onPick }: GraphFindPr
         // Pointing at a result must not take the focus off the field first.
         <div className="absolute left-0 top-full z-30 mt-1 w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md"
           onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
-          <ul id={list} role="listbox" aria-label={t('graph.find')} className="max-h-[min(20rem,50vh)] overflow-y-auto p-1">
+          <ul id={list} role="listbox" aria-label={t('graph.find')} className="max-h-[min(20rem,50vh)] overflow-y-auto p-1 empty:hidden">
             {shown.map(({ node, name, what }, index) => (
               // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the field above has the focus and handles the keys
               <li key={node.id} id={`${list}-${index}`} role="option" aria-selected={index === at}
@@ -122,7 +122,7 @@ export default function GraphFind({ nodes, words, valueOf, onPick }: GraphFindPr
               </li>
             ))}
           </ul>
-          <p role="status" className={found.length > shown.length || found.length === 0 ? 'border-t border-border px-3 py-2 text-xs text-muted-foreground' : 'sr-only'}>
+          <p role="status" className={found.length === 0 ? 'px-3 py-2.5 text-xs text-muted-foreground' : found.length > shown.length ? 'border-t border-border px-3 py-2 text-xs text-muted-foreground' : 'sr-only'}>
             {found.length === 0 ? t('graph.find_none', { text: typed.trim() })
               : found.length > shown.length ? t('graph.find_more', { count: found.length - shown.length })
                 : t(found.length === 1 ? 'graph.find_count_one' : 'graph.find_count', { count: found.length })}

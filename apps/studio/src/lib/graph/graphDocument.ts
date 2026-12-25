@@ -104,6 +104,17 @@ const rawCatalog = catalog as unknown as {
 }
 
 export const NODE_TYPES = rawCatalog.nodes
+
+/** The order people name settings in: how many, how large, turned how, placed where, and which corners last. */
+const FIRST = ['when', 'count', 'segments', 'points', 'w', 'width', 'd', 'length', 'diameter', 'r', 'rx', 'ry', 'r1', 'r2', 'major', 'minor',
+  'radius', 'distance', 'thickness', 'h', 'height', 'pitch', 'sides', 'taper', 'x', 'y', 'z', 'dx', 'dy', 'dz', 'angle', 'axis']
+const LAST = ['plane', 'face', 'edges', 'faces', 'if_possible']
+
+/** The names of a node's settings in reading order. The catalogue lists them by the alphabet; one it adds later goes in between. */
+export function paramNames(spec: NodeTypeSpec | undefined): string[] {
+  const rank = (name: string) => FIRST.includes(name) ? FIRST.indexOf(name) - FIRST.length : LAST.indexOf(name) + 1
+  return Object.keys(spec?.params ?? {}).sort((a, b) => rank(a) - rank(b))
+}
 /** Names a formula of this kind may read besides the graph's own: `i`, the copy being placed, in a `series`. */
 export function kindReads(kind: ParamKind): string[] {
   return rawCatalog.param_kinds?.[kind]?.reads ?? []

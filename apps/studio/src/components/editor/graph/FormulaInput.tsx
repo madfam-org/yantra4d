@@ -30,7 +30,7 @@ export default function FormulaInput(props: FormulaInputProps) {
   const field = useRef<HTMLInputElement>(null)
   const check = checkExpression(draft)
   const manifestIds = settings.map((p) => p.id)
-  const reads = expressionIdentifiers(draft).flatMap((id) => settings.find((p) => p.id === id) ?? []).map((p) => settingLabel(p, language))
+  const reads = (check.reads ?? expressionIdentifiers(draft)).flatMap((id) => settings.find((p) => p.id === id) ?? []).map((p) => settingLabel(p, language))
   const declarable = check.undeclared.filter((id) => manifestIds.includes(id))
   const unknown = check.undeclared.filter((id) => !manifestIds.includes(id))
   const write = (text: string, declare?: string[]) => { setDraft(text); onExpression(text, declare) }

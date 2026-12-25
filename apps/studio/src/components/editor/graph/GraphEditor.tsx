@@ -30,7 +30,7 @@ import { buildScope, checkExpression } from '../../../lib/graph/graphExpressions
 import type { ManifestParameterLike } from '../../../lib/graph/graphExpressions'
 import { isFoldedSocket } from '../../../lib/graph/graphFold'
 import { CARD_WIDTH, COLUMN_GAP, layoutGraph, nextFreePosition, socketKind, socketNames, socketsOf, wiredInputs } from '../../../lib/graph/graphLayout'
-import { limitsBroken, nodesDrivenBy, partsByNode, unusedNow, upstreamOf, valueReader } from '../../../lib/graph/graphReadOnly'
+import { limitsBroken, nodesDrivenBy, parametersRead, partsByNode, unusedNow, upstreamOf, valueReader } from '../../../lib/graph/graphReadOnly'
 import type { ValueOf } from '../../../lib/graph/graphReadOnly'
 import { refusalWords, validateGraph } from '../../../lib/graph/graphValidation'
 import { say } from '../../../lib/graph/graphWords'
@@ -146,7 +146,10 @@ function GraphEditorInner(props: GraphEditorProps) {
   const scope = useMemo(() => (doc ? buildScope(doc, manifestDefaults).scope : {}), [doc, manifestDefaults])
   const derivedIds = useMemo(() => (doc?.derived ?? []).map((d) => d.id), [doc])
   const checkExpr = useCallback(
-    (expr: string, also?: Record<string, number>) => checkExpression(expr, doc?.parameters ?? {}, scope, derivedIds, also),
+    (expr: string, also?: Record<string, number>) => ({
+      ...checkExpression(expr, doc?.parameters ?? {}, scope, derivedIds, also),
+      reads: doc ? parametersRead(expr, doc) : [],
+    }),
     [doc, scope, derivedIds],
   )
   const valueOf = useMemo<ValueOf>(() => (doc ? valueReader(doc, bindings, manifestDefaults) : () => undefined), [doc, bindings, manifestDefaults])

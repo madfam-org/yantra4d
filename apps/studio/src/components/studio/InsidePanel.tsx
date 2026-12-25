@@ -143,6 +143,28 @@ export default function InsidePanel(props: InsidePanelProps) {
     focusSoon(panel.current, id)
   }, [])
 
+  const follow = (setBy.size > 0 || shownParam) && (
+    <>
+      {setBy.size > 0 && (
+        <select
+          value={shownParam && setBy.has(shownParam) ? shownParam : ''}
+          onChange={(e) => setFollowed(e.target.value)}
+          aria-label={t('inside.trace_label')}
+          data-testid="inside-follow"
+          className="h-11 min-w-0 max-w-full flex-[1_1_8rem] truncate rounded-md border border-input bg-background px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[16rem] md:h-8 md:text-xs"
+        >
+          <option value="">{t('inside.trace_choose')}</option>
+          {[...setBy.keys()].map((id) => <option key={id} value={id}>{labelOf(id)}</option>)}
+        </select>
+      )}
+      <p role="status" aria-live="polite" data-testid="inside-link">
+        {shownParam && (highlighted.size > 0
+          ? <span className="font-medium text-primary-readable">{t(highlighted.size === 1 ? 'inside.drives_one' : 'inside.drives', { label: labelOf(shownParam), count: highlighted.size })}</span>
+          : <span className="text-muted-foreground"><span className="text-foreground">{labelOf(shownParam)}</span>{' · '}{t('inside.drives_none')}</span>)}
+      </p>
+    </>
+  )
+
   return (
     <section ref={panel} className="flex h-full min-h-0 flex-col bg-background" aria-labelledby="inside-title" data-testid="inside-panel">
       <header className="flex items-start gap-x-3 border-b border-border px-3 py-2">
@@ -184,31 +206,9 @@ export default function InsidePanel(props: InsidePanelProps) {
         )}
       </header>
 
-      {doc && needsViewBar(doc, view) && (
-        <GraphViewBar doc={doc} view={view} words={words} valueOf={valueOf} partLabel={partLabel} onPick={goTo} />
-      )}
-
-      {doc && (setBy.size > 0 || shownParam) && (
-        <div className="flex flex-wrap items-center gap-x-3 border-b border-border px-3 py-1.5 text-xs">
-          {setBy.size > 0 && (
-            <select
-              value={shownParam && setBy.has(shownParam) ? shownParam : ''}
-              onChange={(e) => setFollowed(e.target.value)}
-              aria-label={t('inside.trace_label')}
-              data-testid="inside-follow"
-              className="h-11 min-w-0 max-w-full flex-[0_1_auto] truncate rounded-md border border-input bg-background px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:text-xs"
-            >
-              <option value="">{t('inside.trace_choose')}</option>
-              {[...setBy.keys()].map((id) => <option key={id} value={id}>{labelOf(id)}</option>)}
-            </select>
-          )}
-          <p role="status" aria-live="polite" data-testid="inside-link">
-            {shownParam && (highlighted.size > 0
-              ? <span className="font-medium text-primary-readable">{t(highlighted.size === 1 ? 'inside.drives_one' : 'inside.drives', { label: labelOf(shownParam), count: highlighted.size })}</span>
-              : <span className="text-muted-foreground"><span className="text-foreground">{labelOf(shownParam)}</span>{' · '}{t('inside.drives_none')}</span>)}
-          </p>
-        </div>
-      )}
+      {doc && (needsViewBar(doc, view)
+        ? <GraphViewBar doc={doc} view={view} words={words} valueOf={valueOf} partLabel={partLabel} onPick={goTo}>{follow}</GraphViewBar>
+        : follow && <div className="flex flex-wrap items-center gap-x-3 border-b border-border px-3 py-1.5 text-xs">{follow}</div>)}
 
       <div className="relative min-h-0 flex-1">
         {state.status === 'loading' || state.status === 'idle' ? (

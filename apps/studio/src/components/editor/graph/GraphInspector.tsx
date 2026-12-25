@@ -9,6 +9,7 @@ import {
   connectionRules,
   disconnect,
   removeOutput,
+  paramNames,
   setNodeParam,
   setOutput,
 } from '../../../lib/graph/graphDocument'
@@ -197,14 +198,14 @@ export default function GraphInspector(props: GraphInspectorProps) {
           <h4 className="font-medium text-muted-foreground">{t('graph.params')}</h4>
           {props.bindBlockedReason && <p className="text-muted-foreground">{props.bindBlockedReason}</p>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-x-4">
-            {Object.entries(spec.params).map(([name, paramSpec]) => (
+            {paramNames(spec).map((name) => (
               <GraphParamField
                 key={name}
                 nodeId={node.id}
                 name={name}
                 label={words.paramName(node.type, name)}
                 unit={words.unitOf(node.type, name)}
-                spec={paramSpec}
+                spec={spec.params[name]}
                 value={node.params?.[name]}
                 boundTo={boundParameter(bindings, node.id, name)}
                 bindable={props.bindable}

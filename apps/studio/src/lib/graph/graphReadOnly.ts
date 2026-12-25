@@ -16,7 +16,7 @@
  * Pure functions over the same model the editor uses (`graphDocument.ts`); no
  * React, no I/O.
  */
-import { LIMITS, NODE_TYPES, dependenciesOf, formulasIn, isExpressionValue, kindReads } from './graphDocument'
+import { LIMITS, NODE_TYPES, dependenciesOf, formulasIn, isExpressionValue, kindReads, paramNames } from './graphDocument'
 import type { GraphDoc, GraphNode, ParamValue } from './graphDocument'
 import { bindingKey } from './graphBindings'
 import type { BindingMap } from './graphBindings'
@@ -90,7 +90,7 @@ const derivedReads = once((doc) => {
 })
 
 /** The manifest parameters an expression reads, directly or through derived values. */
-function parametersRead(expr: string, doc: GraphDoc): string[] {
+export function parametersRead(expr: string, doc: GraphDoc): string[] {
   const declared = doc.parameters ?? {}
   const derived = derivedReads(doc)
   const out = new Set<string>()
@@ -112,7 +112,7 @@ const nodesReading = once((doc) => {
   return readers
 })
 
-/** What drives each param of a node, in catalog order, then any extra params the node carries. */
+/** What drives each param of a node, in reading order, then any extra params the node carries. */
 export function paramRows(
   doc: GraphDoc,
   node: GraphNode,
@@ -120,7 +120,7 @@ export function paramRows(
   values: Record<string, unknown> = {},
 ): ParamRow[] {
   const spec = NODE_TYPES[node.type]
-  const names = [...Object.keys(spec?.params ?? {})]
+  const names = paramNames(spec)
   for (const name of Object.keys(node.params ?? {})) if (!names.includes(name)) names.push(name)
   return names.map((name) => {
     const key = bindingKey(node.id, name)

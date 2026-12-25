@@ -25,7 +25,7 @@ export function display(value: unknown): string {
 export function useDraft(value: unknown) {
   const [draft, setDraft] = useState(display(value))
   const [seen, setSeen] = useState(value)
-  if (seen !== value) {
+  if (!Object.is(seen, value)) {
     setSeen(value)
     setDraft(display(value))
   }

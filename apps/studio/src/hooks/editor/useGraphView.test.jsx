@@ -40,6 +40,29 @@ describe('what is on screen', () => {
     expect(view().scopes).toEqual(['all'])
   })
 
+  it('decides once the graph is there, however late it loads', () => {
+    for (const editing of [false, true]) {
+      const { view, rerender } = setup({ doc: null, editing })
+      expect(view().nodes).toEqual([])
+      rerender({ doc: twoParts(30), editing })
+      expect(view().scope).toBe('part:left')
+      expect(view().folded.size).toBeGreaterThan(0)
+      expect(view().nodes.length).toBeLessThanOrEqual(24)
+    }
+  })
+
+  it('follows the visitor to another mode, unless they asked for everything', () => {
+    const doc = twoParts(3)
+    const RIGHT = ['right']
+    const { view, rerender } = setup({ doc })
+    act(() => view().setScope('node:left_1'))
+    rerender({ doc, shownParts: RIGHT })
+    expect(view().scope).toBe('part:right')
+    act(() => view().setScope('all'))
+    rerender({ doc, shownParts: LEFT })
+    expect(view().scope).toBe('all')
+  })
+
   it('widens to the whole document for a node outside it, and lets go of one that leaves', () => {
     const doc = twoParts(3)
     const { view, rerender, onSelect } = setup({ doc })

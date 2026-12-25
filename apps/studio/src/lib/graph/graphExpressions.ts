@@ -186,6 +186,8 @@ export interface ExpressionCheck {
   readable?: boolean
   /** Identifiers that are neither declared parameters nor (earlier) derived ids. */
   undeclared: string[]
+  /** The settings it depends on, through derived values too. */
+  reads?: string[]
 }
 
 /**

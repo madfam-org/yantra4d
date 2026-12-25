@@ -82,10 +82,17 @@ export function useGraphView(doc: GraphDoc | null, { shownParts, selectedId, onS
   const exists = (scope: GraphScope | null): scope is GraphScope => scope !== null
     && (scope.startsWith('node:') ? Boolean(doc?.nodes.some((n) => n.id === scope.slice(5))) : scopes.includes(scope))
   const start = editing && (doc?.nodes.length ?? 0) <= FOLD_FROM ? 'all' : scopes[0]
-  // The scope a session starts with stays, or a graph being built would jump when it grows.
-  const [first, setFirst] = useState(start)
-  if (doc && !scopes.includes(first)) setFirst(start)
-  const scope = exists(chosen) ? chosen : scopes.includes(first) ? first : start
+  // An author keeps the scope the graph opened with, or a graph being built would jump when it grows.
+  const [first, setFirst] = useState<GraphScope | null>(null)
+  if (doc && editing && (first === null || !scopes.includes(first))) setFirst(start)
+  // A visitor who goes to another mode sees that mode, unless they asked for everything.
+  const partsNow = shownParts.join('\n')
+  const [partsSeen, setPartsSeen] = useState(partsNow)
+  if (partsSeen !== partsNow) {
+    setPartsSeen(partsNow)
+    if (!editing && chosen !== 'all') setChosen(null)
+  }
+  const scope = exists(chosen) ? chosen : editing && exists(first) ? first : start
 
   const { nodes, roots, tree } = useMemo(() => {
     if (!doc) return { nodes: [] as GraphNode[], roots: [] as string[], tree: null as FoldTree | null }
@@ -104,9 +111,11 @@ export function useGraphView(doc: GraphDoc | null, { shownParts, selectedId, onS
   }
   // A graph whose author placed every node opens as they arranged it.
   const closedAtFirst = () => (editing && nodes.every((n) => nodePosition(n)) ? NONE : allFolded())
-  const [fold, setFold] = useState(() => ({ scope, closed: closedAtFirst(), opened: NONE, epoch: 0 }))
+  // Until the graph has loaded there is nothing to fold.
+  const loaded = doc !== null
+  const [fold, setFold] = useState(() => ({ scope: loaded ? scope : null as GraphScope | null, closed: closedAtFirst(), opened: NONE, epoch: 0 }))
   let { closed } = fold
-  if (fold.scope !== scope) {
+  if (loaded && fold.scope !== scope) {
     closed = closedAtFirst()
     setFold({ scope, closed, opened: NONE, epoch: fold.epoch + 1 })
   }

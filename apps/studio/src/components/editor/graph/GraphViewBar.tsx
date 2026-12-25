@@ -19,10 +19,12 @@ interface GraphViewBarProps {
   valueOf: ValueOf
   partLabel: (partId: string) => string
   onPick: (id: string) => void
+  /** More to choose, after what to show and how much of it. */
+  children?: React.ReactNode
 }
 
 /** Finding a node, choosing what to show, and how much of it: the three things a large graph needs. */
-export default function GraphViewBar({ doc, view, words, valueOf, partLabel, onPick }: GraphViewBarProps) {
+export default function GraphViewBar({ doc, view, words, valueOf, partLabel, onPick, children }: GraphViewBarProps) {
   const { t } = useLanguage()
   const { scope, scopes } = view
   const only = scope.startsWith('node:') ? doc.nodes.find((n) => n.id === scope.slice(5)) : undefined
@@ -41,7 +43,7 @@ export default function GraphViewBar({ doc, view, words, valueOf, partLabel, onP
           onChange={(e) => view.setScope(e.target.value as GraphScope)}
           aria-label={t('graph.show_label')}
           data-testid="graph-scope"
-          className="h-11 min-w-[8rem] max-w-full flex-[0_1_12rem] truncate rounded-md border border-input bg-background px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:text-xs"
+          className="h-11 min-w-0 max-w-full flex-[1_1_8rem] sm:max-w-[16rem] truncate rounded-md border border-input bg-background px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:text-xs"
         >
           {only && <option value={scope}>{t('graph.show_node', { name: words.name(only) })}</option>}
           {scopes.map((choice) => <option key={choice} value={choice}>{say(choice)}</option>)}
@@ -49,11 +51,12 @@ export default function GraphViewBar({ doc, view, words, valueOf, partLabel, onP
       )}
       {view.large && (
         <button type="button" onClick={folded ? view.openAll : view.foldAll} data-testid="graph-fold-all"
-          className="flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[32px]">
+          className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-md px-1 text-left text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[32px]">
           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
           {folded ? t('graph.fold_open_all', { count: view.within.length }) : t('graph.fold_all')}
         </button>
       )}
+      {children}
     </div>
   )
 }

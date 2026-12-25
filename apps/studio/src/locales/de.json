@@ -491,7 +491,7 @@
   "graph.select_hint": "Wähle einen Knoten zum Bearbeiten. Zum Verbinden ziehst du vom Punkt unter dem einen zu einem Punkt oben am anderen.",
   "graph.socket_handle": "Eingang {socket} ({type})",
   "graph.output_handle": "Ausgang ({type})",
-  "graph.node_issue_count": "{count} Problem(e)",
+  "graph.node_issue_count": "{count} Probleme",
   "graph.unknown_type": "Unbekannter Knotentyp \"{type}\".",
   "graph.delete": "Löschen",
   "graph.delete_node": "Knoten {id} löschen",
@@ -1089,5 +1089,7 @@
   "graph.delete_steps_one": "Mit seinem Schritt löschen",
   "graph.removed_steps": "{count} Schritte, die nur dafür da waren, sind auch weg. Rückgängig holt alles zurück.",
   "graph.removed_steps_one": "Der Schritt, der nur dafür da war, ist auch weg. Rückgängig holt beide zurück.",
-  "graph.palette_decide": "Entscheiden"
+  "graph.palette_decide": "Entscheiden",
+  "inside.series_i": "i ist die Nummer der Kopie: 0, 1, 2 …",
+  "graph.node_issue_count_one": "{count} Problem"
 }

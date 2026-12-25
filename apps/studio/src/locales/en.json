@@ -491,7 +491,7 @@
   "graph.select_hint": "Select a node to edit it. To connect two, drag from the dot under one to a dot on top of the other.",
   "graph.socket_handle": "Input {socket} ({type})",
   "graph.output_handle": "Output ({type})",
-  "graph.node_issue_count": "{count} problem(s)",
+  "graph.node_issue_count": "{count} problems",
   "graph.unknown_type": "Unknown node type \"{type}\".",
   "graph.delete": "Delete",
   "graph.delete_node": "Delete node {id}",
@@ -1089,5 +1089,7 @@
   "graph.delete_steps_one": "Delete it and its step",
   "graph.removed_steps": "{count} steps that were only there for it are gone too. Undo brings everything back.",
   "graph.removed_steps_one": "The step that was only there for it is gone too. Undo brings both back.",
-  "graph.palette_decide": "Decide"
+  "graph.palette_decide": "Decide",
+  "inside.series_i": "i is the number of the copy: 0, 1, 2 …",
+  "graph.node_issue_count_one": "{count} problem"
 }

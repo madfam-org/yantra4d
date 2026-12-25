@@ -58,6 +58,9 @@ export function moveDuration(): number {
 /** From here on a graph is larger than the canvas, and a map of it helps. */
 export const MAP_FROM = 30
 
+/** Small enough to fit every step of the largest graph on one screen. */
+export const MIN_ZOOM = 0.02
+
 /** Card text is drawn at 12 px or more; below this scale it would no longer be readable. */
 export const READABLE = 0.8
 const EDGE = 20

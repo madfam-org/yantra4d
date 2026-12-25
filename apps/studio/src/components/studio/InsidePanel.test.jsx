@@ -171,13 +171,13 @@ describe('InsidePanel: selecting a node shows what drives its inputs', () => {
     fireEvent.click(screen.getByTestId('rf-node-outline'))
     const row = screen.getByTestId('inside-param-r')
     expect(row.dataset.source).toBe('bound')
-    expect(row).toHaveTextContent('50 mminside.source_bound(Plate radius)')
+    expect(row).toHaveTextContent('50 mm inside.source_bound(Plate radius)')
   })
 
   it('shows a literal and a node default', () => {
     renderPanel()
     fireEvent.click(screen.getByTestId('rf-node-bore'))
-    expect(screen.getByTestId('inside-param-h')).toHaveTextContent('400 mminside.source_literal')
+    expect(screen.getByTestId('inside-param-h')).toHaveTextContent('400 mm inside.source_literal')
     fireEvent.click(screen.getByTestId('rf-node-outline'))
     expect(screen.getByTestId('inside-param-plane')).toHaveTextContent('XYinside.source_default')
   })
@@ -191,7 +191,7 @@ describe('InsidePanel: selecting a node shows what drives its inputs', () => {
     }
     renderPanel({ state: ready(doc), bindings: {} })
     fireEvent.click(screen.getByTestId('rf-node-outline'))
-    expect(screen.getByTestId('inside-param-r')).toHaveTextContent('25 mminside.source_reads(Plate radius)plate radius / 2')
+    expect(screen.getByTestId('inside-param-r')).toHaveTextContent('25 mm inside.source_reads(Plate radius)plate radius / 2')
   })
 
   it('lists wired inputs and follows one to its node', () => {
@@ -426,5 +426,38 @@ describe('InsidePanel: a limit and a type it does not know', () => {
     expect(screen.getByTestId('graph-node-bent')).toHaveTextContent('bend sheet')
     fireEvent.click(screen.getByTestId('rf-node-bent'))
     expect(screen.getByTestId('inside-param-radius')).toHaveTextContent('4')
+  })
+})
+
+describe('InsidePanel: settings that are not one number', () => {
+  const HOOKS = {
+    version: '1.1.0',
+    parameters: { width: { default: 40 } },
+    derived: [{ id: 'half', expr: 'width / 2' }],
+    nodes: [
+      { id: 'outline', type: 'profile_path', params: { segments: [{ to: [0, 0] }, { to: [{ expr: 'half' }, 0] }, { via: [24, 6], to: [20, 12] }, { to: [0, 12] }] } },
+      { id: 'hook', type: 'extrude', inputs: { profile: 'outline' }, params: { height: 4 } },
+      { id: 'row', type: 'repeat', inputs: { shape: 'hook' }, params: { count: 3, x: { expr: '30 * i' }, angle: { expr: 'i % 2 == 0 ? 0 : 15' } } },
+    ],
+    outputs: { rail: 'row' },
+  }
+  const show = (id) => {
+    renderPanel({ state: ready(HOOKS), bindings: {}, values: { width: 40 }, labelOf: (id) => id })
+    fireEvent.click(screen.getByTestId(`rf-node-${id}`))
+  }
+
+  it('draws an outline instead of listing its coordinates', () => {
+    show('outline')
+    const line = screen.getByTestId('inside-param-segments')
+    expect(within(line).getByTestId('graph-outline-drawing')).toBeTruthy()
+    expect(line.textContent).not.toMatch(/[{"]/)
+    expect(within(line).getByText('inside.source_reads(width)')).toBeTruthy()
+  })
+
+  it('says what i is where a formula needs it, and leaves an even step to its values', () => {
+    show('row')
+    expect(screen.getByTestId('inside-param-x').textContent).toContain('0, 30, 60 mm')
+    expect(screen.getByTestId('inside-param-x').textContent).not.toContain('inside.series_i')
+    expect(screen.getByTestId('inside-param-angle').textContent).toContain('inside.series_i')
   })
 })

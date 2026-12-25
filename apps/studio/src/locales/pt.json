@@ -491,7 +491,7 @@
   "graph.select_hint": "Selecione um nó para editar. Para conectar dois, arraste do ponto embaixo de um até um ponto em cima do outro.",
   "graph.socket_handle": "Entrada {socket} ({type})",
   "graph.output_handle": "Saída ({type})",
-  "graph.node_issue_count": "{count} problema(s)",
+  "graph.node_issue_count": "{count} problemas",
   "graph.unknown_type": "Tipo de nó desconhecido \"{type}\".",
   "graph.delete": "Excluir",
   "graph.delete_node": "Excluir nó {id}",
@@ -1089,5 +1089,7 @@
   "graph.delete_steps_one": "Excluir com seu passo",
   "graph.removed_steps": "Também saíram {count} passos que só serviam para ele. Desfazer traz tudo de volta.",
   "graph.removed_steps_one": "Também saiu o passo que só servia para ele. Desfazer traz os dois de volta.",
-  "graph.palette_decide": "Decidir"
+  "graph.palette_decide": "Decidir",
+  "inside.series_i": "i é o número da cópia: 0, 1, 2…",
+  "graph.node_issue_count_one": "{count} problema"
 }

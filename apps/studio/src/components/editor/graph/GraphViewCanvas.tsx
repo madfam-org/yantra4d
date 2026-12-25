@@ -18,7 +18,7 @@ import type { GraphFlowNode } from './GraphNodeCard'
 import GraphWire from './GraphWire'
 import type { GraphFlowEdge } from './GraphWire'
 import GraphZoomControls from './GraphZoomControls'
-import { FoldToggle, MAP_FROM, READABLE, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
+import { FoldToggle, MAP_FROM, MIN_ZOOM, READABLE, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
 import type { NodeWords } from './nodeWords'
 
 export interface GraphViewCanvasProps {
@@ -345,7 +345,7 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
         deleteKeyCode={null}
         panOnScroll
         zoomOnDoubleClick={false}
-        minZoom={0.05}
+        minZoom={MIN_ZOOM}
         colorMode={colorMode}
         ariaLabelConfig={ariaLabelConfig}
         proOptions={{ hideAttribution: false }}
@@ -362,7 +362,7 @@ function GraphViewCanvasInner(props: GraphViewCanvasProps) {
         covered={covered}
         onZoomIn={() => zoomBy(1.25)}
         onZoomOut={() => zoomBy(0.8)}
-        onFit={() => { moved.current = true; void flow.fitView({ padding: 0.08, minZoom: 0.05, maxZoom: 1, duration: moveDuration() }) }}
+        onFit={() => { moved.current = true; void flow.fitView({ padding: 0.08, minZoom: MIN_ZOOM, maxZoom: 1, duration: moveDuration() }) }}
       />
     </div>
   )

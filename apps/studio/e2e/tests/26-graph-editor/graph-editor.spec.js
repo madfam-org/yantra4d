@@ -20,9 +20,26 @@ const GRAPH = {
   outputs: { body: 'base' },
 }
 
-async function mockGraphCartridge(page) {
+/** A rail of pegs: long enough to open folded, with a copy rule and a limit. */
+const RAIL = {
+  version: '1.1.0',
+  units: 'mm',
+  parameters: { height: { default: 10 } },
+  nodes: [
+    { id: 'peg', type: 'cylinder', params: { r: 2, h: { expr: 'height' } }, meta: { label: 'Peg' } },
+    { id: 'pegs', type: 'repeat', inputs: { shape: 'peg' }, params: { count: 4, x: { expr: '10 * i' } }, meta: { label: 'Row of pegs' } },
+    { id: 'plate', type: 'box', params: { w: 40, d: 20, h: 8 }, meta: { label: 'Plate' } },
+    // Rounded, moved, rounded again: what makes this graph too long to read at once.
+    ...Array.from({ length: 24 }, (_, i) => ({ id: `step_${i}`, type: 'translate', inputs: { shape: i === 0 ? 'plate' : `step_${i - 1}` }, params: { z: 0.1 } })),
+    { id: 'rail', type: 'union', inputs: { a: 'step_23', b: 'pegs' }, meta: { label: 'Rail' } },
+    { id: 'safe', type: 'require', inputs: { shape: 'rail' }, params: { when: { expr: 'height <= 200' } }, meta: { label: 'Room to print' } },
+  ],
+  outputs: { body: 'safe' },
+}
+
+async function mockGraphCartridge(page, graph = GRAPH) {
   const writes = { files: [], bindings: [] }
-  let stored = `${JSON.stringify(GRAPH, null, 2)}\n`
+  let stored = `${JSON.stringify(graph, null, 2)}\n`
 
   await page.route('**/api/projects/test/meta', (route) =>
     route.fulfill({ json: { source: { type: 'fork', forked_from: 'demo' } } }))
@@ -142,6 +159,28 @@ test.describe('Graph editor', () => {
     const exported = JSON.parse(Buffer.concat(chunks).toString('utf8'))
     expect(exported.nodes.find((n) => n.id === 'cut_1').inputs).toEqual({ a: 'base', b: 'cylinder_1' })
     expect(exported.nodes.find((n) => n.id === 'cylinder_1').params.r).toBe(4)
+  })
+
+  test('a long model opens folded; a step is found by name and each copy gets its own value', async ({ page }) => {
+    const writes = await mockGraphCartridge(page, RAIL)
+    await goToStudio(page)
+    await page.getByRole('listbox', { name: 'Project files' }).getByText('part.graph.json', { exact: true }).click()
+    await expect(page.getByTestId('graph-node-safe')).toBeVisible()
+    await expect(page.getByTestId('graph-node-step_3')).toHaveCount(0)
+
+    // Found by name with the keyboard alone, inside whatever it was folded into.
+    const find = page.getByRole('combobox', { name: 'Find a node' })
+    await find.fill('step 3')
+    await find.press('Enter')
+    await expect(page.getByTestId('graph-node-step_3')).toBeVisible()
+    await expect(page.getByTestId('graph-inspector')).toContainText('step_3')
+
+    // The rule for the copies is a start and a step, with what each copy gets; nobody writes “i”.
+    await find.fill('row of pegs')
+    await find.press('Enter')
+    await page.getByLabel('Move in X: Each next copy adds').fill('12')
+    await expect(page.getByTestId('graph-series-copies-pegs-x')).toContainText('36 mm')
+    await expect.poll(() => writes.files.at(-1)?.nodes.find((n) => n.id === 'pegs')?.params.x).toEqual({ expr: '12 * i' })
   })
 
   test('a commons cartridge is edited in place but never written', async ({ page }) => {

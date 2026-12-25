@@ -46,7 +46,7 @@ import GraphInspector from './GraphInspector'
 import GraphDeclarations from './GraphDeclarations'
 import GraphViewBar, { needsViewBar } from './GraphViewBar'
 import GraphIssues from '../GraphIssues'
-import { FoldToggle, MAP_FROM, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
+import { FoldToggle, MAP_FROM, MIN_ZOOM, controlsHeight, focusSoon, heldView, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
 import { useNodeWords } from './nodeWords'
 import { useIsMobile } from '../../../hooks/system/useMediaQuery'
 
@@ -251,7 +251,7 @@ function GraphEditorInner(props: GraphEditorProps) {
           [typeName, summary].filter(Boolean).join(' '),
           ...(labels.length > 0 ? [t('inside.produces', { parts: labels.join(', ') })] : []),
           ...(brokenCards.has(node.id) ? [t('graph.limit_broken')] : []),
-          ...(own.length > 0 ? [t('graph.node_issue_count', { count: own.length })] : []),
+          ...(own.length > 0 ? [t(own.length === 1 ? 'graph.node_issue_count_one' : 'graph.node_issue_count', { count: own.length })] : []),
         ].join('. '),
         domAttributes: { 'aria-roledescription': undefined },
         data: {
@@ -636,7 +636,7 @@ function GraphEditorInner(props: GraphEditorProps) {
               connectionRadius={28}
               panOnScroll
               zoomOnDoubleClick={false}
-              minZoom={0.05}
+              minZoom={MIN_ZOOM}
               colorMode={colorMode}
               ariaLabelConfig={ariaLabelConfig}
               deleteKeyCode={['Backspace', 'Delete']}
@@ -654,7 +654,7 @@ function GraphEditorInner(props: GraphEditorProps) {
           <GraphZoomControls
             onZoomIn={() => void flow.zoomIn({ duration: moveDuration() })}
             onZoomOut={() => void flow.zoomOut({ duration: moveDuration() })}
-            onFit={() => void flow.fitView({ padding: 0.1, minZoom: 0.05, maxZoom: 1, duration: moveDuration() })}
+            onFit={() => void flow.fitView({ padding: 0.1, minZoom: MIN_ZOOM, maxZoom: 1, duration: moveDuration() })}
           />
         </div>
 

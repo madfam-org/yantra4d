@@ -109,7 +109,6 @@ export default function GraphFind({ nodes, words, valueOf, onPick }: GraphFindPr
           onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
           <ul id={list} role="listbox" aria-label={t('graph.find')} className="max-h-[min(20rem,50vh)] overflow-y-auto p-1 empty:hidden">
             {shown.map(({ node, name, what }, index) => (
-              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the field above has the focus and handles the keys
               <li key={node.id} id={`${list}-${index}`} role="option" aria-selected={index === at}
                 className={`flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1 text-xs md:min-h-[36px] ${index === at ? 'bg-accent text-accent-foreground' : ''}`}
                 onPointerMove={() => { if (index !== at) setActive(index) }} onClick={() => pick(node.id)}>

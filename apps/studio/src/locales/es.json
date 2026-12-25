@@ -491,7 +491,7 @@
   "graph.select_hint": "Selecciona un nodo para editarlo. Para conectar dos, arrastra desde el punto de abajo de uno hasta un punto de arriba del otro.",
   "graph.socket_handle": "Entrada {socket} ({type})",
   "graph.output_handle": "Salida ({type})",
-  "graph.node_issue_count": "{count} problema(s)",
+  "graph.node_issue_count": "{count} problemas",
   "graph.unknown_type": "Tipo de nodo desconocido \"{type}\".",
   "graph.delete": "Eliminar",
   "graph.delete_node": "Eliminar nodo {id}",
@@ -1089,5 +1089,7 @@
   "graph.delete_steps_one": "Eliminarlo con su paso",
   "graph.removed_steps": "También se quitaron {count} pasos que solo servían para él. Deshacer lo recupera todo.",
   "graph.removed_steps_one": "También se quitó el paso que solo servía para él. Deshacer recupera los dos.",
-  "graph.palette_decide": "Decidir"
+  "graph.palette_decide": "Decidir",
+  "inside.series_i": "i es el número de la copia: 0, 1, 2…",
+  "graph.node_issue_count_one": "{count} problema"
 }

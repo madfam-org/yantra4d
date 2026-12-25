@@ -192,7 +192,7 @@ function GraphNodeCard({ data, selected, isConnectable }: NodeProps<GraphFlowNod
         <div className="flex shrink-0 items-center gap-1.5 px-2.5 text-xs text-destructive-readable" style={{ height: CARD_FOOT }}
           title={issues.map((i) => (i.said ? say(i.said, t) : i.message)).join('\n')}>
           <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
-          <span className="truncate">{t('graph.node_issue_count', { count: issues.length })}</span>
+          <span className="truncate">{t(issues.length === 1 ? 'graph.node_issue_count_one' : 'graph.node_issue_count', { count: issues.length })}</span>
         </div>
       )}
 

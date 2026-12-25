@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bowBetween, circleThrough, outlineBox, outlineData, pieceData, pointAfter, startOf } from './graphOutline'
+import { bowBetween, circleThrough, outlineBox, outlineData, pieceData, piecesFrom, pointAfter, startOf } from './graphOutline'
 
 describe('an outline as a drawing', () => {
   it('finds the circle through three points, and none through three in one line', () => {
@@ -40,5 +40,11 @@ describe('an outline as a drawing', () => {
     expect(pointAfter([[0, 0], [10, 0], [10, 7]], 2)).toEqual([5, 3.5])
     expect(bowBetween([0, 0], [20, 0])).toEqual([10, -5])
     expect(circleThrough([0, 0], bowBetween([0, 0], [20, 0]), [20, 0])).not.toBeNull()
+  })
+
+  it('reads points and pieces, and draws nothing while a number is missing', () => {
+    expect(piecesFrom([[0, 0], [4, 0], [4, 3]])).toEqual([{ to: [0, 0] }, { to: [4, 0] }, { to: [4, 3] }])
+    expect(piecesFrom([{ to: [0, 0] }, { via: [2, 1], to: [4, 0] }])).toEqual([{ to: [0, 0] }, { to: [4, 0], via: [2, 1] }])
+    for (const odd of [undefined, 'x', [], [[0, 0]], [[0, 0], [undefined, 1]], [{ to: [0, 0] }, { to: [1, 1], via: [NaN, 0] }], [null, [1, 1]]]) expect(piecesFrom(odd)).toBeNull()
   })
 })

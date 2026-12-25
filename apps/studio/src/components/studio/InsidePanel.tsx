@@ -7,14 +7,18 @@ import { cardsOf, useGraphView } from '../../hooks/editor/useGraphView'
 import type { GraphView } from '../../hooks/editor/useGraphView'
 import GraphViewBar, { needsViewBar } from '../editor/graph/GraphViewBar'
 import GraphViewCanvas from '../editor/graph/GraphViewCanvas'
+import OutlineDrawing from '../editor/graph/OutlineDrawing'
 import { focusSoon } from '../editor/graph/flowSettings'
 import { NodeIcon, distinctNames, useNodeWords } from '../editor/graph/nodeWords'
 import type { NodeWords } from '../editor/graph/nodeWords'
 import { NODE_TYPES, consumersOf } from '../../lib/graph/graphDocument'
 import type { GraphDoc, GraphNode } from '../../lib/graph/graphDocument'
 import type { BindingMap } from '../../lib/graph/graphBindings'
+import { expressionIdentifiers } from '../../lib/graph/graphExpressions'
 import type { ManifestParameterLike } from '../../lib/graph/graphExpressions'
+import { readSteps } from '../../lib/graph/graphFormula'
 import { buildOrder } from '../../lib/graph/graphLayout'
+import { piecesFrom } from '../../lib/graph/graphOutline'
 import {
   chosenInput,
   formatValue,
@@ -390,7 +394,8 @@ function NodeDetails(props: NodeDetailsProps) {
   const sentence = words.does(node.type)
   const chosen = chosenInput(node, valueOf)
   const nameOf = useMemo(() => distinctNames(doc.nodes, words), [doc, words])
-  const goesInto = useMemo(() => consumersOf(doc.nodes), [doc]).get(node.id) ?? []
+  const consumers = useMemo(() => consumersOf(doc.nodes), [doc.nodes])
+  const goesInto = consumers.get(node.id) ?? []
   const steps = view.stepsOf(node.id)
   const isFolded = view.folded.has(node.id)
   const alone = view.scope === `node:${node.id}`
@@ -438,6 +443,7 @@ function NodeDetails(props: NodeDetailsProps) {
           <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4">
             {rows.map((row) => (
               <ParamLine key={row.name} row={row} label={words.paramName(node.type, row.name)}
+                kind={NODE_TYPES[node.type]?.params?.[row.name]?.kind} now={valueOf(node, row.name)}
                 value={words.value(node.type, row.name, valueOf(node, row.name))} formula={row.source.kind === 'expression' ? words.say.formula(row.source.expr) : null} labelOf={labelOf} activeParamId={activeParamId} />
             ))}
           </dl>
@@ -490,6 +496,9 @@ function NodeLinks({ ids, nameOf, onSelect }: { ids: string[]; nameOf: (id: stri
 interface ParamLineProps {
   row: ParamRow
   label: string
+  kind: string | undefined
+  /** Its value with the visitor's settings, and that value in words. */
+  now: unknown
   value: string
   /** The formula in words, for a value that is worked out. */
   formula: string | null
@@ -498,27 +507,34 @@ interface ParamLineProps {
 }
 
 /** One setting: its value now, then the sliders it comes from and the formula that works it out. */
-function ParamLine({ row, label, value, formula, labelOf, activeParamId }: ParamLineProps) {
+function ParamLine({ row, label, kind, now, value, formula, labelOf, activeParamId }: ParamLineProps) {
   const { t } = useLanguage()
   const { source } = row
   const active = activeParamId !== null && (
     (source.kind === 'bound' && source.parameterId === activeParamId)
     || (source.kind === 'expression' && source.reads.includes(activeParamId))
   )
+  const outline = kind === 'points' || kind === 'path'
+  const pieces = outline ? piecesFrom(now) : null
+  // The list of values already says how far each copy goes when the step is a plain number.
+  const steps = kind === 'series' && source.kind === 'expression' ? readSteps(source.expr) : null
+  const evident = steps !== null && Number.isFinite(Number(steps.step)) && Number.isFinite(Number(steps.first))
+  const counts = kind === 'series' && source.kind === 'expression' && expressionIdentifiers(source.expr).includes('i')
   const plain = source.kind === 'expression' && source.reads.length === 1 && source.expr.trim() === source.reads[0]
   return (
     <div className="contents" data-testid={`inside-param-${row.name}`} data-source={source.kind} data-active={active ? 'true' : 'false'}>
       <dt className={active ? 'font-semibold text-primary-readable' : ''}>{label}</dt>
       <dd className="min-w-0 break-words">
-        <span className={`font-mono tabular-nums ${active ? 'font-semibold text-primary-readable' : ''}`}>{value || formatValue(source.kind === 'expression' ? undefined : source.value) || '–'}</span>
+        <span className={`font-mono tabular-nums ${active ? 'font-semibold text-primary-readable' : ''}`}>{value || formatValue(source.kind === 'expression' ? undefined : source.value) || '–'}</span>{' '}
         <span className="ml-2 text-muted-foreground">
           {source.kind === 'bound' && t('inside.source_bound', { label: labelOf(source.parameterId) })}
           {source.kind === 'expression' && source.reads.length > 0 && t('inside.source_reads', { labels: source.reads.map(labelOf).join(', ') })}
           {source.kind === 'literal' && t('inside.source_literal')}
           {source.kind === 'default' && t('inside.source_default')}
         </span>
-        {source.kind === 'expression' && formula && !plain && formula !== value && (
-          <span className="block text-muted-foreground" title={source.expr}>{formula}</span>
+        {pieces && <span className="mb-1 mt-0.5 block max-w-[20rem]"><OutlineDrawing pieces={pieces} label={`${label}: ${value}`} /></span>}
+        {source.kind === 'expression' && formula && !plain && !outline && !evident && formula !== value && (
+          <span className="block text-muted-foreground" title={source.expr}>{formula}{counts && <> · {t('inside.series_i')}</>}</span>
         )}
       </dd>
     </div>

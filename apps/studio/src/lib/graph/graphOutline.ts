@@ -76,3 +76,19 @@ export function bowBetween(from: Point, to: Point): Point {
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]]
   return [round((from[0] + to[0]) / 2 + dy / 4), round((from[1] + to[1]) / 2 - dx / 4)]
 }
+
+/** The pieces of a `points` or `path` value whose formulas are worked out, or null while a number is missing. */
+export function piecesFrom(value: unknown): Piece[] | null {
+  if (!Array.isArray(value) || value.length < 2) return null
+  const point = (pair: unknown): Point | null =>
+    (Array.isArray(pair) && pair.length === 2 && pair.every((n) => typeof n === 'number' && Number.isFinite(n)) ? [pair[0], pair[1]] : null)
+  const pieces: Piece[] = []
+  for (const entry of value) {
+    const { to: end, via: bend } = Array.isArray(entry) ? { to: entry, via: undefined } : (entry ?? {}) as { to?: unknown; via?: unknown }
+    const to = point(end)
+    const via = bend === undefined ? undefined : point(bend)
+    if (!to || via === null) return null
+    pieces.push(via ? { to, via } : { to })
+  }
+  return pieces
+}

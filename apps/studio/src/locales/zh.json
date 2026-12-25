@@ -1089,5 +1089,7 @@
   "graph.delete_steps_one": "连同它的步骤一起删除",
   "graph.removed_steps": "只为它服务的 {count} 个步骤也已移除。撤销可全部恢复。",
   "graph.removed_steps_one": "只为它服务的那个步骤也已移除。撤销可恢复两者。",
-  "graph.palette_decide": "判断"
+  "graph.palette_decide": "判断",
+  "inside.series_i": "i 是副本的编号：0、1、2……",
+  "graph.node_issue_count_one": "{count} 个问题"
 }

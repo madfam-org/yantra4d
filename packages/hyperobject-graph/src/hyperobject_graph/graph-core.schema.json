@@ -21,22 +21,35 @@
     "parameters": {
       "type": "object",
       "maxProperties": 128,
-      "description": "The expression scope (format 1.1): parameter ids that expressions read, each with a fallback default and an optional option map. Every one must be read by some expression. From 1.2, each must also be a declared parameter when the graph has declarations.",
+      "description": "The expression scope (format 1.1): parameter ids that expressions read, each with a fallback default and an optional option map or text measurement. Every one must be read by some expression. From 1.2, each must also be a declared parameter when the graph has declarations.",
       "propertyNames": { "$ref": "#/$defs/identifier" },
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
         "required": ["default"],
         "properties": {
-          "default": {
-            "oneOf": [{ "type": "number" }, { "type": "boolean" }, { "$ref": "#/$defs/optionValue" }]
-          },
+          "default": {},
+          "measure": { "const": "length" },
           "map": {
             "type": "object",
             "minProperties": 1,
             "maxProperties": 64,
             "propertyNames": { "$ref": "#/$defs/optionValue" },
             "additionalProperties": { "type": "number" }
+          }
+        },
+        "if": { "required": ["measure"] },
+        "then": {
+          "properties": {
+            "default": { "type": "string", "maxLength": 64 },
+            "map": false
+          }
+        },
+        "else": {
+          "properties": {
+            "default": {
+              "oneOf": [{ "type": "number" }, { "type": "boolean" }, { "$ref": "#/$defs/optionValue" }]
+            }
           }
         }
       }

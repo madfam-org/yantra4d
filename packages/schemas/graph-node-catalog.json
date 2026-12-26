@@ -33,30 +33,79 @@
       "expr": true,
       "literal": "boolean"
     },
+    "corners": {
+      "bindable": false,
+      "expr": false,
+      "literal": "right | round | transformed"
+    },
     "count": {
       "bindable": true,
       "expr": true,
       "literal": "integer"
+    },
+    "faces": {
+      "bindable": false,
+      "expr": false,
+      "literal": "array of point-number lists"
     },
     "float": {
       "bindable": true,
       "expr": true,
       "literal": "number"
     },
+    "font": {
+      "bindable": false,
+      "expr": false,
+      "literal": "Liberation Sans | Arial | DejaVu Sans"
+    },
+    "grid": {
+      "bindable": false,
+      "expr": true,
+      "literal": "number",
+      "reads": [
+        "i",
+        "j"
+      ]
+    },
+    "open_path": {
+      "bindable": false,
+      "expr": true,
+      "literal": "as a path, but its first entry is only {to: [x, y]}, where it starts"
+    },
     "path": {
       "bindable": false,
       "expr": true,
-      "literal": "array of {to: [x, y]} or {via: [x, y], to: [x, y]}, back to its start"
+      "literal": "array of {to: [x, y]}, {via: [x, y], to: [x, y]}, {through: [[x, y], ...], to: [x, y]} or {centre: [x, y], radii: [rx, ry], to: [x, y]}, back to its start"
+    },
+    "pick": {
+      "bindable": false,
+      "expr": false,
+      "literal": "all | by_radius | nearest | inside"
     },
     "plane": {
       "bindable": false,
       "expr": false,
       "literal": "XY | XZ | YZ"
     },
+    "point": {
+      "bindable": false,
+      "expr": true,
+      "literal": "[x, y, z]"
+    },
     "points": {
       "bindable": false,
       "expr": true,
       "literal": "array of [x, y] number pairs"
+    },
+    "points3": {
+      "bindable": false,
+      "expr": true,
+      "literal": "array of [x, y, z] numbers"
+    },
+    "samples": {
+      "bindable": true,
+      "expr": true,
+      "literal": "integer"
     },
     "selector": {
       "bindable": false,
@@ -70,6 +119,16 @@
       "reads": [
         "i"
       ]
+    },
+    "text": {
+      "bindable": true,
+      "expr": false,
+      "literal": "string"
+    },
+    "text_style": {
+      "bindable": false,
+      "expr": false,
+      "literal": "regular | bold | italic"
     }
   },
   "planes": [
@@ -78,6 +137,52 @@
     "YZ"
   ],
   "nodes": {
+    "bent_bar": {
+      "output": "solid",
+      "inputs": {},
+      "params": {
+        "angle": {
+          "kind": "series",
+          "default": {
+            "expr": "i * 30"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "count": {
+          "kind": "samples",
+          "default": 25,
+          "bindable": true,
+          "expr": true
+        },
+        "high": {
+          "kind": "float",
+          "default": 2.0,
+          "bindable": true,
+          "expr": true
+        },
+        "radius": {
+          "kind": "series",
+          "default": {
+            "expr": "8 + i * 0.25"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "wide": {
+          "kind": "float",
+          "default": 1.0,
+          "bindable": true,
+          "expr": true
+        },
+        "z": {
+          "kind": "series",
+          "default": 0.0,
+          "bindable": false,
+          "expr": true
+        }
+      }
+    },
     "box": {
       "output": "solid",
       "inputs": {},
@@ -108,6 +213,16 @@
         "shape": "solid"
       },
       "params": {
+        "corner": {
+          "kind": "point",
+          "default": [
+            10.0,
+            10.0,
+            10.0
+          ],
+          "bindable": false,
+          "expr": true
+        },
         "distance": {
           "kind": "float",
           "default": 1.0,
@@ -130,6 +245,28 @@
           "kind": "condition",
           "default": false,
           "bindable": false,
+          "expr": true
+        },
+        "pick": {
+          "kind": "pick",
+          "default": "all",
+          "bindable": false,
+          "expr": false
+        },
+        "point": {
+          "kind": "point",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "bindable": false,
+          "expr": true
+        },
+        "rank": {
+          "kind": "float",
+          "default": 0.0,
+          "bindable": true,
           "expr": true
         }
       }
@@ -218,12 +355,42 @@
         }
       }
     },
+    "extrude_twist": {
+      "output": "solid",
+      "inputs": {
+        "profile": "profile"
+      },
+      "params": {
+        "angle": {
+          "kind": "float",
+          "default": 90.0,
+          "bindable": true,
+          "expr": true
+        },
+        "height": {
+          "kind": "float",
+          "default": 10.0,
+          "bindable": true,
+          "expr": true
+        }
+      }
+    },
     "fillet": {
       "output": "solid",
       "inputs": {
         "shape": "solid"
       },
       "params": {
+        "corner": {
+          "kind": "point",
+          "default": [
+            10.0,
+            10.0,
+            10.0
+          ],
+          "bindable": false,
+          "expr": true
+        },
         "edges": {
           "kind": "selector",
           "default": "",
@@ -242,13 +409,43 @@
           "bindable": false,
           "expr": true
         },
+        "pick": {
+          "kind": "pick",
+          "default": "all",
+          "bindable": false,
+          "expr": false
+        },
+        "point": {
+          "kind": "point",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "bindable": false,
+          "expr": true
+        },
         "radius": {
           "kind": "float",
           "default": 1.0,
           "bindable": true,
           "expr": true
+        },
+        "rank": {
+          "kind": "float",
+          "default": 0.0,
+          "bindable": true,
+          "expr": true
         }
       }
+    },
+    "group": {
+      "output": "solid",
+      "inputs": {
+        "a": "solid",
+        "b": "solid"
+      },
+      "params": {}
     },
     "hole": {
       "output": "solid",
@@ -352,6 +549,66 @@
         }
       }
     },
+    "polyhedron": {
+      "output": "solid",
+      "inputs": {},
+      "params": {
+        "faces": {
+          "kind": "faces",
+          "default": [
+            [
+              0,
+              2,
+              1
+            ],
+            [
+              0,
+              1,
+              3
+            ],
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              2,
+              0,
+              3
+            ]
+          ],
+          "bindable": false,
+          "expr": false
+        },
+        "points": {
+          "kind": "points3",
+          "default": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              10.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              10.0
+            ]
+          ],
+          "bindable": false,
+          "expr": true
+        }
+      }
+    },
     "profile_circle": {
       "output": "profile",
       "inputs": {},
@@ -419,6 +676,54 @@
         "y": {
           "kind": "float",
           "default": 0.0,
+          "bindable": true,
+          "expr": true
+        }
+      }
+    },
+    "profile_gear": {
+      "output": "profile",
+      "inputs": {},
+      "params": {
+        "addendum": {
+          "kind": "float",
+          "default": 2.0,
+          "bindable": true,
+          "expr": true
+        },
+        "dedendum": {
+          "kind": "float",
+          "default": 2.5,
+          "bindable": true,
+          "expr": true
+        },
+        "flank_points": {
+          "kind": "count",
+          "default": 9,
+          "bindable": true,
+          "expr": true
+        },
+        "module": {
+          "kind": "float",
+          "default": 2.0,
+          "bindable": true,
+          "expr": true
+        },
+        "plane": {
+          "kind": "plane",
+          "default": "XY",
+          "bindable": false,
+          "expr": false
+        },
+        "pressure_angle": {
+          "kind": "float",
+          "default": 20.0,
+          "bindable": true,
+          "expr": true
+        },
+        "teeth": {
+          "kind": "count",
+          "default": 20,
           "bindable": true,
           "expr": true
         }
@@ -562,6 +867,46 @@
         }
       }
     },
+    "profile_series": {
+      "output": "profile",
+      "inputs": {},
+      "params": {
+        "count": {
+          "kind": "samples",
+          "default": 12,
+          "bindable": true,
+          "expr": true
+        },
+        "plane": {
+          "kind": "plane",
+          "default": "XY",
+          "bindable": false,
+          "expr": false
+        },
+        "smooth": {
+          "kind": "condition",
+          "default": false,
+          "bindable": false,
+          "expr": true
+        },
+        "x": {
+          "kind": "series",
+          "default": {
+            "expr": "10 * cos(i * 3.141592653589793 / 6)"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "y": {
+          "kind": "series",
+          "default": {
+            "expr": "10 * sin(i * 3.141592653589793 / 6)"
+          },
+          "bindable": false,
+          "expr": true
+        }
+      }
+    },
     "profile_slot": {
       "output": "profile",
       "inputs": {},
@@ -657,6 +1002,12 @@
           "bindable": true,
           "expr": true
         },
+        "joined": {
+          "kind": "condition",
+          "default": true,
+          "bindable": false,
+          "expr": true
+        },
         "x": {
           "kind": "series",
           "default": {
@@ -733,6 +1084,20 @@
         }
       }
     },
+    "scale": {
+      "output": "solid",
+      "inputs": {
+        "shape": "solid"
+      },
+      "params": {
+        "factor": {
+          "kind": "float",
+          "default": 1.0,
+          "bindable": true,
+          "expr": true
+        }
+      }
+    },
     "select": {
       "output": "solid",
       "inputs": {
@@ -764,6 +1129,54 @@
           "kind": "float",
           "default": 2.0,
           "bindable": true,
+          "expr": true
+        }
+      }
+    },
+    "skin": {
+      "output": "solid",
+      "inputs": {},
+      "params": {
+        "around": {
+          "kind": "samples",
+          "default": 24,
+          "bindable": true,
+          "expr": true
+        },
+        "closed": {
+          "kind": "condition",
+          "default": false,
+          "bindable": false,
+          "expr": true
+        },
+        "rings": {
+          "kind": "samples",
+          "default": 8,
+          "bindable": true,
+          "expr": true
+        },
+        "x": {
+          "kind": "grid",
+          "default": {
+            "expr": "(10 + 2 * sin(j * 0.9)) * cos(i * 0.2617993877991494)"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "y": {
+          "kind": "grid",
+          "default": {
+            "expr": "(10 + 2 * sin(j * 0.9)) * sin(i * 0.2617993877991494)"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "z": {
+          "kind": "grid",
+          "default": {
+            "expr": "j * 4"
+          },
+          "bindable": false,
           "expr": true
         }
       }
@@ -809,6 +1222,127 @@
           "default": 5.0,
           "bindable": true,
           "expr": true
+        },
+        "square": {
+          "kind": "condition",
+          "default": false,
+          "bindable": false,
+          "expr": true
+        }
+      }
+    },
+    "sweep_path": {
+      "output": "solid",
+      "inputs": {
+        "profile": "profile"
+      },
+      "params": {
+        "corners": {
+          "kind": "corners",
+          "default": "right",
+          "bindable": false,
+          "expr": false
+        },
+        "frenet": {
+          "kind": "condition",
+          "default": false,
+          "bindable": false,
+          "expr": true
+        },
+        "path": {
+          "kind": "open_path",
+          "default": [
+            {
+              "to": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "to": [
+                20.0,
+                0.0
+              ]
+            },
+            {
+              "via": [
+                27.071067811865476,
+                2.9289321881345245
+              ],
+              "to": [
+                30.0,
+                10.0
+              ]
+            }
+          ],
+          "bindable": false,
+          "expr": true
+        },
+        "plane": {
+          "kind": "plane",
+          "default": "XZ",
+          "bindable": false,
+          "expr": false
+        }
+      }
+    },
+    "text": {
+      "output": "solid",
+      "inputs": {},
+      "params": {
+        "centred": {
+          "kind": "condition",
+          "default": false,
+          "bindable": false,
+          "expr": true
+        },
+        "depth": {
+          "kind": "float",
+          "default": 1.0,
+          "bindable": true,
+          "expr": true
+        },
+        "font": {
+          "kind": "font",
+          "default": "Liberation Sans",
+          "bindable": false,
+          "expr": false
+        },
+        "instead": {
+          "kind": "text",
+          "default": "",
+          "bindable": true,
+          "expr": false
+        },
+        "limit": {
+          "kind": "count",
+          "default": 64,
+          "bindable": true,
+          "expr": true
+        },
+        "size": {
+          "kind": "float",
+          "default": 10.0,
+          "bindable": true,
+          "expr": true
+        },
+        "style": {
+          "kind": "text_style",
+          "default": "regular",
+          "bindable": false,
+          "expr": false
+        },
+        "text": {
+          "kind": "text",
+          "default": "TEXT",
+          "bindable": true,
+          "expr": false
+        },
+        "trim": {
+          "kind": "condition",
+          "default": true,
+          "bindable": false,
+          "expr": true
         }
       }
     },
@@ -852,6 +1386,54 @@
           "kind": "float",
           "default": 0.0,
           "bindable": true,
+          "expr": true
+        }
+      }
+    },
+    "tube": {
+      "output": "solid",
+      "inputs": {},
+      "params": {
+        "count": {
+          "kind": "samples",
+          "default": 60,
+          "bindable": true,
+          "expr": true
+        },
+        "radius": {
+          "kind": "float",
+          "default": 3.0,
+          "bindable": true,
+          "expr": true
+        },
+        "sides": {
+          "kind": "samples",
+          "default": 24,
+          "bindable": true,
+          "expr": true
+        },
+        "x": {
+          "kind": "series",
+          "default": {
+            "expr": "20 * cos(i * 0.10471975511965977)"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "y": {
+          "kind": "series",
+          "default": {
+            "expr": "20 * sin(i * 0.10471975511965977)"
+          },
+          "bindable": false,
+          "expr": true
+        },
+        "z": {
+          "kind": "series",
+          "default": {
+            "expr": "3 * sin(i * 0.3141592653589793)"
+          },
+          "bindable": false,
           "expr": true
         }
       }

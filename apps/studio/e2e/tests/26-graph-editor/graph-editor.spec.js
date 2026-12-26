@@ -215,7 +215,10 @@ test.describe('Graph editor', () => {
     await expect(lines).toContainText('base', { timeout: 30_000 })
     await expect.poll(async () => (await code.boundingBox())?.height).toBeGreaterThan(180)
     await lines.locator('.view-line').first().click({ position: { x: 6, y: 8 } })
-    await page.keyboard.press('ControlOrMeta+f')
+    // Monaco chooses Find from the browser user agent. Desktop Safari
+    // emulates macOS even when the Playwright process runs on Linux.
+    const macEditor = await page.evaluate(() => navigator.userAgent.includes('Macintosh'))
+    await page.keyboard.press(macEditor ? 'Meta+f' : 'Control+f')
     await expect(code.locator('.find-widget.visible')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(code.locator('.find-widget.visible')).toHaveCount(0)

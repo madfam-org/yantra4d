@@ -12,6 +12,10 @@ const NUMBER_GAP = 2
 /** Seen this close to end-on, an axis measures nothing and its numbers pile up in front of the part. */
 const END_ON = Math.cos(MathUtils.degToRad(20))
 const look = new Vector3()
+// The axes lie in the plane of the floor. Drawn a hair nearer the camera, they are not cut up by its
+// lines. A line always faces the camera, so along its edges the floor is nearer and it needs more.
+const TEXT_ABOVE_FLOOR = -1
+const LINE_ABOVE_FLOOR = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }
 
 interface AxisLineProps {
   direction: number
@@ -49,9 +53,9 @@ const AxisLine = ({ direction, color, label }: AxisLineProps) => {
 
   return (
     <group>
-      <Line points={[[0, 0, 0] as [number, number, number], end]} color={color} lineWidth={2} />
+      <Line points={[[0, 0, 0] as [number, number, number], end]} color={color} lineWidth={2} {...LINE_ABOVE_FLOOR} />
       {ticks.map(({ tickStart, tickEnd, value }) => (
-        <Line key={value} points={[tickStart, tickEnd] as [number, number, number][]} color={color} lineWidth={1} />
+        <Line key={value} points={[tickStart, tickEnd] as [number, number, number][]} color={color} lineWidth={1} {...LINE_ABOVE_FLOOR} />
       ))}
       <group ref={textRef}>
         {ticks.map(({ numberPos, value }) => (
@@ -63,11 +67,12 @@ const AxisLine = ({ direction, color, label }: AxisLineProps) => {
             color={color}
             anchorX={alongX ? 'center' : 'right'}
             anchorY={alongX ? 'top' : 'middle'}
+            depthOffset={TEXT_ABOVE_FLOOR}
           >
             {String(value)}
           </Text>
         ))}
-        <Text position={labelPos} font={STUDIO_LABEL_FONT} fontSize={5} color={color} anchorX="center" anchorY="middle">
+        <Text position={labelPos} font={STUDIO_LABEL_FONT} fontSize={5} color={color} anchorX="center" anchorY="middle" depthOffset={TEXT_ABOVE_FLOOR}>
           {label}
         </Text>
       </group>

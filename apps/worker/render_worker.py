@@ -218,9 +218,10 @@ def _refresh_active_job_leases() -> None:
             logger.debug("Failed to renew lease for job %s", job_id, exc_info=True)
 
 
-def _is_cancelled(job_id: str) -> bool:
+def _is_cancelled(job_id: str, cancel_epoch: str | None = None) -> bool:
     try:
-        if r.get(CANCEL_ALL_KEY):
+        current = r.get(CANCEL_ALL_KEY)
+        if current and current != cancel_epoch:
             return True
         return bool(r.get(f"{CANCEL_JOB_PREFIX}{job_id}"))
     except Exception:
@@ -228,9 +229,12 @@ def _is_cancelled(job_id: str) -> bool:
         return False
 
 
-def _set_active_job(job_id: str, part: str, engine: str, payload: dict) -> None:
+def _set_active_job(
+    job_id: str, part: str, engine: str, payload: dict, cancel_epoch: str | None = None,
+) -> None:
     """Track an active job for cancellation and observability."""
     meta = {
+        "cancel_epoch": cancel_epoch,
         "job_id": job_id,
         "part": part,
         "engine": engine,
@@ -242,12 +246,12 @@ def _set_active_job(job_id: str, part: str, engine: str, payload: dict) -> None:
     }
     with _held_jobs_lock:
         _held_jobs.add(job_id)
-    r.sadd(ACTIVE_RENDER_JOBS_KEY, job_id)
     r.set(
         f"{ACTIVE_RENDER_META_PREFIX}{job_id}",
         json.dumps(meta),
         ex=ACTIVE_JOB_META_TTL,
     )
+    r.sadd(ACTIVE_RENDER_JOBS_KEY, job_id)
 
 
 def _clear_active_job(job_id: str) -> None:
@@ -450,6 +454,7 @@ def _task_manifest(project_slug, engine: str):
 def _render_sync_task(task):
     """Render one sync task's part from ``task['scad_path']`` and publish it."""
     job_id = task['job_id']
+    cancel_epoch = task.get("cancel_epoch")
     engine = task['engine']
     part = task['part']
     payload = task['payload']
@@ -464,11 +469,11 @@ def _render_sync_task(task):
     
     logger.info(f"Worker processing sync render for part {part} using {engine}")
 
-    if _is_cancelled(job_id):
+    if _is_cancelled(job_id, cancel_epoch):
         _notify_cancelled(job_id, part)
         return
 
-    _set_active_job(job_id, part, engine, payload)
+    _set_active_job(job_id, part, engine, payload, cancel_epoch)
     crash_signal = None
     try:
     # Simple execution (no telemetry routing for worker sync simplicity)
@@ -477,7 +482,7 @@ def _render_sync_task(task):
             cp_copy["target_part"] = part
             cmd = build_cadquery_command(output_path, scad_path, cp_copy, export_format, _tessellation(payload))
             result = run_cadquery_render(
-                cmd, scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id)
+                cmd, scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id, cancel_epoch)
             )
             success, stderr = result
             crash_signal = getattr(result, "crash_signal", None)
@@ -489,7 +494,7 @@ def _render_sync_task(task):
             cp_copy["target_part"] = part
             cmd = build_cadquery_command(output_path, script_path, cp_copy, export_format, _tessellation(payload))
             result = run_cadquery_render(
-                cmd, scad_path=script_path, is_cancelled=lambda: _is_cancelled(job_id)
+                cmd, scad_path=script_path, is_cancelled=lambda: _is_cancelled(job_id, cancel_epoch)
             )
             success, stderr = result
             crash_signal = getattr(result, "crash_signal", None)
@@ -500,10 +505,10 @@ def _render_sync_task(task):
             render_mode = mode_map.get(part, 0)
             cmd = build_openscad_command(output_path, scad_path, params, render_mode)
             success, stderr = run_openscad_render(
-                cmd, scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id)
+                cmd, scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id, cancel_epoch)
             )
 
-        if _is_cancelled(job_id):
+        if _is_cancelled(job_id, cancel_epoch):
             _notify_cancelled(job_id, part)
             return
 
@@ -573,7 +578,7 @@ def _render_sync_task(task):
         _publish_job_event(job_id, final_payload, emit_final=True)
     except Exception as exc:
         logger.exception("Sync render failed for job %s part %s", job_id, part)
-        if _is_cancelled(job_id):
+        if _is_cancelled(job_id, cancel_epoch):
             _notify_cancelled(job_id, part)
         else:
             _notify_error(job_id, part, str(exc))
@@ -590,6 +595,7 @@ def process_stream_task(task):
         _notify_error(task["job_id"], task["part"], "Render source is not supported on the stream path")
         return
     job_id = task['job_id']
+    cancel_epoch = task.get("cancel_epoch")
     engine = task['engine']
     part = task['part']
     payload = task['payload']
@@ -607,11 +613,11 @@ def process_stream_task(task):
     manifest = _task_manifest(project_slug, engine)
 
     logger.info(f"Worker streaming render for part {part} using {engine}")
-    if _is_cancelled(job_id):
+    if _is_cancelled(job_id, cancel_epoch):
         _notify_cancelled(job_id, part)
         return
 
-    _set_active_job(job_id, part, engine, payload)
+    _set_active_job(job_id, part, engine, payload, cancel_epoch)
     emitted_final = False
     try:
         if engine == "cadquery":
@@ -620,7 +626,7 @@ def process_stream_task(task):
             cmd = build_cadquery_command(output_path, scad_path, cp_copy, export_format, _tessellation(payload))
             stream_gen = stream_cadquery_render(
                 cmd, part, part_base, part_weight, i, num_parts,
-                scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id)
+                scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id, cancel_epoch)
             )
         elif engine == "graph":
             script_path = prepare_graph_script(scad_path, manifest)
@@ -629,7 +635,7 @@ def process_stream_task(task):
             cmd = build_cadquery_command(output_path, script_path, cp_copy, export_format, _tessellation(payload))
             stream_gen = stream_cadquery_render(
                 cmd, part, part_base, part_weight, i, num_parts,
-                scad_path=script_path, is_cancelled=lambda: _is_cancelled(job_id)
+                scad_path=script_path, is_cancelled=lambda: _is_cancelled(job_id, cancel_epoch)
             )
         elif engine == "implicit":
             config = manifest.project.get("hyperobject", {}).get("implicit_field", {})
@@ -639,11 +645,11 @@ def process_stream_task(task):
             cmd = build_openscad_command(output_path, scad_path, params, render_mode)
             stream_gen = stream_openscad_render(
                 cmd, part, part_base, part_weight, i, num_parts,
-                scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id)
+                scad_path=scad_path, is_cancelled=lambda: _is_cancelled(job_id, cancel_epoch)
             )
 
         for event_data in stream_gen:
-            if _is_cancelled(job_id):
+            if _is_cancelled(job_id, cancel_epoch):
                 _notify_cancelled(job_id, part)
                 emitted_final = True
                 break
@@ -713,17 +719,17 @@ def process_stream_task(task):
                     )
                     emitted_final = True
                     break
-            except Exception as e:  # one bad event must not kill the stream
-                logger.error(f"Error parsing stream event: {e}")
+            except Exception:  # one bad event must not kill the stream
+                logger.exception("Error parsing stream event")
 
         if not emitted_final:
-            if _is_cancelled(job_id):
+            if _is_cancelled(job_id, cancel_epoch):
                 _notify_cancelled(job_id, part)
             else:
                 _notify_error(job_id, part, "Render stream ended without completion")
     except Exception as exc:
         logger.exception("Stream render failed for job %s part %s", job_id, part)
-        if _is_cancelled(job_id):
+        if _is_cancelled(job_id, cancel_epoch):
             _notify_cancelled(job_id, part)
         else:
             _notify_error(job_id, part, str(exc))
@@ -795,8 +801,8 @@ def run_worker():
                     logger.warning("Malformed task in render queue: %s", message)
         except TypeError:
             pass  # Timeout
-        except Exception as e:  # the worker loop must survive anything
-            logger.error(f"Worker loop error: {e}")
+        except Exception:  # the worker loop must survive anything
+            logger.exception("Worker loop error")
             time.sleep(1)
 
 if __name__ == "__main__":

@@ -57,6 +57,24 @@ const MATERIAL_PROFILES: MaterialProfileMap = {
 }
 
 /**
+ * The profile each material of the "Material Target" list is estimated with, by
+ * its slug in `materials/`. A material that is not here has no estimate: resin
+ * and powder are not printed from filament, and there is no profile for Onyx.
+ */
+const PROFILE_BY_TARGET_MATERIAL: ReadonlyMap<string, string> = new Map([
+  ['bambu-abs-gf', 'abs'],
+  ['bambu-tpu-95a', 'tpu'],
+  ['polymaker-polylite-petg', 'petg'],
+  ['polymaker-polylite-pla', 'pla'],
+  ['polymaker-polyterra-pla', 'pla'],
+])
+
+/** The estimate's profile for a picked model material, or null when it has none. */
+export function profileForTargetMaterial(slug: string): string | null {
+  return PROFILE_BY_TARGET_MATERIAL.get(slug) ?? null
+}
+
+/**
  * Infill pattern speed factors — relative to baseline rectilinear/grid speed.
  * Gyroid is slower (curved paths), lightning is faster (sparse fills).
  */

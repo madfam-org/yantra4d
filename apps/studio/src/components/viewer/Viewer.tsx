@@ -50,6 +50,15 @@ const ORBIT_MAX_DISTANCE_MM = 5000  // far enough for large assemblies (mm)
 // Reach well past the orbit limit, so the part shows from wherever the camera can go.
 const CAMERA_FAR_MM = ORBIT_MAX_DISTANCE_MM * 2
 const SCENE_UP_VECTOR: [number, number, number] = [0, 0, 1]   // Z-up coordinate system
+/** How far from the camera the floor has faded out, under a part up to 100 mm across. */
+const FLOOR_FADE_MM = 500
+/** Under a larger part, in its own diagonals: the camera stands about 1.5 of them back from its middle. */
+const FLOOR_FADE_DIAGONALS = 5
+/** Past this diagonal the floor's squares are ten times as large: small ones would run together into a grey haze. */
+const FLOOR_LARGE_SQUARES_MM = 250
+// The grid draws a square this many times its fade distance wide. Centred under the camera, two
+// reach to where it has faded out on every side, so the floor never ends in an edge.
+const FLOOR_SQUARE: [number, number] = [2, 2]
 
 /** Volumetric centroid per geometry: O(triangles), so computed once, not on every viewer render. */
 const centroidCache = new WeakMap<THREE.BufferGeometry, { x: number; y: number; z: number }>()
@@ -699,6 +708,12 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
         [sceneBox],
     )
 
+    const floor = useMemo(() => {
+        const diagonal = sceneBox?.getSize(new Vector3()).length() ?? 0
+        const square = (unit === 'in' ? 25.4 : 10) * (diagonal > FLOOR_LARGE_SQUARES_MM ? 10 : 1)
+        return { fade: Math.max(FLOOR_FADE_MM, FLOOR_FADE_DIAGONALS * diagonal), square }
+    }, [sceneBox, unit])
+
     const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
     const bgColor = isDark ? '#09090b' : '#f4f4f5'
     const isMobile = useIsMobile()
@@ -835,14 +850,16 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                     {/* A sweep's frames differ in size, so each one is measured by itself. */}
                     <ModelOrigin bounds={sweepActive ? null : sceneBox}>
                         <Grid
+                            args={FLOOR_SQUARE}
                             infiniteGrid
-                            sectionSize={unit === 'in' ? 25.4 : 10}
+                            followCamera
+                            sectionSize={floor.square}
                             sectionThickness={1.5}
                             sectionColor={isDark ? '#4b5563' : '#9ca3af'}
-                            cellSize={unit === 'in' ? 2.54 : 1}
+                            cellSize={floor.square / 10}
                             cellThickness={0.8}
                             cellColor={isDark ? '#4b5563' : '#cbd5e1'}
-                            fadeDistance={500}
+                            fadeDistance={floor.fade}
                             fadeStrength={1.5}
                             rotation={[Math.PI / 2, 0, 0]}
                         />

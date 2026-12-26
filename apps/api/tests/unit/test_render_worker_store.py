@@ -57,7 +57,7 @@ def events(monkeypatch):
     )
     monkeypatch.setattr(render_worker, "_set_active_job", lambda *a, **k: None)
     monkeypatch.setattr(render_worker, "_clear_active_job", lambda *a: None)
-    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id: False)
+    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id, cancel_epoch: False)
     # Enough manifest for every engine branch: the implicit engine reads its
     # field configuration off it, the others never touch it.
     monkeypatch.setattr(render_worker, "get_manifest", lambda slug: _FakeManifest())

@@ -30,6 +30,9 @@ Three.js's optional global cache, bitmap lifetime belongs to that external cache
 The Studio does not enable it. React render and memoization never allocate GLTF
 analysis geometry, so an abandoned render cannot strand those allocations.
 
+A GLB written by the server's CAD kernel is in metres, as glTF asks; the load scales its scene to
+millimetres before anything is measured or merged. The downloaded file stays in metres.
+
 A mesh that arrives without normals (a prerendered preview, the GLB the API
 converts from an STL) is given crease-angle normals inside the load, before the
 analysis geometry is merged; the computation runs in a worker

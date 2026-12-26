@@ -837,6 +837,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **The Studio's floor reaches past large models** (2026-12-24). It ended 250 mm from zero, which
+  now stands at the model's corner, so it stopped at the edge of a 254 mm vent cover. It also faded
+  out 500 mm from the camera, so there was none under a model like the 815 mm `hinged-platform`.
+  The floor now stays under the camera, with no edge in sight, and fades out farther away the
+  larger the model is. Under models more than 250 mm from corner to corner its squares are 100 mm
+  instead of 10 (10 in instead of 1), as small ones ran together into a grey haze. The axes are drawn
+  just in front of the floor, whose lines no longer cut through their numbers.
 - **Parts generated with CadQuery show at their real size in the Studio** (2026-12-24). The server
   writes those GLBs in metres, as glTF asks, and the viewer read them as millimetres. After
   Generate, a 201 mm paint roller was listed as 0.2 mm with no volume, the floor grid was gone, and
@@ -949,6 +956,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Upgrade Message Always Names the Feature** (2026-12-24). Closing it and pressing another
   locked feature within about 0.3 seconds opened a message that read "Upgrade your plan to access: ."
   and had lost its free alternatives. Closing the message no longer clears the text of the next one.
+- **The Print Estimate Follows the Material Picked for the Model** (2026-12-25). It kept its own,
+  usually PLA, so a model set to TPU showed PLA's weight, time and cost. Another material can still
+  be chosen in the estimate to compare; it holds until the model's material changes.
+  - Resins, powders and Markforged Onyx have no estimate. The panel says so, and names the material
+    its figures are for.
+- **The Projects Page No Longer Offers "Adapts tolerances to material"** (2026-12-25). About 510
+  projects declare it and three changed with the material when tested, so the filter led to projects
+  that do not do it. The API still counts the flag; the filter returns when the manifests are right.
 - **The Material List Is No Longer Empty in Production** — the Studio's "Material Target"
   offered only "Theoretical (No Compensations)": the API image did not contain `materials/`,
   and the API looked for it one folder too high there. The folder is now in the image and its
@@ -963,10 +978,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     renders made in the browser.
   - The Studio renders again when a material is picked. It used to show the model it already
     had, because its cache ignored a setting the project's manifest does not declare.
+- **The API Reference Describes the Materials List as It Is** (2026-12-25). `GET /api/materials`
+  answers a plain list; `openapi.yaml`, also served as `/api/openapi.json`, said an object with a
+  `materials` key.
+  - A change to `packages/commons-sandbox` now redeploys the API, which installs that package. It
+    rebuilt the web apps only. A test compares the deploy filter with what the API image copies.
 - **Choosing TPU No Longer Distorts the Lattice** — `implicit-lattice-hyperobject` came out stretched
   tenfold along its height with TPU chosen, without anybody asking for heat. The implicit engine
   compared 0 °C with TPU's glass transition, -40 °C, and took the part for molten. A material that is
   rubbery at room temperature now softens at its melting point; the other nine are unchanged.
+- **The Clamshell Handheld Has Its D-Pad on the Left** (2026-12-25). Facing the screens, the D-pad was
+  under the right thumb and the face buttons under the left, in the default model and in all 15
+  presets. The two groups swap sides, and the stored previews are drawn again.
+- **`relief` Renders Three Times Faster in the Browser** (2026-12-25). A guest who has used up the
+  hourly server renders gets the same model for about 11 s of processor time instead of 30.
 - **The Lattice Project Names Its Own Engine** — the Studio said the implicit lattice project ran
   on the "CadQuery engine" and held its renders back as if they counted against the free daily
   CadQuery renders. It read the project's engine from a field the API does not send; it now

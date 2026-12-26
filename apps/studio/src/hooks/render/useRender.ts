@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import { toast } from 'sonner'
 import {
   renderParts,
@@ -163,10 +163,17 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
   const activeTargetRef = useRef<RenderCancelTarget | null>(null)
 
   /** The settings selected now. A render's own are the ones it started with. */
-  const selectedRef = useRef({ mode, key: getCacheKey(mode, params) })
-  useEffect(() => {
-    selectedRef.current = { mode, key: getCacheKey(mode, params) }
-  }, [mode, params, getCacheKey])
+  const selectedKey = getCacheKey(mode, params)
+  const selectedRef = useRef({ mode, key: selectedKey })
+
+  // An IndexedDB lookup can outlive its settings, or finish after a forced
+  // render. Retire it before it can publish stale parts or spend a render.
+  // A job already running keeps its result for the original settings.
+  const lookupRef = useRef<{ key: string } | null>(null)
+  useLayoutEffect(() => {
+    selectedRef.current = { mode, key: selectedKey }
+    return () => { lookupRef.current = null }
+  }, [mode, selectedKey])
 
   /** Evict a specific key from the L1 in-memory cache. Called externally when blobs are revoked. */
   const evictCache = useCallback((key: string) => {
@@ -179,7 +186,9 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
 
     // Already on its way: the visitor pressed Generate while the automatic
     // render waited for the tier limits. Starting over would abort their render.
-    if (automatic && activeKeyRef.current === cacheKey) return
+    if (automatic && (activeKeyRef.current === cacheKey || lookupRef.current?.key === cacheKey)) return
+    if (join && activeKeyRef.current === cacheKey && activeOutcomeRef.current) return activeOutcomeRef.current
+    lookupRef.current = null
 
     // L1: In-memory cache (instant)
     if (!forceRender && partsCacheRef.current[cacheKey]) {
@@ -191,38 +200,26 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     // Persistent geometry is reusable only when the API identifies its release.
     // Older servers and offline fallbacks have no trusted revision: render anew.
     if (!forceRender && renderRevision) {
+      const lookup = { key: cacheKey }
+      lookupRef.current = lookup
       try {
         const idbKey = await idbCache.makeCacheKey(project || '', mode, params, exportFormat || 'glb', renderRevision)
+        if (lookupRef.current !== lookup) return
         const cached = await idbCache.get(idbKey)
-        if (cached) {
+        if (lookupRef.current !== lookup) return
+        if (cached?.length) {
           const restoredParts: RenderPart[] = cached.map(p => {
             const isGlb = p.blob.type === 'model/gltf-binary'
             const part: RenderPart = {
               type: p.type,
               url: URL.createObjectURL(p.blob),
               isGlb,
-              // What these bytes ARE, stated on the part.
-              //
-              // Everything a cache round-trip returns is behind a `blob:` URL,
-              // which carries no extension, so `handleDownloadStl` cannot read
-              // the format off the URL the way it can for a server render. It
-              // used to be told via a `#.stl` fragment appended below; that is
-              // wrong twice over. `URL.revokeObjectURL` does not resolve past a
-              // fragment (measured in Chromium 1169: revoking `blob:…#.stl`
-              // leaves the base URL alive and fetchable), so the cleanup effect
-              // in useProjectParams silently leaked every restored download
-              // blob; and a part cached from a BROWSER render has no
-              // `downloadBlob` at all, so it never got the marker and pressing
-              // Download STL re-rendered geometry the page was displaying.
-              //
-              // `downloadBlob` is only ever written for the download format, and
-              // the viewer blob is GLB or STL — the two the cache serialises.
-              format: (p as { downloadBlob?: Blob }).downloadBlob
-                ? undefined
-                : (isGlb ? 'glb' : 'stl'),
+              // Blob URLs have no extension. The viewer and optional
+              // STL download keep separate, explicit formats after restore.
+              format: isGlb ? 'glb' : 'stl',
             }
-            if ((p as { downloadBlob?: Blob }).downloadBlob) {
-              part.download_url = URL.createObjectURL((p as { downloadBlob: Blob }).downloadBlob)
+            if (p.downloadBlob) {
+              part.download_url = URL.createObjectURL(p.downloadBlob)
               part.download_format = 'stl'
             }
             return part
@@ -233,7 +230,10 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
           return { parts: restoredParts }
         }
       } catch {
-        // IndexedDB unavailable — fall through to backend
+        // IndexedDB unavailable — fall through only for the current lookup.
+        if (lookupRef.current !== lookup) return
+      } finally {
+        if (lookupRef.current === lookup) lookupRef.current = null
       }
     }
 
@@ -438,6 +438,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
   }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits, limitsState])
 
   const handleCancelGenerate = useCallback(async () => {
+    lookupRef.current = null
     if (abortControllerRef.current) {
       abortControllerRef.current.abort()
     }
@@ -465,6 +466,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
    */
   useEffect(() => {
     const cancelIfRendering = () => {
+      lookupRef.current = null
       if (!activeTargetRef.current) return
       activeTargetRef.current = null
       cancelRenderOnUnload()
@@ -474,6 +476,8 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
     return () => {
       window.removeEventListener('pagehide', cancelIfRendering)
       cancelIfRendering()
+      abortControllerRef.current?.abort()
+      abortControllerRef.current = null
     }
   }, [])
 

@@ -189,6 +189,8 @@ jobs:
               - 'libs/**'
               - 'materials/**'
               - 'packages/schemas/**'
+              # Installed into the image, where it runs the CadQuery cartridges.
+              - 'packages/commons-sandbox/**'
               # Served by the API as /api/openapi.json (copied into the image).
               - 'docs/reference/openapi.yaml'
             studio:

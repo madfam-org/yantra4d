@@ -923,12 +923,46 @@ describe('useProjectParams — parameter carry-over on mode switch', () => {
     mockSetParts.mockClear()
   })
 
+  it('releases both restored viewer and download blob URLs exactly once on unmount', () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    try {
+      renderState.parts = [
+        { type: 'left', url: 'blob:viewer', download_url: 'blob:download' },
+        { type: 'right', url: 'blob:only', download_url: 'blob:only' },
+        { type: 'static', url: '/static/plate.glb' },
+      ]
+      const { unmount } = renderHook(() => useProjectParams({ viewerRef: {} }))
+      unmount()
+      expect(revoke.mock.calls.flat()).toEqual(['blob:viewer', 'blob:download', 'blob:only'])
+    } finally {
+      revoke.mockRestore()
+    }
+  })
+
   it('a cache hit serves the cached parts instead of rendering again', () => {
     const cached = [{ type: 'body', url: 'blob:cached' }]
     mockCheckCache.mockReturnValue(cached)
     renderHook(() => useProjectParams({ viewerRef: {} }))
     expect(mockSetParts).toHaveBeenCalledWith(cached)
     expect(mockHandleGenerate).not.toHaveBeenCalled()
+  })
+
+  it('choosing a download format does not start a competing preview', () => {
+    vi.useFakeTimers()
+    try {
+      const { result } = renderHook(() => useProjectParams({ viewerRef: {} }))
+      act(() => { vi.advanceTimersByTime(2000) })
+      mockHandleGenerate.mockClear()
+      const key = renderState.options.getCacheKey('default', {})
+      act(() => { result.current.setExportFormat('step') })
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(result.current.exportFormat).toBe('step')
+      expect(mockHandleGenerate).not.toHaveBeenCalled()
+      expect(renderState.options.getCacheKey('default', {})).toBe(key)
+      expect(renderState.options.exportFormat).toBe('stl')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('the debounced auto-render declares itself automatic', () => {

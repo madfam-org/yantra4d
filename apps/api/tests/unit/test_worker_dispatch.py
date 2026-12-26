@@ -44,6 +44,14 @@ def test_task_is_the_workers_sync_task(redis):
     assert task["payload"] == PAYLOAD
 
 
+def test_single_part_submitted_after_a_drain_uses_the_current_epoch(redis):
+    render_orchestrator.cancel_all_renders()
+    marker = redis.get(render_orchestrator.CANCEL_ALL_KEY)
+    assert marker
+    _, task = _queued(redis)
+    assert task["cancel_epoch"] == marker
+
+
 def test_subscribes_before_pushing(redis):
     """A worker that answers instantly must not publish into the void."""
     queued, _task = _queued(redis)

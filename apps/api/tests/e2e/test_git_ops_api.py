@@ -334,6 +334,48 @@ HEAD_PAYLOAD = {"project": "my-project", "mode": "default", "parameters": {}, "e
 
 @requires_git
 class TestGitRenderHead:
+    def test_a_new_head_preview_runs_during_the_drain_signal(self, client, tmp_path, queue, head_engine):
+        from services.engine import render_orchestrator as orch
+
+        _init_git(tmp_path / "my-project")
+        orch.cancel_all_renders()
+        res = client.post("/api/projects/my-project/git/render-head", json=HEAD_PAYLOAD)
+        assert res.status_code == 200
+        assert [p["type"] for p in res.get_json()["parts"]] == ["main"]
+        assert queue.pushed[0]["cancel_epoch"] == queue.get(orch.CANCEL_ALL_KEY)
+
+    @pytest.mark.parametrize("drain", [True, False], ids=["drain", "cancel-one-job"])
+    def test_head_preview_observes_cancel_scope(self, client, tmp_path, queue, head_engine, monkeypatch, drain):
+        from services.engine import render_orchestrator as orch
+
+        project = tmp_path / "my-project"
+        manifest = json.loads((project / "project.json").read_text())
+        for index, part in enumerate(("lid", "hinge"), start=1):
+            manifest["modes"][0]["parts"].append(part)
+            manifest["parts"].append({**manifest["parts"][0], "id": part, "render_mode": index})
+        (project / "project.json").write_text(json.dumps(manifest))
+        _init_git(project)
+
+        push = queue.rpush
+
+        def cancel_after_first_part(key, value):
+            task = json.loads(value)
+            if not drain and task["part"] == "lid":
+                queue.set(orch.CANCEL_JOB_PREFIX + task["job_id"], "1")
+            result = push(key, value)
+            if drain and len(queue.pushed) == 1:
+                orch.cancel_all_renders()
+            return result
+
+        monkeypatch.setattr(queue, "rpush", cancel_after_first_part)
+        res = client.post("/api/projects/my-project/git/render-head", json=HEAD_PAYLOAD)
+        assert res.status_code == 200
+        expected = ["main"] if drain else ["main", "hinge"]
+        assert [p["type"] for p in res.get_json()["parts"]] == expected
+        assert "cancel" in res.get_json()["log"].lower()
+        assert [task["part"] for task in queue.pushed] == (["main", "lid"] if drain else ["main", "lid", "hinge"])
+        assert len(head_engine.seen) == len(expected)
+
     def test_head_renders_on_the_worker_from_the_committed_tree(self, client, tmp_path, queue, head_engine):
         project_dir = tmp_path / "my-project"
         _init_git(project_dir)  # commits main.scad = "cube(10);"

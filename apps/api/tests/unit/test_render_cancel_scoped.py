@@ -126,13 +126,13 @@ def test_the_worker_still_polls_the_per_job_cancel_key_scoped_cancel_sets(orch):
     """The API and the worker must agree on the key, or cancel is a silent no-op.
 
     apps/worker/render_worker.py::_is_cancelled reads CANCEL_ALL_KEY and
-    CANCEL_JOB_PREFIX + job_id, and passes `lambda: _is_cancelled(job_id)` into
+    CANCEL_JOB_PREFIX + job_id, and passes `lambda: _is_cancelled(job_id, cancel_epoch)` into
     each engine as its cancellation poll. Scoped cancel sets that second key, so
     the worker needs no change — but it resolves the prefix independently, via
     getattr with a literal fallback, so pin the two together here.
     """
     assert 'f"{CANCEL_JOB_PREFIX}{job_id}"' in WORKER_SOURCE
-    assert "is_cancelled=lambda: _is_cancelled(job_id)" in WORKER_SOURCE
+    assert "is_cancelled=lambda: _is_cancelled(job_id, cancel_epoch)" in WORKER_SOURCE
 
 
 def test_worker_and_orchestrator_share_the_cancel_keyspace(orch):
@@ -565,3 +565,41 @@ def test_an_unparseable_beacon_body_is_a_missing_target_not_a_crash(client, body
 
     assert res.status_code == 400
     assert res.get_json()["error_code"] == "cancel_target_required"
+
+
+def test_cancel_all_does_not_cancel_the_next_request(orch, monkeypatch):
+    """The global signal can outlive the jobs it was sent to stop."""
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[3] / "worker" / "render_worker.py"
+    spec = importlib.util.spec_from_file_location("_worker_cancel_test", path)
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    monkeypatch.setattr(worker, "r", orch.r)
+    assert not orch.cancel_all_renders()  # even an empty drain sets the marker
+    marker = orch.r.get(orch.CANCEL_ALL_KEY)
+    assert marker
+    assert worker._is_cancelled("previous")
+    assert not worker._is_cancelled("next", marker)
+    worker._set_active_job("next", "body", "openscad", {}, marker)
+    assert orch._active_job_meta("next")["cancel_epoch"] == marker
+    orch.cancel_render_jobs(["next"])
+    assert worker._is_cancelled("next", marker)
+    assert orch.cancel_all_renders()
+    assert worker._is_cancelled("another", marker)
+    assert not worker._is_cancelled("new", orch.r.get(orch.CANCEL_ALL_KEY))
+    orch.r.delete(orch.CANCEL_ALL_KEY)
+    assert not worker._is_cancelled("another", marker)
+
+
+def test_drain_preserves_request_admitted_during_queue_scan(orch, monkeypatch):
+    original = orch._iter_queued_tasks
+
+    def race():
+        task = {"job_id": "next", "cancel_epoch": orch.r.get(orch.CANCEL_ALL_KEY)}
+        orch.r.rpush(orch.RENDER_QUEUE, json.dumps(task))
+        return original()
+
+    monkeypatch.setattr(orch, "_iter_queued_tasks", race)
+    assert not orch.cancel_all_renders()
+    assert orch.r.llen(orch.RENDER_QUEUE) == 1

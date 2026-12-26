@@ -24,34 +24,20 @@ interface RenderPart {
   [key: string]: unknown
 }
 
-/**
- * Whether *part* already holds geometry in `ext`, without re-rendering.
- *
- * Three ways a part can say what it is, in order of authority:
- *
- *   1. `format` — the renderer stated it outright. The only signal a browser
- *      (WASM) render has, since a `blob:` URL never carries an extension.
- *   2. the extension on `download_url` or `url` — how a server render says it.
- *      Both may carry a `?t=` cache-buster, so compare the path only.
- *   3. `isGlb` — the viewer's own flag, meaningful for exactly one format.
- *
- * Getting this wrong is not merely a slow path: a false negative here re-renders
- * geometry the page is already displaying, and because `canBrowserEmitFormat`
- * lets an `stl` re-render be placed anywhere, that redundant render can land on
- * the server queue. See the note in `renderService`'s `renderWasm`.
- */
-function partHasFormat(part: RenderPart, ext: string): boolean {
-  if (declaredFormat(part.download_format) === ext && part.download_url) return true
-  if (declaredFormat(part.format) === ext && part.url) return true
-  const bare = (u?: string) => (u || '').split('?')[0].toLowerCase()
-  if (bare(part.download_url).endsWith(`.${ext}`)) return true
-  if (bare(part.url).endsWith(`.${ext}`)) return true
-  return ext === 'glb' && !!part.isGlb
-}
-
-/** A declared format, normalised, or null when the part declares none. */
-function declaredFormat(value: unknown): string | null {
-  return typeof value === 'string' && value ? value.toLowerCase() : null
+// Use exactly the same resolver before and after a render. The requested
+// extension is not evidence that a server actually returned that format.
+function downloadUrl(part: RenderPart, ext: string): string | undefined {
+  const matches = (url?: string, declared?: string) => {
+    if (!url) return false
+    // Browser and L2 blob URLs have a declared format. Legacy blobs may
+    // instead carry a #.stl marker. Server URLs include a cache buster.
+    if (typeof declared === 'string' && declared) return declared.toLowerCase() === ext
+    return url.split('?')[0].toLowerCase().endsWith(`.${ext}`)
+  }
+  if (matches(part.download_url, part.download_format)) return part.download_url
+  if (matches(part.url, part.format)) return part.url
+  if (ext === 'glb' && part.isGlb && !part.format && part.url?.startsWith('blob:')) return part.url
+  return undefined
 }
 
 interface Manifest {
@@ -64,7 +50,7 @@ interface UseProjectActionsOptions {
   parts: RenderPart[]
   mode: string
   projectSlug: string
-  t: (key: string) => string
+  t: (key: string, values?: Record<string, string | number>) => string
   setLogs: (updater: (prev: string) => string) => void
   getDefaultParams: () => Record<string, unknown>
   getDefaultColors: () => Record<string, string>
@@ -140,17 +126,20 @@ export function useProjectActions({
   }, [parts, mode, projectSlug, t, setLogs])
 
   /** Save `from` as files in `ext`. False when that failed; the log says why. */
-  const saveParts = useCallback(async (from: RenderPart[], ext: string): Promise<boolean> => {
+  const saveParts = useCallback(async (from: RenderPart[], format: string): Promise<boolean> => {
+    const ext = format.trim().toLowerCase()
+    const display = { format: ext.toUpperCase() }
     // Check if the viewer already has files in the requested format.
-    const viewerHasFormat = from.every(p => partHasFormat(p, ext))
+    const viewerHasFormat = from.every(p => downloadUrl(p, ext))
 
     let downloadParts = from
     if (!viewerHasFormat) {
-      setLogs(prev => prev + `\nRendering ${ext.toUpperCase()} for download...`)
+      setLogs(prev => prev + `\n${t('log.preparing_download', display)}`)
       try {
         downloadParts = await renderParts(mode, params, manifest as unknown as Parameters<typeof renderParts>[2], {
           project: projectSlug,
           exportFormat: ext,
+          purpose: 'download',
         }) as unknown as RenderPart[]
       } catch (e) {
         setLogs(prev => prev + `\n${t("log.error")}${(e as Error).message}`)
@@ -158,25 +147,24 @@ export function useProjectActions({
       }
     }
 
-    // Pick the URL whose extension matches the requested format
-    const pickUrl = (part: RenderPart): string => {
-      const dlUrl = part.download_url || ''
-      const viewUrl = part.url || ''
-      if (dlUrl.split('?')[0].endsWith(`.${ext}`)) return dlUrl
-      if (viewUrl.split('?')[0].endsWith(`.${ext}`)) return viewUrl
-      if (ext === 'glb' && part.isGlb) return viewUrl
-      // A blob-backed part states its format on the part, not in the URL: a
-      // browser render (`format`, bytes in `url`) or an L2 cache restore, which
-      // may also carry a separate download blob (`download_format`).
-      if (declaredFormat(part.download_format) === ext && dlUrl) return dlUrl
-      if (declaredFormat(part.format) === ext && viewUrl) return viewUrl
-      return dlUrl || viewUrl
+    // Resolve the entire assembly before starting a download. A missing
+    // format on one part must never produce a mislabeled or partial archive.
+    const items = []
+    for (const part of downloadParts) {
+      const url = downloadUrl(part, ext)
+      if (!url) break
+      items.push({ url, filename: `${projectSlug}_${mode}_${part.type}.${ext}` })
+    }
+    if (!items.length || items.length !== downloadParts.length) {
+      const reason = t('log.format_unavailable', display)
+      setLogs(prev => prev + `\n${t('log.error')}${reason}`)
+      toast.error(reason)
+      return false
     }
 
-    if (downloadParts.length === 1) {
-      const part = downloadParts[0]
+    if (items.length === 1) {
       try {
-        await downloadFile(pickUrl(part), `${projectSlug}_${mode}_${part.type}.${ext}`)
+        await downloadFile(items[0].url, items[0].filename)
       } catch (e) {
         setLogs(prev => prev + `\n${t("log.error")}` + (e as Error).message)
         toast.error((e as Error).message)
@@ -186,10 +174,6 @@ export function useProjectActions({
     }
     setLogs(prev => prev + `\n${t("log.zipping")}`)
     try {
-      const items = downloadParts.map(part => ({
-        url: pickUrl(part),
-        filename: `${projectSlug}_${mode}_${part.type}.${ext}`
-      }))
       await downloadZip(items, `${projectSlug}_${mode}_all_parts.zip`)
       setLogs(prev => prev + `\n${t("log.zip_done")}`)
     } catch (e) {

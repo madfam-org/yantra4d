@@ -78,6 +78,9 @@ export async function makeCacheKey(
   revision: string = ''
 ): Promise<string> {
   return hashKey({
+    // Earlier keys may contain an export-only format restored as STL or
+    // only a subset of an assembly. Let those entries age out.
+    payloadVersion: 2,
     project, mode, params, format, revision,
     source: sourceRevision(project),
     client: import.meta.env.VITE_RENDER_BUILD_ID || import.meta.url,
@@ -126,6 +129,7 @@ interface PutPart {
   type: string
   url?: string
   blob?: Blob
+  format?: string
   download_url?: string
 }
 
@@ -135,6 +139,17 @@ interface PutPart {
  */
 export async function put(key: string, parts: PutPart[]): Promise<void> {
   try {
+    // The persistent viewer contract encodes GLB vs STL with one bit.
+    // Other formats can be downloaded live but cannot round-trip here.
+    const pathOf = (url?: string) => (url || '').split('?')[0].toLowerCase()
+    const viewerFormat = (p: PutPart) => {
+      if (p.format) return p.format.toLowerCase()
+      if (p.blob?.type === 'model/gltf-binary') return 'glb'
+      if (p.blob?.type === 'model/stl') return 'stl'
+      return pathOf(p.url).split('.').pop()
+    }
+    if (parts.some(p => !['stl', 'glb'].includes(viewerFormat(p) || ''))) return
+
     const serialized = await Promise.all(
       parts.map(async (p) => {
         let arrayBuffer: ArrayBuffer
@@ -147,18 +162,19 @@ export async function put(key: string, parts: PutPart[]): Promise<void> {
           // 403 with a JSON error, and caching THAT as the mesh poisons the L2
           // store — every later load then fails in the viewer
           // ("GLTFLoader: Unsupported asset") until the cache is skipped.
-          if (!res.ok) return null
+          // A missing part invalidates this whole cache write. Filtering out
+          // a failed fetch would make a partial assembly look complete.
+          if (!res.ok) throw new Error(`viewer fetch ${res.status}`)
           arrayBuffer = await res.arrayBuffer()
         } else {
           return null
         }
-        const urlPath = (p.url || '').split('?')[0].toLowerCase()
-        const result: SerializedPart = { type: p.type, arrayBuffer, isGlb: urlPath.endsWith('.glb') }
+        const result: SerializedPart = { type: p.type, arrayBuffer, isGlb: viewerFormat(p) === 'glb' }
 
         // Also store the download-format blob (e.g. STL) when it differs from
         // the viewer URL. This ensures download_url survives L2 cache round-trips
         // so handleDownloadStl can skip redundant re-renders.
-        if (p.download_url && p.download_url !== p.url) {
+        if (p.download_url && p.download_url !== p.url && pathOf(p.download_url).endsWith('.stl')) {
           try {
             const _dlAuth = bearerHeaderForSameOrigin(p.download_url)
             const dlRes = await fetch(p.download_url, _dlAuth ? { headers: { Authorization: _dlAuth } } : undefined)
@@ -173,7 +189,7 @@ export async function put(key: string, parts: PutPart[]): Promise<void> {
     )
 
     const validParts = serialized.filter((p): p is SerializedPart => p !== null)
-    if (validParts.length === 0) return
+    if (!validParts.length || validParts.length !== parts.length) return
 
     const db = await openDB()
     const tx = db.transaction(STORE_NAME, 'readwrite')

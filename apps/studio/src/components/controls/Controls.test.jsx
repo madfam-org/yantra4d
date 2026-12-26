@@ -129,6 +129,27 @@ describe('Controls with a widget from the manifest', () => {
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['text', 'pattern-selector', 'dots', 'lines', 'stripes'],
+    ['color', 'color', '#223344', '#336699', '#441122'],
+  ])('remembers the submitted %s even when React applies the update later', (_, type, initial, next, later) => {
+    manifestOverride.params = [{ id: 'accent', type: 'text', widget: { type }, label: { en: 'Accent' } }]
+    const setParams = vi.fn()
+    renderControls({ params: { accent: initial }, setParams })
+    const input = screen.getByLabelText('Accent')
+    fireEvent.change(input, { target: { value: next } })
+    const [update] = setParams.mock.calls.at(-1)
+    fireEvent.change(input, { target: { value: later } })
+    expect(update({ count: 3 })).toEqual({ count: 3, accent: next })
+  })
+
+  it('offers only one control for a select with its own topology widget', () => {
+    manifestOverride.params = [{ ...topology, type: 'select', widget: { type: 'tpms-topology' } }]
+    renderControls({ params: { topology_type: 0 } })
+    expect(screen.getByRole('group', { name: 'Topology' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /Topology/ })).toBeNull()
+  })
+
   it('gives a setting its ordinary control when the Studio cannot draw the widget', async () => {
     manifestOverride.params = [
       { ...topology, id: 'twist', label: { en: 'Twist' } },

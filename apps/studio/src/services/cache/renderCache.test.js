@@ -258,6 +258,26 @@ describe('renderCache', () => {
   // ---------- put ----------
 
   describe('put', () => {
+    it('never stores STEP bytes under the STL viewer or download tag', async () => {
+      const fetch = vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(10) })
+      vi.stubGlobal('fetch', fetch)
+      const { put, get } = await loadModule()
+      await put('step', [{ type: 'body', url: 'a.step?t=1' }])
+      expect(await get('step')).toBeNull()
+      await put('dual', [{ type: 'body', url: 'a.glb?t=2', download_url: 'a.step?t=2' }])
+      expect((await get('dual'))?.[0].downloadBlob).toBeUndefined()
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not restore a truncated assembly when one viewer fetch fails', async () => {
+      vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new ArrayBuffer(10) })
+        .mockResolvedValueOnce({ ok: false, status: 503 }))
+      const { put, get } = await loadModule()
+      await put('pair', [{ type: 'left', url: 'left.glb' }, { type: 'right', url: 'right.glb' }])
+      expect(await get('pair')).toBeNull()
+    })
+
     it('stores parts from URLs via fetch', async () => {
       const buf = new ArrayBuffer(8)
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -333,7 +353,7 @@ describe('renderCache', () => {
       expect(storeData['empty-key']).toBeUndefined()
     })
 
-    it('filters out invalid parts from mixed input', async () => {
+    it('does not cache an incomplete assembly when a part has no source', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true,
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
@@ -343,7 +363,7 @@ describe('renderCache', () => {
         { type: 'shell', url: 'http://example.com/part.stl' },
         { type: 'invalid' },
       ])
-      expect(storeData['mixed-key'].parts).toHaveLength(1)
+      expect(storeData['mixed-key']).toBeUndefined()
     })
 
     it('stores download_url blob alongside viewer blob when they differ', async () => {

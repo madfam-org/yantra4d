@@ -34,6 +34,7 @@ from services.engine.render_orchestrator import (
     clear_request_cancel,
     is_render_worker_available,
     resolve_engine_config,
+    snapshot_cancel_epoch,
 )
 from services.engine.render_revision import cache_revision, render_revision
 from services.engine.render_source import RenderSourceError, render_source_for_mode, source_content_hash
@@ -255,6 +256,7 @@ def render_animation(slug: str, animation_id: str):
         frames = []
         job_ids: list[str] = []
         finished = False
+        cancel_epoch = snapshot_cancel_epoch()
         clear_request_cancel(request_id)
         try:
             yield _sse(build_render_event(RENDER_EVENT_JOB, request_id=request_id, job_ids=[]))
@@ -292,6 +294,7 @@ def render_animation(slug: str, animation_id: str):
                         payload, engine=engine, part=part, scad_path=scad_path,
                         output_path=os.path.join(STATIC_FOLDER, f"{stl_prefix}{part}.{actual_format}"),
                         export_format=export_format,
+                        cancel_epoch=cancel_epoch,
                     )
                     job_ids.append(queued.job_id)
                     yield _sse(build_render_event(RENDER_EVENT_JOB, request_id=request_id, job_ids=list(job_ids)))

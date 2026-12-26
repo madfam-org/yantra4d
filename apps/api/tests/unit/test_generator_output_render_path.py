@@ -85,7 +85,7 @@ def events(monkeypatch, demo):
                         lambda job_id, payload, emit_final=False: published.append(payload))
     monkeypatch.setattr(render_worker, "_set_active_job", lambda *a, **k: None)
     monkeypatch.setattr(render_worker, "_clear_active_job", lambda *a: None)
-    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id: False)
+    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id, cancel_epoch: False)
     monkeypatch.setattr(render_worker, "get_manifest", lambda slug: demo)
     monkeypatch.setattr("services.engine.openscad.backend_cache_signature", lambda: "Manifold|test")
     return published

@@ -2772,12 +2772,9 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  materials:
-                    type: array
-                    items:
-                      type: object
+                type: array
+                items:
+                  type: object
 
   /api/materials/{slug}:
     get:

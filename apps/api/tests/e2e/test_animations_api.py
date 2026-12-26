@@ -196,6 +196,32 @@ def engines(monkeypatch):
 
 
 class TestRenderAnimationOnWorker:
+    def test_a_fresh_flipbook_runs_during_the_drain_signal(self, client, queue, engines):
+        from services.engine import render_orchestrator as orch
+
+        orch.cancel_all_renders()
+        events = _events(client.post("/api/projects/anim-test/animations/grow/render", json={}))
+        assert events[-1]["event"] == "complete"
+        assert len(engines.calls) == 3
+        assert {task["cancel_epoch"] for task in queue.pushed} == {queue.get(orch.CANCEL_ALL_KEY)}
+
+    def test_a_drain_between_frames_stops_the_existing_flipbook(self, client, queue, engines, monkeypatch):
+        from services.engine import render_orchestrator as orch
+
+        push = queue.rpush
+
+        def drain_after_first_frame(key, value):
+            result = push(key, value)
+            if len(queue.pushed) == 1:
+                orch.cancel_all_renders()
+            return result
+
+        monkeypatch.setattr(queue, "rpush", drain_after_first_frame)
+        events = _events(client.post("/api/projects/anim-test/animations/grow/render", json={}))
+        assert len(engines.calls) == 1
+        assert events[-1]["event"] == "error"
+        assert "cancel" in events[-1]["error"].lower()
+
     def test_every_frame_is_a_worker_job(self, client, queue, engines):
         res = client.post("/api/projects/anim-test/animations/grow/render", json={"parameters": {}})
         assert res.status_code == 200

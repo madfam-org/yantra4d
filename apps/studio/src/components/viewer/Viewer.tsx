@@ -420,6 +420,8 @@ interface ViewerProps {
     onGeometryStats?: (stats: GeometryStats) => void
     assemblyActive: boolean
     highlightedParts?: string[]
+    /** Parts the graph view is pointing at; the others step back while there are any. */
+    focusedParts?: string[]
     visibleParts?: string[]
     headDiffMode?: boolean
     headParts?: PartData[]
@@ -461,7 +463,9 @@ interface ViewerProps {
     sweepFrameIndex?: number
 }
 
-const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedPreviewUrl = null, onPrerenderedPreviewError, colors, looks = NO_LOOKS, wireframe, boundingBox, loading, progress, progressPhase, animating, setAnimating, mode, params, onGeometryStats, assemblyActive, highlightedParts = [], visibleParts = [], headDiffMode = false, headParts = [], hoveredParam = null, cachedVariants = null, orthoCamera = false, setOrthoCamera, clippingEnabled = false, clippingAxis = 'z', clippingPosition = 0.5, measureMode = false, onMeasure, measurements = [], explodeFactor = 0, lightIntensity = 1.0, environmentPreset = 'city', thicknessData = null, overhangData = null, formatDimension = null, unit = 'mm', stressData = null, sweepFrames = null, sweepFrameIndex = 0 }, ref) => {
+const NO_PARTS: string[] = []
+
+const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedPreviewUrl = null, onPrerenderedPreviewError, colors, looks = NO_LOOKS, wireframe, boundingBox, loading, progress, progressPhase, animating, setAnimating, mode, params, onGeometryStats, assemblyActive, highlightedParts = [], visibleParts = [], focusedParts = NO_PARTS, headDiffMode = false, headParts = [], hoveredParam = null, cachedVariants = null, orthoCamera = false, setOrthoCamera, clippingEnabled = false, clippingAxis = 'z', clippingPosition = 0.5, measureMode = false, onMeasure, measurements = [], explodeFactor = 0, lightIntensity = 1.0, environmentPreset = 'city', thicknessData = null, overhangData = null, formatDimension = null, unit = 'mm', stressData = null, sweepFrames = null, sweepFrameIndex = 0 }, ref) => {
     const geometriesRef = React.useRef<Record<string, THREE.BufferGeometry>>({})
     /** What the camera was last framed on, so that a re-render of the same size leaves it alone. */
     const framedBoxRef = React.useRef<THREE.Box3 | null>(null)
@@ -677,8 +681,10 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
             return isAffected ? 'preview' : 'ghost'
         }
 
+        if (focusedParts.length > 0) return focusedParts.includes(partType) ? 'preview' : 'ghost'
+
         return 'normal'
-    }, [assemblyActive, highlightedParts, visibleParts, hoveredParam])
+    }, [assemblyActive, highlightedParts, visibleParts, hoveredParam, focusedParts])
 
     useImperativeHandle(ref, () => ({
         captureSnapshot: () => sceneRef.current?.captureSnapshot(),

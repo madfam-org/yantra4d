@@ -24,6 +24,8 @@ async function mockGraphCartridge(page) {
   const writes = { files: [], bindings: [] }
   let stored = `${JSON.stringify(GRAPH, null, 2)}\n`
 
+  await page.route('**/api/projects/test/git/status', (route) =>
+    route.fulfill({ json: { clean: true, files: [], branch: 'main' } }))
   await page.route('**/api/projects/test/meta', (route) =>
     route.fulfill({ json: { source: { type: 'fork', forked_from: 'demo' } } }))
   await page.route('**/api/projects/test/files', (route) =>
@@ -90,7 +92,6 @@ test.describe('Graph editor', () => {
     await goToStudio(page)
 
     await page.getByRole('listbox', { name: 'Project files' }).getByText('part.graph.json', { exact: true }).click()
-    await page.getByRole('button', { name: 'Graph', exact: true }).click()
     const editor = page.getByTestId('graph-editor')
     await expect(editor).toBeVisible()
     await expect(page.getByTestId('graph-node-base')).toBeVisible()
@@ -120,12 +121,12 @@ test.describe('Graph editor', () => {
 
     // Set a parameter: the cylinder's radius.
     await page.getByTestId('graph-node-cylinder_1').click()
-    await page.getByLabel('Value of r').fill('4')
+    await page.getByLabel('Value of Radius').fill('4')
     await expect.poll(() => writes.files.at(-1)?.nodes.find((n) => n.id === 'cylinder_1')?.params.r).toBe(4)
 
     // Bind the cylinder's height to the manifest's "height" slider.
-    await page.getByLabel('How h is set').selectOption('bound')
-    await page.getByLabel('Manifest parameter driving h').selectOption('height')
+    await page.getByLabel('How Height is set').selectOption('bound')
+    await page.getByLabel('Setting that drives Height').selectOption('height')
     await expect.poll(() => writes.bindings.at(-1)).toEqual({ bindings: { height: 'cylinder_1.h' } })
     // The graph is always written before the bindings that point into it.
     const saved = writes.files.at(-1)
@@ -152,7 +153,6 @@ test.describe('Graph editor', () => {
     await goToStudio(page)
 
     await page.getByRole('listbox', { name: 'Project files' }).getByText('part.graph.json', { exact: true }).click()
-    await page.getByRole('button', { name: 'Graph', exact: true }).click()
     await expect(page.getByTestId('graph-save-status')).toHaveText(/Commons cartridge/)
     await expect(page.getByRole('button', { name: 'Fork to save' })).toBeVisible()
 

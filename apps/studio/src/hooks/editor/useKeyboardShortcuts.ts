@@ -60,6 +60,8 @@ export function useKeyboardShortcuts({
       }
 
       const mod = e.metaKey || e.ctrlKey
+      // The graph editor undoes its own edits; undoing a slider from there would surprise.
+      if (mod && e.key.toLowerCase() === 'z' && target.closest?.('[data-own-undo]')) return
       const key = e.key.toLowerCase()
       if (mod && key === 'z' && !e.shiftKey) {
         e.preventDefault()

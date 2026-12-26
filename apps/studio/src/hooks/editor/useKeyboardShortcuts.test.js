@@ -46,6 +46,22 @@ describe('useKeyboardShortcuts', () => {
     expect(opts.onUndo).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves undo to a surface that has its own, and keeps the other shortcuts there', () => {
+    const { opts } = renderShortcuts()
+    const own = document.createElement('div')
+    own.dataset.ownUndo = ''
+    const inside = own.appendChild(document.createElement('button'))
+    document.body.append(own)
+    const press = (init) => inside.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ctrlKey: true, ...init }))
+    press({ key: 'z' })
+    press({ key: 'Z', shiftKey: true })
+    expect(opts.onUndo).not.toHaveBeenCalled()
+    expect(opts.onRedo).not.toHaveBeenCalled()
+    press({ key: 'Enter' })
+    expect(opts.onRender).toHaveBeenCalledTimes(1)
+    own.remove()
+  })
+
   it('prevents default on Ctrl+Z', () => {
     renderShortcuts()
     const spy = fireKey('z', { ctrlKey: true })

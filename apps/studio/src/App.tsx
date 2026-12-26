@@ -69,7 +69,7 @@ function App() {
 
   // Get state from ProjectContext
   const {
-    currentView, isDemo, manifest, projectSlug,
+    currentView, isDemo, manifest, mode, projectSlug,
     handleGenerate, handleConfirmRender, handleCancelRender,
     showConfirmDialog, pendingEstimate,
     params, setParams,
@@ -302,7 +302,7 @@ function App() {
                 <div className="flex flex-col h-full min-h-0 border-r border-border">
                   <ErrorBoundary t={t}>
                     <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground text-sm">{t('ui.loading')}</div>}>
-                      <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} onForkRequest={handleForkRequest} />
+                      <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} mode={mode} onForkRequest={handleForkRequest} />
                       <GitPanel slug={projectSlug} />
                     </Suspense>
                   </ErrorBoundary>
@@ -353,7 +353,7 @@ function App() {
               <SheetTitle className="sr-only">{t('editor.sheet_title')}</SheetTitle>
               <ErrorBoundary t={t}>
                 <Suspense fallback={<div className="flex items-center justify-center h-32 text-muted-foreground text-sm">{t('ui.loading')}</div>}>
-                  <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} onForkRequest={handleForkRequest} />
+                  <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} mode={mode} onForkRequest={handleForkRequest} />
                   <GitPanel slug={projectSlug} />
                 </Suspense>
               </ErrorBoundary>

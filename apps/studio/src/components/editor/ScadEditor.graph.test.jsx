@@ -85,8 +85,8 @@ async function openGraph(handleGenerate = vi.fn()) {
   render(<ScadEditor slug="my-flange" handleGenerate={handleGenerate} manifest={manifest} onForkRequest={vi.fn()} />)
   const option = await screen.findByText('flange.graph.json')
   fireEvent.click(option)
-  await screen.findByRole('button', { name: 'Graph' })
-  fireEvent.click(screen.getByRole('button', { name: 'Graph' }))
+  await screen.findByRole('button', { name: 'graph.view_graph' })
+  fireEvent.click(screen.getByRole('button', { name: 'graph.view_graph' }))
   await screen.findByTestId('graph-editor-mock')
 }
 
@@ -195,7 +195,7 @@ describe('ScadEditor graph save path', () => {
     expect(mockSaveNow).not.toHaveBeenCalled()
     expect(await screen.findByText('graph.save_blocked_commons')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'graph.view_text' }))
     fireEvent.change(screen.getByTestId('monaco-editor'), { target: { value: json(VALID) } })
     expect(mockSaveAndRender).not.toHaveBeenCalled()
   })

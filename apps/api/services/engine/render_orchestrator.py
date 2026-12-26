@@ -815,7 +815,7 @@ def render_parts_sync(data: dict, payload: dict, engine: str, scad_path: str, ac
     combined_log = ""
     cache_hits, cache_total = 0, 0
 
-    cancel_epoch = _cancel_epoch()
+    cancel_epoch = snapshot_cancel_epoch()
     clear_request_cancel(request_id)
 
     timed_out = False
@@ -963,7 +963,7 @@ def render_parts_stream(data: dict, payload: dict, engine: str, scad_path: str, 
     # A fresh render supersedes any cancel still flagged against a reused
     # request_id, so a client that supplies a fixed one is not stuck cancelled
     # for the rest of CANCEL_TTL_SECONDS.
-    cancel_epoch = _cancel_epoch()
+    cancel_epoch = snapshot_cancel_epoch()
     clear_request_cancel(request_id)
 
     # Hand the client its cancellation identity before any work starts. The
@@ -1529,13 +1529,17 @@ def cancel_request(request_id: str) -> list[str]:
     return cancelled
 
 
-def _cancel_epoch() -> str | None:
-    """Snapshot once per request so later parts share its cancellation boundary."""
+def snapshot_cancel_epoch() -> str:
+    """Capture one boundary for every part of this request, including later frames.
+
+    An empty string records admission before any live drain. It must remain
+    distinct from an omitted snapshot when dispatching a later part.
+    """
     try:
-        return r.get(CANCEL_ALL_KEY)
+        return r.get(CANCEL_ALL_KEY) or ""
     except Exception:
         logger.debug("Failed to read cancel epoch", exc_info=True)
-        return None
+        return ""
 
 
 def cancel_all_renders() -> bool:
@@ -1557,7 +1561,7 @@ def cancel_all_renders() -> bool:
     def predates_drain(task):
         admitted = task.get("cancel_epoch")
         # A newer concurrent drain owns its own sweep.
-        return admitted != epoch and (not admitted or _cancel_epoch() == epoch)
+        return admitted != epoch and (not admitted or snapshot_cancel_epoch() == epoch)
 
     cancelled = _cancel_matching(predates_drain)
     if cancelled:

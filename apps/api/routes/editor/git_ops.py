@@ -27,7 +27,7 @@ from services.editor.git_operations import (
 )
 from services.editor.github_token import get_github_token
 from services.engine.render_artifacts import discard_render_artifacts
-from services.engine.render_contract import RENDER_EVENT_PART_DONE
+from services.engine.render_contract import RENDER_EVENT_CANCELLED, RENDER_EVENT_PART_DONE
 from services.engine.render_orchestrator import (
     STATIC_FOLDER,
     RenderPayloadError,
@@ -35,6 +35,7 @@ from services.engine.render_orchestrator import (
     extract_render_payload,
     is_render_worker_available,
     resolve_engine_config,
+    snapshot_cancel_epoch,
 )
 from services.engine.worker_dispatch import (
     SOURCE_ERROR_GIT_UNAVAILABLE,
@@ -378,6 +379,7 @@ def render_head(slug):
     combined_log = ""
 
     discard_render_artifacts(parts_to_render, stl_prefix, export_format)
+    cancel_epoch = snapshot_cancel_epoch()
     clear_request_cancel(payload.get("request_id"))
 
     for part in parts_to_render:
@@ -392,6 +394,7 @@ def render_head(slug):
             output_path=os.path.join(STATIC_FOLDER, f"{stl_prefix}{part}.{actual_format}"),
             export_format=export_format,
             source={"kind": SOURCE_GIT_HEAD, "entry": entry},
+            cancel_epoch=cancel_epoch,
         )
         if result.get("source_error") == SOURCE_ERROR_GIT_UNAVAILABLE:
             # The worker checks HEAD out, so it needs git as much as this route does.
@@ -406,6 +409,12 @@ def render_head(slug):
             # is reported in the log and skipped, as before.
             error = result.get("error") or result.get("message") or "Render failed"
             combined_log += f"[{part}] HEAD render failed: {error}\n"
+            if result.get("event") == RENDER_EVENT_CANCELLED:
+                # A drain stops the whole preview. A specific job cancellation
+                # applies only to that part, just like the ordinary render path.
+                current_epoch = snapshot_cancel_epoch()
+                if current_epoch and current_epoch != cancel_epoch:
+                    break
             continue
 
         log = result.get("log") or f"[{part}] \n"

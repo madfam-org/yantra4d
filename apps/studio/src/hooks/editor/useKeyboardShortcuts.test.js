@@ -33,6 +33,32 @@ describe('useKeyboardShortcuts', () => {
     vi.restoreAllMocks()
   })
 
+  it('leaves native editor keystrokes to the code buffer even when focus is a div', () => {
+    const onToggleClipping = vi.fn()
+    const { opts } = renderShortcuts({ loading: true, onToggleClipping })
+    const editor = document.createElement('div')
+    editor.setAttribute('data-text-editor', '')
+    const surface = editor.appendChild(document.createElement('div'))
+    document.body.appendChild(editor)
+    try {
+      for (const keys of [
+        { key: 'z', metaKey: true },
+        { key: 'z', ctrlKey: true, shiftKey: true },
+        { key: 'c' },
+        { key: 'Escape' },
+        { key: '1', ctrlKey: true },
+        { key: 'Enter', ctrlKey: true },
+      ]) {
+        expect(surface.dispatchEvent(new KeyboardEvent('keydown', { ...keys, bubbles: true, cancelable: true }))).toBe(true)
+      }
+      for (const fn of [opts.onUndo, opts.onRedo, onToggleClipping, opts.onCancelRender, opts.onSwitchMode, opts.onRender]) {
+        expect(fn).not.toHaveBeenCalled()
+      }
+    } finally {
+      editor.remove()
+    }
+  })
+
   // ---------- Undo: Cmd/Ctrl+Z ----------
   it('fires onUndo on Ctrl+Z', () => {
     const { opts } = renderShortcuts()

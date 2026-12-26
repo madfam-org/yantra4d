@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react'
 
 // Mock Monaco editor as a textarea
-vi.mock('@monaco-editor/react', () => ({
+vi.mock('./StudioTextEditor', () => ({
   default: function MockEditor({ value, onChange, onMount }) {
     React.useEffect(() => {
       if (onMount) onMount({ current: null }, { languages: { register: vi.fn(), setMonarchTokensProvider: vi.fn(), registerCompletionItemProvider: vi.fn() } })

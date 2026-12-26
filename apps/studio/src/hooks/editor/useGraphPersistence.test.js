@@ -80,6 +80,17 @@ describe('useGraphPersistence', () => {
     expect(writeFile).toHaveBeenCalledWith('fork', 'part.graph.json', 'two')
   })
 
+  it('dropping a stale draft does not cancel a different file', async () => {
+    const { hook } = setup()
+    act(() => {
+      hook.result.current.schedule('a.graph.json', 'keep', null)
+      hook.result.current.schedule('b.graph.json', 'stale', null)
+      hook.result.current.cancel('b.graph.json')
+    })
+    await act(async () => { vi.advanceTimersByTime(1000) })
+    expect(writeFile).toHaveBeenCalledExactlyOnceWith('fork', 'a.graph.json', 'keep')
+  })
+
   it('cancel drops a pending save, and saveNow replaces it', async () => {
     const { hook } = setup()
     act(() => {

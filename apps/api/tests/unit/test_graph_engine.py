@@ -139,7 +139,7 @@ class TestValidationRejects:
             transpile(make_graph(edges=[]))
 
     def test_unknown_node_type(self):
-        doc = make_graph(nodes=[{"id": "a", "type": "loft"}], outputs={"p": "a"})
+        doc = make_graph(nodes=[{"id": "a", "type": "script"}], outputs={"p": "a"})
         with pytest.raises(GraphError, match="unknown node type"):
             transpile(doc)
 

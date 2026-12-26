@@ -40,7 +40,6 @@ from .pack import KERNELS
 from .provenance import provenance_problems
 from .script_node import (
     IDENT_RE,
-    OPTION_RE,
     SCRIPT_NODE_TYPE,
     script_node_problems,
     wrapper_plan,
@@ -54,7 +53,7 @@ FORMAT_MINOR = 2
 PACK_KEYS = frozenset({"version", "units", "nodes", "outputs", "meta", "parameters", "derived"})
 CORE_KEYS = frozenset({"kernel", "declarations", "licence", "provenance"})
 NODE_KEYS = frozenset({"id", "type", "params", "inputs", "meta"})
-PARAMETER_KEYS = frozenset({"default", "map"})
+PARAMETER_KEYS = frozenset({"default", "map", "measure"})
 UNITS = frozenset({"mm"})
 # Document-size conventions, the solid engine's own so no document passes one and fails
 # the other: engine limits, not sourced facts.
@@ -63,6 +62,10 @@ MAX_OUTPUTS = 50
 MAX_PARAMETERS = 128
 MAX_DERIVED = 256
 MAX_MAP_ENTRIES = 64
+MAX_TEXT_LENGTH = 64
+# A select option is data (e.g. a thread size). Script literals and part ids keep
+# the separate alphabet of the script contract.
+_SELECT_OPTION_RE = re.compile(r"[A-Za-z0-9_./\- ]{0,64}")
 _BINDING_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)$")
 _NUMERIC_TEXT_RE = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
 
@@ -157,11 +160,16 @@ def _identifier_problem(name: object, where: str, reserved: frozenset[str]) -> P
 
 def _walk_exprs(value):
     """Every ``{"expr"}`` object anywhere inside a param value."""
-    if is_expression(value):
-        yield value
-    elif isinstance(value, list):
-        for item in value:
-            yield from _walk_exprs(item)
+    pending = [value]
+    seen = set()
+    while pending:
+        item = pending.pop()
+        if is_expression(item):
+            yield item
+        elif isinstance(item, (list, dict)) and id(item) not in seen:
+            seen.add(id(item))
+            children = item.values() if isinstance(item, dict) else item
+            pending.extend(reversed(children))
 
 
 def _numeric_text(value: str) -> bool:
@@ -390,7 +398,7 @@ def validate(
         table = spec.get("map")
         if table is not None and not (
             isinstance(table, dict) and 0 < len(table) <= MAX_MAP_ENTRIES
-            and all(isinstance(k, str) and OPTION_RE.match(k) for k in table)
+            and all(isinstance(k, str) and _SELECT_OPTION_RE.fullmatch(k) for k in table)
             and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in table.values())
         ):
             problems.append(Problem(
@@ -399,11 +407,17 @@ def validate(
             ))
             table = None
         default = spec["default"]
-        if isinstance(default, bool) or (
+        if "measure" in spec:
+            if (spec["measure"] != "length" or "map" in spec or not isinstance(default, str)
+                    or len(default) > MAX_TEXT_LENGTH or not default.isprintable()):
+                problems.append(Problem(
+                    "parameters", loc, "'measure' must be 'length', with no 'map' and a "
+                                       f"default up to {MAX_TEXT_LENGTH} printable characters"))
+        elif isinstance(default, bool) or (
             isinstance(default, (int, float)) and math.isfinite(default)
         ):
             pass
-        elif isinstance(default, str) and OPTION_RE.match(default):
+        elif isinstance(default, str) and _SELECT_OPTION_RE.fullmatch(default):
             if not _numeric_text(default) and default not in (table or {}):
                 problems.append(Problem("parameters", loc,
                                         f"default {default!r} is neither numeric nor in 'map'"))
@@ -541,6 +555,7 @@ def validate(
                 except GraphCoreError as exc:
                     problems.append(Problem("expression", f"{loc}/params/{pname}", str(exc)))
                     continue
+                names -= set(kind.reads if kind else ())
                 unknown_names = sorted(names - scope)
                 if unknown_names:
                     problems.append(Problem(

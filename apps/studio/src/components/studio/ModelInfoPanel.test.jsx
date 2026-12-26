@@ -40,6 +40,12 @@ describe('ModelInfoPanel', () => {
     expect(screen.getByText('12345 mm³')).toBeInTheDocument()
   })
 
+  it('lists dimensions in width, depth, height order', () => {
+    const estimate = { total: { boundingBox: { width: 254, depth: 198, height: 3 } } }
+    render(<ModelInfoPanel printEstimate={estimate} partCount={1} />)
+    expect(screen.getByText('254.0mm × 198.0mm × 3.0mm')).toBeInTheDocument()
+  })
+
   it('renders triangle count when provided via estimate', () => {
     const estimate = {
       total: {

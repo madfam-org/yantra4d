@@ -88,6 +88,7 @@ export default function GraphFind({ nodes, words, valueOf, onPick }: GraphFindPr
       <Input
         ref={input}
         role="combobox"
+        data-escape-layer={open || !!typed || undefined}
         aria-expanded={open}
         aria-controls={list}
         aria-autocomplete="list"

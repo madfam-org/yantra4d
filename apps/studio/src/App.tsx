@@ -352,6 +352,12 @@ function App() {
             <SheetContent
               side="bottom"
               aria-describedby={undefined}
+              onEscapeKeyDown={(event: KeyboardEvent) => {
+                // Radix listens during capture, before a nested editor can close its own layer.
+                if (event.isComposing || (event.target instanceof Element && event.target.closest('[data-escape-layer]'))) {
+                  event.preventDefault()
+                }
+              }}
               className="flex max-h-[90dvh] flex-col gap-0 p-0 pb-safe [&>button]:hidden"
             >
               <div className="flex shrink-0 items-center justify-between border-b border-border pl-3 pr-1">

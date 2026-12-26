@@ -220,6 +220,38 @@ test.describe('Graph editor', () => {
     expect(writes.bindings).toEqual([])
   })
 
+  test('Escape closes the active search or full graph before the editor sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 834, height: 1024 })
+    const writes = await mockGraphCartridge(page, RAIL)
+    await goToStudio(page)
+    const sheet = page.getByRole('dialog', { name: 'Code editor' })
+    await sheet.getByRole('listbox').getByText('part.graph.json', { exact: true }).click()
+    const editor = sheet.getByTestId('graph-editor')
+    const find = editor.getByRole('combobox', { name: 'Find a node' })
+    const expand = editor.getByRole('button', { name: 'Fill the window' })
+    const collapse = editor.getByRole('button', { name: 'Back to the side panel' })
+    const search = async () => {
+      await find.fill('row of pegs')
+      await expect(editor.getByRole('option', { name: /Row of pegs/ })).toBeVisible()
+      await find.press('Escape')
+      await expect(find).toHaveValue('')
+      await expect(find).toHaveAttribute('aria-expanded', 'false')
+    }
+    await search()
+    await expand.click()
+    await search()
+    await expect(collapse).toBeVisible()
+    await editor.getByTestId('graph-canvas').press('Escape')
+    await expect(expand).toBeVisible()
+    await expand.press('Enter')
+    await collapse.press('Escape')
+    await expect(expand).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    expect(writes.files).toEqual([])
+    expect(writes.bindings).toEqual([])
+  })
+
   test('a commons cartridge is edited in place but never written', async ({ page }) => {
     const writes = await mockGraphCartridge(page)
     await page.unroute('**/api/projects/test/meta')

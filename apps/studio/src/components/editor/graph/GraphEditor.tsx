@@ -196,7 +196,13 @@ function GraphEditorInner(props: GraphEditorProps) {
   }, [doc])
   const onKeyDown = useCallback((event: React.KeyboardEvent) => {
     keepNodeFocus(event)
-    if (event.key === 'Escape' && expanded && event.target === canvas.current) { setExpanded(false); return }
+    if (event.key === 'Escape' && expanded) {
+      // React Flow owns Escape on a selected node. A native select uses it to close its menu.
+      if (event.nativeEvent.isComposing || (event.target as Element).closest('.react-flow__node, select')) return
+      event.stopPropagation()
+      setExpanded(false)
+      return
+    }
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)
     if (typing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return
     event.preventDefault()
@@ -531,6 +537,7 @@ function GraphEditorInner(props: GraphEditorProps) {
       aria-label={expanded ? props.fileName : undefined}
       data-testid="graph-editor"
       data-own-undo
+      data-escape-layer={expanded || undefined}
       onKeyDown={onKeyDown}
       onPointerDown={() => { worked.current = true }}
     >

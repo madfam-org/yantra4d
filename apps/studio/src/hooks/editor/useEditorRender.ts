@@ -5,10 +5,9 @@
  * the existing handleGenerate() from the render flow. The backend reads
  * the updated .scad from disk on next render — no render pipeline changes needed.
  */
-import { useRef, useCallback } from 'react'
+import { useCallback } from 'react'
+import { useFileSaves } from './useFileSaves'
 import { writeFile } from '../../services/domain/editorService'
-
-const DEBOUNCE_MS = 800
 
 interface EditorRenderOptions {
   slug: string
@@ -18,44 +17,27 @@ interface EditorRenderOptions {
 interface EditorRenderResult {
   saveAndRender: (path: string, content: string) => Promise<void>
   saveImmediate: (path: string, content: string) => Promise<void>
-  cancel: () => void
+  cancel: (path?: string) => void
 }
 
 export function useEditorRender({ slug, handleGenerate }: EditorRenderOptions): EditorRenderResult {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pendingRef = useRef<{ path: string; content: string } | null>(null)
+  const { cancel, writeNow, schedule } = useFileSaves(slug)
 
   const saveAndRender = useCallback(async (path: string, content: string) => {
-    // Cancel any pending debounce
-    if (timerRef.current) clearTimeout(timerRef.current)
-
-    // Store the latest content
-    pendingRef.current = { path, content }
-
-    timerRef.current = setTimeout(async () => {
-      const { path: p, content: c } = pendingRef.current!
+    schedule(path, async () => {
       try {
-        await writeFile(slug, p, c)
+        await writeFile(slug, path, content)
         handleGenerate()
       } catch (e) {
         console.error('Editor save-and-render failed:', e)
       }
-    }, DEBOUNCE_MS)
-  }, [slug, handleGenerate])
+    })
+  }, [slug, handleGenerate, schedule])
 
-  const saveImmediate = useCallback(async (path: string, content: string) => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    try {
+  const saveImmediate = useCallback((path: string, content: string) =>
+    writeNow(path, async () => {
       await writeFile(slug, path, content)
-    } catch (e) {
-      console.error('Editor save failed:', e)
-      throw e
-    }
-  }, [slug])
-
-  const cancel = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-  }, [])
+    }), [slug, writeNow])
 
   return { saveAndRender, saveImmediate, cancel }
 }

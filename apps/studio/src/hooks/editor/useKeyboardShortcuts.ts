@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isTextEntry } from '../../lib/editorKeyboard'
 
 interface ModeConfig {
   id: string
@@ -50,14 +51,7 @@ export function useKeyboardShortcuts({
 }: KeyboardShortcutOptions): void {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Ignore text inputs to allow native typing/undo
-      const target = e.target as HTMLElement
-      if (
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-        target.isContentEditable
-      ) {
-        return
-      }
+      if (isTextEntry(e.target)) return
 
       const mod = e.metaKey || e.ctrlKey
       const key = e.key.toLowerCase()

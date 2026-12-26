@@ -269,16 +269,16 @@ export class StudioViewerPage extends BasePage {
 
   /** Get print estimate overlay. */
   printEstimate() {
-    return this.page.locator('text=Print Estimate, text=Estimación de Impresión').locator('..')
+    return this.page.getByRole('group', { name: /^(Print Estimate|Estimación de Impresión)$/i })
   }
 
   /** Get material select in print estimate. */
   materialSelect() {
-    return this.page.locator('#pe-material')
+    return this.page.locator('#pe-material-inline')
   }
 
   /** Get infill select in print estimate. */
   infillSelect() {
-    return this.page.locator('#pe-infill')
+    return this.page.locator('#pe-infill-inline')
   }
 }

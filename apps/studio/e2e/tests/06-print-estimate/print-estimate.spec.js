@@ -1,49 +1,99 @@
+import { Buffer } from 'node:buffer'
+import { BoxGeometry, Mesh } from 'three'
+import { STLExporter } from 'three/addons/exporters/STLExporter.js'
 import { test, expect } from '../../fixtures/app.fixture.js'
-import { goToStudio, setLanguage } from '../../helpers/test-utils.js'
+import { forceBackendRender, goToStudio, setLanguage } from '../../helpers/test-utils.js'
 
-// PrintEstimateOverlay only computes an estimate when volumeMm3 > 0 and a
-// bounding box exists (see the `estimate` useMemo in
-// src/components/export/PrintEstimateOverlay.tsx), so none of its fields exist
-// in the DOM until a render has produced geometry.
-//
-// Most of this file used to assert `expect(page.locator('canvas')).toBeVisible()`
-// under names like "overlay displays weight field" and "material dropdown
-// includes PLA/PETG/ABS/TPU" — eight different tests all checking the same
-// thing, none of them the thing they were named for. Two more asserted
-// `expect(true).toBe(true)`. They failed on a strict-mode violation because the
-// Studio renders more than one canvas, and making that locator specific would
-// only have converted a loud failure into a quiet pretence.
-//
-// What can be checked without a render is checked. What cannot is marked
-// test.fixme with the reason, so the gap stays visible instead of being
-// papered over by an assertion that always holds.
+// Keep the default open triangle for other suites. Only these tests need a
+// closed mesh to exercise the STL loader, volume calculation and estimator.
+async function serveCube(page, beforeDownload) {
+  const geometry = new BoxGeometry(40, 40, 40).translate(20, 20, 20)
+  const stl = new STLExporter().parse(new Mesh(geometry), { binary: true })
+  const body = Buffer.from(stl.buffer, stl.byteOffset, stl.byteLength)
+  await page.route('**/api/render/body.stl*', async route => {
+    if (beforeDownload) await beforeDownload
+    await route.fulfill({ contentType: 'model/stl', body })
+  })
+}
+
+const pricing = '**/api/pricing/benchmark**'
+function quote(currency) {
+  return {
+    source: 'forgesight',
+    sample_count: 3,
+    pricing: { p10_per_kg: 100, p50_per_kg: 200, p90_per_kg: 300, currency },
+  }
+}
+
 test.describe('Print Estimate Overlay', () => {
+  test.use({ reducedMotion: 'reduce' })
+
   test.beforeEach(async ({ page }) => {
     await setLanguage(page, 'en')
+    await forceBackendRender(page)
+    await page.route(pricing, route => route.fulfill({ json: {} }))
+  })
+
+  test('reports time, weight, filament and local cost only after the mesh loads', async ({ page, viewer }) => {
+    const { promise, resolve } = Promise.withResolvers()
+    const requested = page.waitForRequest('**/api/render/body.stl*')
+    await serveCube(page, promise)
+    const estimate = viewer.printEstimate()
+    try {
+      await Promise.all([goToStudio(page), requested])
+      await expect(estimate).toHaveCount(0)
+      await expect(viewer.materialSelect()).toHaveCount(0)
+      await expect(viewer.infillSelect()).toHaveCount(0)
+    } finally {
+      resolve()
+    }
+    // Software WebGL must compile the scene before the viewer reports stats.
+    await expect(estimate).toBeVisible({ timeout: 35_000 })
+    for (const [field, value] of [
+      ['Time', '45m'], ['Weight', '41.3g'], ['Filament', '13.84m'], ['Cost', '~$0.83'],
+    ]) {
+      const label = estimate.getByText(field + ':', { exact: true })
+      await expect(label.locator('..')).toHaveText(field + ':' + value)
+    }
+    await expect(estimate.getByText(/ForgeSight/)).toHaveCount(0)
+  })
+
+  test('offers material and infill options and recomputes weight', async ({ page, viewer }) => {
+    await serveCube(page)
     await goToStudio(page)
+    await expect(viewer.printEstimate()).toBeVisible({ timeout: 35_000 })
+    const material = viewer.materialSelect()
+    const infill = viewer.infillSelect()
+    await expect(material.locator('option')).toHaveText(['PLA', 'PETG', 'ABS', 'TPU'])
+    await expect(infill.locator('option')).toHaveText(['10%', '15%', '20%', '30%', '50%', '100%'])
+    await expect(material).toHaveValue('pla')
+    await expect(infill).toHaveValue('0.2')
+    await infill.selectOption('1')
+    await expect(viewer.printEstimate().getByText('79.4g', { exact: true })).toBeVisible()
   })
 
-  test('overlay is hidden when no render has been done', async ({ viewer }) => {
-    const overlay = viewer.printEstimate()
-    await expect(overlay).not.toBeVisible()
+  test('clears a previous market price while the new material loads', async ({ page, viewer }) => {
+    await serveCube(page)
+    const pending = Promise.withResolvers()
+    await page.route(pricing, route => {
+      const material = new URL(route.request().url()).searchParams.get('material')
+      if (material === 'tpu') {
+        pending.resolve(route)
+        return
+      }
+      return route.fulfill({ json: quote('MXN') })
+    })
+    await goToStudio(page)
+    const estimate = viewer.printEstimate()
+    await expect(estimate).toBeVisible({ timeout: 35_000 })
+    await expect(estimate.getByText('$4.13 MXN – $12.39 MXN')).toBeVisible()
+    await viewer.materialSelect().selectOption('tpu')
+    const request = await pending.promise
+    await expect(estimate).not.toContainText(/MXN|ForgeSight/)
+    await expect(estimate.getByText('40.3g', { exact: true })).toBeVisible()
+    await request.fulfill({ json: quote('USD') })
+    await expect(estimate.getByText('$4.03 USD – $12.09 USD')).toBeVisible()
+    await expect(estimate.getByText('Market pricing via ForgeSight')).toBeVisible()
+    await expect(viewer.materialSelect()).toHaveValue('tpu')
   })
-
-  test('material select is absent before any geometry exists', async ({ viewer }) => {
-    await expect(viewer.materialSelect()).toHaveCount(0)
-  })
-
-  test('infill select is absent before any geometry exists', async ({ viewer }) => {
-    await expect(viewer.infillSelect()).toHaveCount(0)
-  })
-
-  // Everything below needs a completed render on the mock 'test' project, which
-  // goToStudio does not produce. Implementing these means driving a render and
-  // waiting for geometry stats, then asserting the individual field — not
-  // asserting that a canvas exists.
-  test.fixme('overlay displays print time field', async () => {})
-  test.fixme('overlay displays weight field', async () => {})
-  test.fixme('overlay displays filament length field', async () => {})
-  test.fixme('overlay displays cost field', async () => {})
-  test.fixme('material dropdown includes PLA/PETG/ABS/TPU', async () => {})
-  test.fixme('infill dropdown has expected options', async () => {})
 })

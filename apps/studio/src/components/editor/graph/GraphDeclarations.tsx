@@ -20,7 +20,7 @@ interface GraphDeclarationsProps {
   manifestParameters: ManifestParameterLike[]
   scope: Record<string, number | boolean>
   issues: GraphIssue[]
-  onDocChange: (doc: GraphDoc) => void
+  onDocChange: (doc: GraphDoc, field?: string) => void
 }
 
 const inputClass =
@@ -36,7 +36,7 @@ function MapEditor({ id, options, map, onChange }: {
   id: string
   options: string[]
   map: Record<string, number>
-  onChange: (map: Record<string, number> | null) => void
+  onChange: (map: Record<string, number> | null, option: string) => void
 }) {
   const { t } = useLanguage()
   return (
@@ -56,7 +56,7 @@ function MapEditor({ id, options, map, onChange }: {
               const parsed = Number(e.target.value)
               if (e.target.value.trim() === '' || !Number.isFinite(parsed)) delete next[option]
               else next[option] = parsed
-              onChange(Object.keys(next).length > 0 ? next : null)
+              onChange(Object.keys(next).length > 0 ? next : null, option)
             }}
           />
         </label>
@@ -132,7 +132,7 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
                   id={id}
                   options={options.length > 0 ? options : Object.keys(decl.map ?? {})}
                   map={decl.map ?? {}}
-                  onChange={(map) => onDocChange(setParameterMap(doc, id, map))}
+                  onChange={(map, option) => onDocChange(setParameterMap(doc, id, map), `map:${id}:${option}`)}
                 />
               )}
             </div>
@@ -156,7 +156,7 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
                     aria-label={t('graph.derived_expr', { id: entry.id })}
                     value={entry.expr}
                     spellCheck={false}
-                    onChange={(e) => onDocChange(setDerivedExpr(doc, entry.id, e.target.value))}
+                    onChange={(e) => onDocChange(setDerivedExpr(doc, entry.id, e.target.value), `derived:${entry.id}`)}
                   />
                   <button type="button" aria-label={t('graph.move_up', { id: entry.id })} disabled={index === 0}
                     className={iconButton} onClick={() => onDocChange(moveDerived(doc, entry.id, -1))}>

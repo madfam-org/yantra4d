@@ -34,7 +34,7 @@ interface GraphInspectorProps {
   manifestParameters: ManifestParameterLike[]
   partIds: string[]
   checkExpression: (expr: string) => ExpressionCheck
-  onDocChange: (doc: GraphDoc) => void
+  onDocChange: (doc: GraphDoc, field?: string) => void
   onBindingsChange: (map: BindingMap) => void
   onDelete: (nodeId: string) => void
   onClose: () => void
@@ -179,10 +179,10 @@ export default function GraphInspector(props: GraphInspectorProps) {
                 checkExpression={props.checkExpression}
                 settings={props.manifestParameters}
                 issue={issues.find((i) => i.param === name)}
-                onLiteral={(value) => props.onDocChange(setNodeParam(doc, node.id, name, value))}
+                onLiteral={(value) => props.onDocChange(setNodeParam(doc, node.id, name, value), `literal:${node.id}:${name}`)}
                 onReset={() => props.onDocChange(clearNodeParam(doc, node.id, name))}
                 onBind={(pid) => props.onBindingsChange(setBinding(bindings, node.id, name, pid))}
-                onExpression={(expr) => props.onDocChange(setNodeParam(doc, node.id, name, { expr }))}
+                onExpression={(expr) => props.onDocChange(setNodeParam(doc, node.id, name, { expr }), `expr:${node.id}:${name}`)}
                 onDeclare={declare}
               />
             ))}

@@ -366,6 +366,53 @@ describe('GraphEditor: adding to what is selected', () => {
 })
 
 describe('GraphEditor: undo', () => {
+  it('keeps moving and tidying cards layout-only through undo and redo', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    act(() => rf.props.onNodeDragStop({}, { id: 'bore' }, [{ id: 'bore', position: { x: 511, y: 79 } }]))
+    const moved = lastDoc(spy)
+    expect(moved.nodes[2].meta.position).toEqual({ x: 511, y: 79 })
+    fireEvent.click(screen.getByRole('button', { name: 'graph.tidy' }))
+    const undo = screen.getByRole('button', { name: 'graph.undo' })
+    const redo = screen.getByRole('button', { name: 'graph.redo' })
+    fireEvent.click(undo)
+    expect(lastDoc(spy)).toEqual(moved)
+    fireEvent.click(undo)
+    expect(lastDoc(spy)).toEqual(FLANGE)
+    fireEvent.click(redo)
+    expect(lastDoc(spy)).toEqual(moved)
+    fireEvent.click(redo)
+    expect(lastDoc(spy)).toEqual(FLANGE)
+    expect(spy.mock.calls.map(([, opts]) => opts.layoutOnly)).toEqual([true, true, true, true, true, true])
+  })
+
+  it('groups typing in one field, but undoes two settings of the same node separately as geometry', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const spy = vi.fn()
+      render(<Harness spy={spy} />)
+      selectNode('bore')
+      const change = (name, value) => fireEvent.change(screen.getByLabelText(`graph.param_value(${name})`), { target: { value } })
+      change('h', '5')
+      change('h', '55')
+      change('r', '21')
+      expect(lastDoc(spy).nodes[2].params).toEqual({ h: 55, r: 21 })
+      const undo = screen.getByRole('button', { name: 'graph.undo' })
+      const redo = screen.getByRole('button', { name: 'graph.redo' })
+      fireEvent.click(undo)
+      expect(lastDoc(spy).nodes[2].params).toEqual({ h: 55, r: 12 })
+      fireEvent.click(undo)
+      expect(lastDoc(spy)).toEqual(FLANGE)
+      fireEvent.click(redo)
+      expect(lastDoc(spy).nodes[2].params).toEqual({ h: 55, r: 12 })
+      fireEvent.click(redo)
+      expect(lastDoc(spy).nodes[2].params).toEqual({ h: 55, r: 21 })
+      expect(spy.mock.calls.every(([, opts]) => opts.layoutOnly === false)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('takes an edit back with the button and puts it back with the keyboard', () => {
     const spy = vi.fn()
     render(<Harness spy={spy} />)

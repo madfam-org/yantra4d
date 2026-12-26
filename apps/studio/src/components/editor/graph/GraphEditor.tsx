@@ -145,18 +145,19 @@ function GraphEditorInner(props: GraphEditorProps) {
 
   // ── Every edit goes out through here, and can be taken back.
   const now = useMemo<GraphMoment>(() => ({ content: props.content, bindings }), [props.content, bindings])
-  const restore = useCallback((moment: GraphMoment) => {
+  const restore = useCallback((moment: GraphMoment, layoutOnly: boolean) => {
     const changed = Object.keys(bindingChanges(bindings, moment.bindings)).length > 0
-    onDocumentChange(moment.content, changed ? { layoutOnly: false, bindings: moment.bindings } : { layoutOnly: false })
+    onDocumentChange(moment.content, changed ? { layoutOnly: false, bindings: moment.bindings } : { layoutOnly })
     setNotice(null)
   }, [bindings, onDocumentChange])
   const { record, undo, redo, canUndo, canRedo } = useGraphHistory(now, restore)
 
-  const emit = useCallback((next: GraphDoc, layoutOnly = false, map?: BindingMap) => {
-    record(doc && !layoutOnly && !map && shapeOf(doc) === shapeOf(next) ? `values:${selectedId ?? ''}` : null)
+  const emit = useCallback((next: GraphDoc, edit: { layoutOnly?: boolean; bindings?: BindingMap; field?: string } = {}) => {
+    const { layoutOnly = false, bindings: map, field } = edit
+    record(field ?? null, layoutOnly)
     setNotice(null)
     onDocumentChange(serializeGraph(next), map ? { layoutOnly, bindings: map } : { layoutOnly })
-  }, [doc, onDocumentChange, record, selectedId])
+  }, [onDocumentChange, record])
   const changeBindings = useCallback((map: BindingMap) => {
     record(null)
     onBindingsChange(map)
@@ -330,7 +331,7 @@ function GraphEditorInner(props: GraphEditorProps) {
       next = setNodePosition(next, n.id, n.position)
       changed = true
     }
-    if (changed) emit(next, true)
+    if (changed) emit(next, { layoutOnly: true })
   }, [doc, arranged, positions, emit])
 
   const removeNodes = useCallback((ids: string[]) => {
@@ -343,7 +344,7 @@ function GraphEditorInner(props: GraphEditorProps) {
     }
     if (ids.includes(selectedId ?? '')) setSelectedId(null)
     const bindingsChanged = Object.keys(bindingChanges(bindings, map)).length > 0
-    emit(next, false, bindingsChanged ? map : undefined)
+    emit(next, { bindings: bindingsChanged ? map : undefined })
   }, [doc, emit, bindings, selectedId, setSelectedId])
 
   /** Connect, or say in the visitor's language why these two do not go together. */
@@ -498,7 +499,7 @@ function GraphEditorInner(props: GraphEditorProps) {
         <Button size="icon" variant="ghost" className={ICON_TOOL} disabled={!canRedo} onClick={redo} aria-label={t('graph.redo')} title={t('graph.redo')}>
           <Redo2 className="size-4" aria-hidden="true" />
         </Button>
-        <Button size="icon" variant="ghost" className={ICON_TOOL} disabled={!arranged} onClick={() => emit(clearPositions(doc), true)}
+        <Button size="icon" variant="ghost" className={ICON_TOOL} disabled={!arranged} onClick={() => emit(clearPositions(doc), { layoutOnly: true })}
           aria-label={t('graph.tidy')} title={t('graph.tidy_hint')}>
           <AlignVerticalSpaceAround className="size-4" aria-hidden="true" />
         </Button>
@@ -538,7 +539,7 @@ function GraphEditorInner(props: GraphEditorProps) {
                 manifestParameters={props.manifestParameters}
                 scope={scope}
                 issues={issues}
-                onDocChange={(next) => emit(next)}
+                onDocChange={(next, field) => emit(next, { field })}
               />
             )}
           </div>
@@ -616,7 +617,7 @@ function GraphEditorInner(props: GraphEditorProps) {
               manifestParameters={props.manifestParameters}
               partIds={props.partIds}
               checkExpression={checkExpr}
-              onDocChange={(next) => emit(next)}
+              onDocChange={(next, field) => emit(next, { field })}
               onBindingsChange={changeBindings}
               onDelete={(id) => removeNodes([id])}
               onClose={() => { setSelectedId(null); canvas.current?.focus({ preventScroll: true }) }}
@@ -638,11 +639,6 @@ function nodeUnder(event: MouseEvent | TouchEvent): string | null {
   const at = 'changedTouches' in event ? event.changedTouches[0] : event
   const element = document.elementFromPoint?.(at.clientX, at.clientY)
   return element?.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? null
-}
-
-/** The document without its values: two edits with the same shape only changed a number. */
-function shapeOf(doc: GraphDoc): string {
-  return JSON.stringify([doc.nodes.map((n) => [n.id, n.type, n.inputs, n.meta]), doc.outputs, (doc.derived ?? []).map((d) => d.id)])
 }
 
 /**

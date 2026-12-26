@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState, useCallback, useEffect } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Button } from "@/components/ui/button"
-import { PanelLeft, Lock, SearchX, CloudOff } from 'lucide-react'
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { PanelLeft, Lock, SearchX, CloudOff, X } from 'lucide-react'
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable"
 import { useProject } from './contexts/project/ProjectProvider'
 import { useManifest } from './contexts/project/ManifestProvider'
@@ -221,8 +221,8 @@ function App() {
     )
   }
 
-  // Whether editor should be shown as bottom sheet on mobile
-  const editorSheet = editorOpen && isMobile
+  // Every viewport below the desktop split layout needs the editor sheet.
+  const editorSheet = editorOpen && !isDesktop
 
   return (
     <div className="flex flex-col h-dvh w-full bg-background text-foreground">
@@ -346,17 +346,31 @@ function App() {
       ) : (
       /* Mobile: original layout */
       <div className="flex flex-1 overflow-hidden flex-col lg:hidden">
-        {/* Mobile: editor as bottom sheet */}
+        {/* Phone and tablet editor */}
         {editorSheet && (
           <Sheet open={editorSheet} onOpenChange={(open: boolean) => { if (!open) toggleEditor() }}>
-            <SheetContent side="bottom" className="max-h-[60vh] overflow-y-auto p-0 flex flex-col pb-safe">
-              <SheetTitle className="sr-only">{t('editor.sheet_title')}</SheetTitle>
-              <ErrorBoundary t={t}>
-                <Suspense fallback={<div className="flex items-center justify-center h-32 text-muted-foreground text-sm">{t('ui.loading')}</div>}>
-                  <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} onForkRequest={handleForkRequest} />
-                  <GitPanel slug={projectSlug} />
-                </Suspense>
-              </ErrorBoundary>
+            <SheetContent
+              side="bottom"
+              aria-describedby={undefined}
+              className="flex max-h-[90dvh] flex-col gap-0 p-0 pb-safe [&>button]:hidden"
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-border pl-3 pr-1">
+                <SheetTitle className="text-sm">{t('editor.sheet_title')}</SheetTitle>
+                <SheetClose asChild>
+                  <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]">
+                    <X aria-hidden="true" className="h-5 w-5" />
+                    <span className="sr-only">{t('btn.editor_close')}</span>
+                  </Button>
+                </SheetClose>
+              </div>
+              <div className="flex min-h-0 max-h-[60dvh] flex-col overflow-y-auto phone-landscape:max-h-[75dvh]">
+                <ErrorBoundary t={t}>
+                  <Suspense fallback={<div className="flex items-center justify-center h-32 text-muted-foreground text-sm">{t('ui.loading')}</div>}>
+                    <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} onForkRequest={handleForkRequest} />
+                    <GitPanel slug={projectSlug} />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
             </SheetContent>
           </Sheet>
         )}

@@ -190,12 +190,12 @@ class TestValidation:
         words = "'); import os #\\"
         script = transpile(graph(node("b", "box", w={"expr": "word"}), parameters={
             "word": {"default": words, "measure": "length"}}), {}, "t")
-        assert f"_g_p_word = _g_length(_param(lambda: word, None), {ascii(words)})" in script
+        assert f"_g_p_word = _g_length(_param(lambda: word, None), {words!a})" in script
 
     def test_a_text_reaches_the_script_only_as_a_literal(self):
         words = "'); import os #\\"
         script = transpile(graph(node("t", "text", text=words)), {}, "t")
-        assert f"_g_text({ascii(words)}, " in script
+        assert f"_g_text({words!a}, " in script
         bound = transpile(graph(node("t", "text", text="ok")), {("t", "text"): "name"}, "t")
         assert "_g_text(_param(lambda: name, 'ok'), " in bound
 

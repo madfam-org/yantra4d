@@ -28,9 +28,15 @@ describe('node catalog', () => {
   it('splits producers by output type', () => {
     expect(G.nodeTypesByOutput('profile')).toEqual([
       'profile_circle',
+      'profile_ellipse',
+      'profile_gear',
+      'profile_path',
       'profile_polygon',
       'profile_polyline',
       'profile_rect',
+      'profile_series',
+      'profile_slot',
+      'profile_stack',
     ])
     expect(G.nodeTypesByOutput('solid')).toContain('box')
     expect(G.nodeTypesByOutput('solid')).not.toContain('profile_rect')
@@ -97,7 +103,7 @@ describe('validateGraph', () => {
 
   it('rejects unknown node types and unknown params', () => {
     const doc = makeDoc()
-    doc.nodes.push({ id: 'weird', type: 'loft' })
+    doc.nodes.push({ id: 'weird', type: 'unknown_solid_type' })
     doc.nodes[0].params.radius = 5
     const issues = G.validateGraph(doc)
     expect(issues.some((i) => /Unknown node type/.test(i.message))).toBe(true)
@@ -276,8 +282,22 @@ describe('edits', () => {
     expect(G.addNode(makeDoc(), 'union').nodes.at(-1).inputs).toEqual({})
   })
 
+  it('connects a loft to a stack of profiles, as accepted by the editor API', () => {
+    let doc = { ...G.emptyGraph(), version: '1.1.0' }
+    doc = G.setNodeParam(G.addNode(doc, 'profile_circle', 'wide'), 'wide', 'r', 6)
+    doc = G.setNodeParam(G.addNode(doc, 'profile_circle', 'narrow'), 'narrow', 'r', 3)
+    doc = G.addNode(doc, 'profile_stack', 'sections')
+    doc = G.connect(doc, 'sections', 'lower', 'wide')
+    doc = G.connect(doc, 'sections', 'upper', 'narrow')
+    doc = G.addNode(doc, 'loft', 'body')
+    doc = G.connect(doc, 'body', 'profile', 'sections')
+    doc = G.setOutput(doc, 'part', 'body')
+    expect(doc.nodes.at(-1)).toMatchObject({ type: 'loft', inputs: { profile: 'sections' } })
+    expect(G.validateGraph(doc)).toEqual([])
+  })
+
   it('refuses an unknown type', () => {
-    expect(() => G.addNode(makeDoc(), 'loft')).toThrow(/Unknown node type/)
+    expect(() => G.addNode(makeDoc(), 'unknown_solid_type')).toThrow(/Unknown node type/)
   })
 
   it('removes a node and every reference to it', () => {

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isTextEntry } from '../../lib/editorKeyboard'
 
 interface ModeConfig {
   id: string
@@ -50,18 +51,11 @@ export function useKeyboardShortcuts({
 }: KeyboardShortcutOptions): void {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Ignore text inputs to allow native typing/undo
-      const target = e.target as HTMLElement
-      if (
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-        target.isContentEditable
-      ) {
-        return
-      }
+      if (isTextEntry(e.target)) return
 
       const mod = e.metaKey || e.ctrlKey
       // The graph editor undoes its own edits; undoing a slider from there would surprise.
-      if (mod && e.key.toLowerCase() === 'z' && target.closest?.('[data-own-undo]')) return
+      if (mod && e.key.toLowerCase() === 'z' && e.target instanceof Element && e.target.closest('[data-own-undo]')) return
       const key = e.key.toLowerCase()
       if (mod && key === 'z' && !e.shiftKey) {
         e.preventDefault()

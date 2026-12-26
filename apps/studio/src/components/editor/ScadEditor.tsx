@@ -490,7 +490,10 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
 
       {/* Editor */}
       {/* A sheet has no fixed parent height. Give percentage-sized editors a definite canvas. */}
-      <div className="h-[min(22rem,55dvh)] min-h-[200px] flex-none overflow-hidden lg:h-auto lg:flex-1">
+      <div
+        className="h-[min(22rem,55dvh)] min-h-[200px] flex-none overflow-hidden lg:h-auto lg:flex-1"
+        data-text-editor={activeTab && !showCanvas ? true : undefined}
+      >
         {showCanvas ? (
           <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t('inside.loading')}</div>}>
             <GraphEditor

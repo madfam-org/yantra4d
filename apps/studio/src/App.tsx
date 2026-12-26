@@ -8,6 +8,7 @@ import { useProject } from './contexts/project/ProjectProvider'
 import { useManifest } from './contexts/project/ManifestProvider'
 import { useThemeAndLanguage } from './hooks/system/useThemeAndLanguage'
 import { useIsMobile, useIsDesktop } from './hooks/system/useMediaQuery'
+import { isTextEntry, keepEditorSheetOpen } from './lib/editorKeyboard'
 import { usePanelLayout } from './hooks/system/usePanelLayout'
 import StudioHeader from './components/studio/StudioHeader'
 import SiteHeader from './components/studio/SiteHeader'
@@ -98,8 +99,7 @@ function App() {
   // Panel toggle keyboard shortcuts ([ and ])
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || (e.target as HTMLElement).isContentEditable) return
+      if (isTextEntry(e.target)) return
       if (e.metaKey || e.ctrlKey) return
       if (e.key === '[') toggleSidebar()
       else if (e.key === ']') toggleConsole()
@@ -352,12 +352,7 @@ function App() {
             <SheetContent
               side="bottom"
               aria-describedby={undefined}
-              onEscapeKeyDown={(event: KeyboardEvent) => {
-                // Radix listens during capture, before a nested editor can close its own layer.
-                if (event.isComposing || (event.target instanceof Element && event.target.closest('[data-escape-layer]'))) {
-                  event.preventDefault()
-                }
-              }}
+              onEscapeKeyDown={keepEditorSheetOpen}
               className="flex max-h-[90dvh] flex-col gap-0 p-0 pb-safe [&>button]:hidden"
             >
               <div className="flex shrink-0 items-center justify-between border-b border-border pl-3 pr-1">

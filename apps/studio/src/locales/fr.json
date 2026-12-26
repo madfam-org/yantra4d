@@ -126,7 +126,7 @@
   "ctrl.lighting": "Éclairage",
   "ctrl.brightness": "Luminosité",
   "ctrl.environment": "Environnement",
-  "a11y.model_summary": "Modèle 3D chargé. {parts} pièces. Boîte englobante : {width} × {height} × {depth}. Volume : {volume}.",
+  "a11y.model_summary": "Modèle 3D chargé. Nombre de pièces {parts}. Largeur {width}, profondeur {depth}, hauteur {height}. Volume {volume}.",
   "nav.projects": "Projets",
   "sr.toggle_lang": "Changer de langue",
   "sr.toggle_theme": "Changer de thème",

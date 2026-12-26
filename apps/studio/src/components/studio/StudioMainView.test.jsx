@@ -528,6 +528,34 @@ describe('StudioMainView', () => {
     })
   })
 
+  it.each(['en', 'es', 'pt', 'fr', 'de', 'zh'])(
+    'announces dimensions in the visible width, depth, height order in %s',
+    async language => {
+      const actual = await vi.importActual('../../contexts/system/LanguageProvider')
+      const { LanguageProvider } = actual
+      const previous = document.documentElement.lang
+      withContext({
+        parts: [{ type: 'cover' }],
+        printEstimate: { total: { boundingBox: { width: 254, depth: 198, height: 3 }, volumeMm3: 84850 } },
+      })
+      useLanguage.mockImplementation(actual.useLanguage)
+      try {
+        render(
+          <LanguageProvider defaultLanguage={language} storageKey="test-summary-language">
+            <StudioMainView />
+          </LanguageProvider>,
+        )
+        expect(document.documentElement.lang).toBe(language)
+        const status = document.querySelector('[role="status"][aria-live="polite"]')
+        expect(status.textContent.match(/\d+mm/g)).toEqual(['254mm', '198mm', '3mm'])
+        expect(status.textContent).toContain('84850 mm³')
+        expect(status.textContent).not.toMatch(/\{\w+\}/)
+      } finally {
+        document.documentElement.lang = previous
+      }
+    },
+  )
+
   it('the live region announces rendering while a render is in flight', () => {
     withContext({ loading: true, parts: [] })
     render(<StudioMainView />)

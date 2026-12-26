@@ -272,13 +272,21 @@ describe('ScadEditor', () => {
 
     // Close active tab (parts.scad) via the close button
     const tabs = screen.getAllByRole('tab')
-    const closeBtn = tabs[1].querySelector('button')
-    fireEvent.click(closeBtn)
+    expect(tabs[1].querySelector('button')).toBeNull()
+    fireEvent.keyDown(tabs[1], { key: 'ArrowRight' })
+    expect(tabs[0]).toHaveFocus()
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(tabs[0], { key: 'End' })
+    expect(tabs[1]).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'editor.close_file parts.scad' }))
 
     // Should switch to remaining tab
     await waitFor(() => {
       expect(screen.getAllByRole('tab')).toHaveLength(1)
+      expect(tabs[0]).toHaveFocus()
     })
+    fireEvent.click(screen.getByRole('button', { name: 'editor.close_file main.scad' }))
+    expect(fileButtons[0].querySelector('div[role="button"]')).toHaveFocus()
   })
 
   it('shows error when readFile fails', async () => {

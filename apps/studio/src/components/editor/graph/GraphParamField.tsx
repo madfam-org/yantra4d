@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
-import { AXES, PLANES, isExpressionValue, wholeValueExpressible } from '../../../lib/graph/graphDocument'
+import { LIMITS, isExpressionValue, kindChoices, kindReads, wholeValueExpressible } from '../../../lib/graph/graphDocument'
 import type { DerivedValue, GraphDoc, GraphIssue, ParamSpec, ParamValue } from '../../../lib/graph/graphDocument'
 import type { ExpressionCheck, ManifestParameterLike } from '../../../lib/graph/graphExpressions'
 import { literalProblem } from '../../../lib/graph/graphValidation'
-import { asLine, besideSetting, say } from '../../../lib/graph/graphWords'
+import { asLine, besideSetting, choiceWords, say } from '../../../lib/graph/graphWords'
 import ConditionInput, { startingCondition } from './ConditionInput'
 import FormulaInput from './FormulaInput'
+import GridInput from './GridInput'
 import OutlineInput from './OutlineInput'
+import { CornersInput, FacesInput, PointInput } from './PlaceInputs'
 import SeriesInput, { isStepped } from './SeriesInput'
 import type { SeriesMode } from './SeriesInput'
 import { formulaSayer, settingLabel } from './formulaWords'
@@ -41,8 +43,10 @@ export interface GraphParamFieldProps {
   parameters?: GraphDoc['parameters']
   derived?: DerivedValue[]
   sayer?: FormulaSayer
-  /** How many copies the node makes with the standard settings, for a value that differs between them. */
-  copies?: number
+  /** How far each counter goes with the standard settings, for a value that differs from place to place. */
+  counts?: Record<string, number>
+  /** Whether `i` counts copies of a solid; otherwise it counts points. */
+  countsCopies?: boolean
   /** A value in words, with its unit. */
   sayValue?: (value: unknown) => string
   issue?: GraphIssue
@@ -110,6 +114,7 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
   const label = t('graph.param_value', { name: title })
   // A kind this editor does not know yet (the engine grows faster than the UI)
   // is edited by what it holds: a number, yes or no, a word; anything else as JSON.
+  const choices = kindChoices(spec.kind)
   const kind = KNOWN_KINDS.has(spec.kind) ? spec.kind : ({ number: 'float', boolean: 'condition', string: 'text' }[typeof value as string] ?? 'json')
 
   if (kind === 'condition') {
@@ -122,20 +127,24 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
     )
   }
 
-  if (spec.kind === 'points' || spec.kind === 'path') {
+  if (spec.kind === 'points' || spec.kind === 'path' || spec.kind === 'open_path') {
     return <OutlineInput nodeId={nodeId} name={name} kind={spec.kind} value={value} wrongAt={issue?.at} checkExpression={checkExpression} onLiteral={onLiteral} />
   }
 
-  if (spec.kind === 'plane' || spec.kind === 'axis') {
-    const choices = spec.kind === 'plane' ? PLANES : AXES
+  const Places = { point: PointInput, points3: CornersInput, faces: FacesInput }[spec.kind]
+  if (Places) return <Places nodeId={nodeId} name={name} title={title} value={value} wrongAt={issue?.at} onLiteral={onLiteral} />
+
+  if (choices) {
+    const letters = spec.kind === 'plane' || spec.kind === 'axis'
     return (
-      <select id={id} aria-label={label} className={fieldClass} value={display(value)} onChange={(e) => onLiteral(e.target.value)}>
-        {choices.map((c) => <option key={c} value={c}>{c.toUpperCase()}</option>)}
+      <select id={id} aria-label={label} className={letters ? fieldClass : wordFieldClass} value={display(value)} onChange={(e) => onLiteral(e.target.value)}>
+        {choices.map((c) => <option key={c} value={c}>{letters ? c.toUpperCase() : asLine(say(choiceWords(spec.kind, c), t))}</option>)}
       </select>
     )
   }
 
-  if (kind === 'float' || kind === 'count' || kind === 'series') {
+  const whole = kind === 'count' || kind === 'samples'
+  if (kind === 'float' || kind === 'series' || kind === 'grid' || whole) {
     return (
       <span className="relative block">
       <input
@@ -143,14 +152,14 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
         aria-label={label}
         type="number"
         inputMode="decimal"
-        step={kind === 'count' ? 1 : 'any'}
+        step={whole ? 1 : 'any'}
         className={`${fieldClass} ${unit ? 'pr-9' : ''}`}
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value)
           const parsed = Number(e.target.value)
           if (e.target.value.trim() !== '' && Number.isFinite(parsed)) {
-            onLiteral(kind === 'count' ? Math.trunc(parsed) : parsed)
+            onLiteral(whole ? Math.trunc(parsed) : parsed)
           }
         }}
       />
@@ -164,7 +173,7 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
   }
 
   if (kind === 'text') {
-    return <input id={id} aria-label={label} type="text" autoCapitalize="none" spellCheck={false} className={fieldClass} value={draft}
+    return <input id={id} aria-label={label} type="text" autoCapitalize="none" spellCheck={false} maxLength={LIMITS.max_text_length} className={wordFieldClass} value={draft}
       onChange={(e) => { setDraft(e.target.value); onLiteral(e.target.value) }} />
   }
 
@@ -194,11 +203,15 @@ function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpr
 /** One node param: a literal, a manifest binding, or (when the catalog allows) a formula. */
 export default function GraphParamField(props: GraphParamFieldProps) {
   const { t, language } = useLanguage()
-  const { nodeId, name, label = name, unit = '', spec, boundTo, bindable, bindBlockedReason, issue, copies = 1, sayValue = display } = props
+  const { nodeId, name, label = name, unit = '', spec, boundTo, bindable, bindBlockedReason, issue, counts = {}, countsCopies = true, sayValue = display } = props
   // A default may itself be a formula: the copies of a new "repeat" already grow by a step.
   const value = props.value
   const effective = value === undefined ? spec.default : value
   const isSeries = spec.kind === 'series'
+  // A value that may differ from place to place: `i` counts copies or points, `j` rings of points.
+  const isGrid = spec.kind === 'grid'
+  const differs = isSeries || isGrid
+  const start = Object.fromEntries(kindReads(spec.kind).map((counter) => [counter, 0]))
   const [plain, setPlain] = useState(false)
   const expr = isExpressionValue(effective) ? effective.expr : null
   const mode: ParamMode = boundTo ? 'bound' : expr === null ? 'literal' : isSeries && !plain && isStepped(expr) ? 'steps' : 'expr'
@@ -211,7 +224,7 @@ export default function GraphParamField(props: GraphParamFieldProps) {
     setPlain(next === 'expr')
     if (mode === 'bound') props.onBind(null)
     if (next === 'literal') {
-      const check = expr === null ? null : props.checkExpression(expr, isSeries ? { i: 0 } : undefined)
+      const check = expr === null ? null : props.checkExpression(expr, differs ? start : undefined)
       if (check?.value !== undefined && literalProblem(spec.kind, check.value) === null) props.onLiteral(check.value)
       else if (isExpressionValue(spec.default)) props.onLiteral(0)
       else props.onReset()
@@ -221,8 +234,8 @@ export default function GraphParamField(props: GraphParamFieldProps) {
       else if (!isStepped(expr)) props.onExpression('10 * i')
     } else if (next === 'expr') {
       if (expr !== null) return
-      const start = spec.kind === 'condition' ? startingCondition(props.settings) : { expr: display(effective), declare: [] }
-      props.onExpression(start.expr, start.declare)
+      const first = spec.kind === 'condition' ? startingCondition(props.settings) : { expr: display(effective), declare: [] }
+      props.onExpression(first.expr, first.declare)
     } else if (next === 'bound') {
       if (isExpressionValue(value)) props.onReset()
       const first = bindable[0]?.id ?? null
@@ -232,7 +245,7 @@ export default function GraphParamField(props: GraphParamFieldProps) {
 
   const literalHint = mode === 'literal' ? literalProblem(spec.kind, effective) : null
   const modes: Array<{ mode: ParamMode; words: string; disabled?: boolean }> = [
-    { mode: 'literal', words: isSeries ? 'graph.mode_same' : 'graph.mode_literal' },
+    { mode: 'literal', words: !differs ? 'graph.mode_literal' : countsCopies && !isGrid ? 'graph.mode_same' : 'graph.mode_same_point' },
     ...(canBind ? [{ mode: 'bound' as const, words: 'graph.mode_bound', disabled: !!bindBlockedReason || bindable.length === 0 }] : []),
     ...(isSeries ? [{ mode: 'steps' as const, words: 'graph.mode_steps' }] : []),
     ...(canExpress ? [{ mode: 'expr' as const, words: spec.kind === 'condition' ? 'graph.mode_condition' : 'graph.mode_expr' }] : []),
@@ -242,7 +255,7 @@ export default function GraphParamField(props: GraphParamFieldProps) {
     <div className={`py-1.5 ${WIDE.has(spec.kind) || (spec.kind === 'condition' && mode === 'expr') ? 'col-span-full' : ''}`} data-testid={`graph-param-row-${nodeId}-${name}`}>
       <div className="mb-1 flex items-center gap-2">
         <span className={`min-w-0 truncate font-medium ${issue ? 'text-destructive-readable' : ''}`} title={name}>{label}</span>
-        {value !== undefined && mode !== 'bound' && (mode === 'literal' || isSeries) && (
+        {value !== undefined && mode !== 'bound' && (mode === 'literal' || differs) && (
           <button type="button" className={TEXT_BUTTON} onClick={props.onReset}>
             {t('graph.reset_default')}
           </button>
@@ -282,7 +295,12 @@ export default function GraphParamField(props: GraphParamFieldProps) {
       )}
 
       {expr !== null && (mode === 'steps' || (mode === 'expr' && isSeries)) && (
-        <SeriesInput nodeId={nodeId} name={name} title={label} unit={unit} mode={mode} value={expr} copies={copies} settings={props.settings}
+        <SeriesInput nodeId={nodeId} name={name} title={label} unit={unit} mode={mode} value={expr} copies={counts.i ?? 1} of={countsCopies ? 'copy' : 'point'} settings={props.settings}
+          checkExpression={props.checkExpression} say={sayValue} onExpression={props.onExpression} onDeclare={props.onDeclare} />
+      )}
+
+      {expr !== null && mode === 'expr' && isGrid && (
+        <GridInput nodeId={nodeId} name={name} title={label} value={expr} counts={counts} settings={props.settings}
           checkExpression={props.checkExpression} say={sayValue} onExpression={props.onExpression} onDeclare={props.onDeclare} />
       )}
 
@@ -291,7 +309,7 @@ export default function GraphParamField(props: GraphParamFieldProps) {
           say={sayer} checkExpression={props.checkExpression} onExpression={props.onExpression} onDeclare={props.onDeclare} />
       )}
 
-      {expr !== null && mode === 'expr' && !isSeries && spec.kind !== 'condition' && (
+      {expr !== null && mode === 'expr' && !differs && spec.kind !== 'condition' && (
         <FormulaInput nodeId={nodeId} name={name} title={label} value={expr} settings={props.settings} result={(now) => sayValue(Number(now))}
           checkExpression={props.checkExpression} onExpression={props.onExpression} onDeclare={props.onDeclare} />
       )}
@@ -302,7 +320,7 @@ export default function GraphParamField(props: GraphParamFieldProps) {
   )
 }
 
-const KNOWN_KINDS = new Set<string>(['float', 'count', 'plane', 'axis', 'selector', 'condition', 'points', 'path', 'series'])
+const KNOWN_KINDS = new Set<string>(['float', 'count', 'samples', 'selector', 'condition', 'text', 'series', 'grid'])
 
 /** Kinds whose editor needs the whole width of the panel. */
-const WIDE = new Set(['points', 'path', 'series'])
+const WIDE = new Set(['points', 'path', 'open_path', 'points3', 'faces', 'series', 'grid'])

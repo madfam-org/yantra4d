@@ -94,6 +94,11 @@ export function bindableParameters(parameters: ManifestParameterLike[] | undefin
   })
 }
 
+/** Manifest parameters whose text can be the lettering of a node. */
+export function textParameters(parameters: ManifestParameterLike[] | undefined): ManifestParameterLike[] {
+  return (parameters ?? []).filter((p) => p.type === 'text')
+}
+
 /**
  * A node param takes an expression or a manifest binding, never both — the
  * engine refuses the pair. Returns one issue per such param.

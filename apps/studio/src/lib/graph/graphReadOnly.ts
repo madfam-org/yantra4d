@@ -21,7 +21,7 @@ import type { GraphDoc, GraphNode, ParamValue } from './graphDocument'
 import { bindingKey } from './graphBindings'
 import type { BindingMap } from './graphBindings'
 import { socketsOf } from './graphLayout'
-import { buildScope, checkExpression, expressionIdentifiers } from './graphExpressions'
+import { buildScope, checkExpression, evaluateAt, expressionIdentifiers } from './graphExpressions'
 import { plainWords } from './graphWords'
 
 export type ParamSource =
@@ -236,9 +236,14 @@ export function valueReader(doc: GraphDoc, bindings: BindingMap, values: Record<
     if (parameterId !== undefined && values[parameterId] !== undefined) return values[parameterId]
     const spec = NODE_TYPES[node.type]?.params?.[param]
     const stored = node.params?.[param] ?? spec?.default
-    const counters = isExpressionValue(stored) ? kindReads(spec?.kind ?? '').filter((name) => expressionIdentifiers(stored.expr).includes(name)) : []
-    if (counters.length > 0) {
-      return Array.from({ length: copiesOf(node, valueOf) }, (_, copy) => resolve(stored, Object.fromEntries(counters.map((c) => [c, copy]))))
+    if (isExpressionValue(stored)) {
+      const read = expressionIdentifiers(stored.expr)
+      const counters = kindReads(spec?.kind ?? '').filter((name) => read.includes(name))
+      if (counters.length > 0) {
+        const places = placesOf(countsOf(node, valueOf), counters)
+        if (checkExpression(stored.expr, declared, scope, derivedIds, places[0]).value === undefined) return undefined
+        return evaluateAt(stored.expr, scope, places).map((v) => (typeof v === 'object' ? undefined : Number(v)))
+      }
     }
     const value = resolve(stored)
     return typeof value === 'boolean' && isExpressionValue(stored) && spec?.kind !== 'condition' ? Number(value) : value
@@ -246,10 +251,35 @@ export function valueReader(doc: GraphDoc, bindings: BindingMap, values: Record<
   return valueOf
 }
 
-/** How many copies a node makes with these values, as the engine counts them. */
-export function copiesOf(node: GraphNode, valueOf: ValueOf): number {
-  const count = Number(valueOf(node, 'count'))
-  return Number.isFinite(count) ? Math.min(Math.max(Math.trunc(count), 1), LIMITS.max_pattern_count) : 1
+/** The settings that say how far each counter of a formula goes. */
+const COUNTED_BY: Record<string, string[]> = { i: ['count', 'around'], j: ['rings'] }
+
+/**
+ * How far each counter goes on a node with these values: `i` over its copies,
+ * the points of its outline or the points of one of its rings, `j` over the
+ * rings. The engine keeps every count within the same limits.
+ */
+export function countsOf(node: GraphNode, valueOf: ValueOf): Record<string, number> {
+  const params = NODE_TYPES[node.type]?.params ?? {}
+  return Object.fromEntries(Object.entries(COUNTED_BY).map(([counter, names]) => {
+    const name = names.find((n) => n in params)
+    const count = name === undefined ? 1 : Number(valueOf(node, name))
+    const [low, high] = name !== undefined && params[name].kind === 'samples' ? [3, LIMITS.max_samples] : [1, LIMITS.max_pattern_count]
+    return [counter, Number.isFinite(count) ? Math.min(Math.max(Math.trunc(count), low), high) : low]
+  }))
+}
+
+/** Places worked out at most: every copy and every point of an outline, and a spread over a skin of rings. */
+const WORKED_OUT = 2000
+
+/** The places a formula is worked out at, as the values of its counters: `i` runs fastest, and both ends are always there. */
+export function placesOf(counts: Record<string, number>, counters: string[]): Array<Record<string, number>> {
+  const most = Math.floor(WORKED_OUT ** (1 / counters.length))
+  const steps = (count: number) => (count <= most
+    ? Array.from({ length: count }, (_, n) => n)
+    : Array.from({ length: most }, (_, n) => Math.round((n * (count - 1)) / (most - 1))))
+  return [...counters].reverse().reduce<Array<Record<string, number>>>(
+    (places, counter) => places.flatMap((place) => steps(counts[counter] ?? 1).map((n) => ({ ...place, [counter]: n }))), [{}])
 }
 
 /** The input a `select` node passes on with the current values, or null when that is unknown. */

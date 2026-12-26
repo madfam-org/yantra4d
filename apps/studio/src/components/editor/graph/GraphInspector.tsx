@@ -8,6 +8,7 @@ import {
   connect,
   connectionRules,
   disconnect,
+  isIdle,
   removeOutput,
   paramNames,
   setNodeParam,
@@ -16,15 +17,17 @@ import {
 import type { GraphDoc, GraphIssue, GraphNode, NodeTypeSpec } from '../../../lib/graph/graphDocument'
 import type { GraphView } from '../../../hooks/editor/useGraphView'
 import { socketsOf } from '../../../lib/graph/graphLayout'
-import { boundParameter, setBinding } from '../../../lib/graph/graphBindings'
+import { boundParameter, setBinding, textParameters } from '../../../lib/graph/graphBindings'
 import type { BindingMap } from '../../../lib/graph/graphBindings'
-import { declareParameter } from '../../../lib/graph/graphExpressions'
+import { declarationFor, declareParameter } from '../../../lib/graph/graphExpressions'
 import type { ExpressionCheck, ManifestParameterLike } from '../../../lib/graph/graphExpressions'
-import { copiesOf } from '../../../lib/graph/graphReadOnly'
+import { countsOf } from '../../../lib/graph/graphReadOnly'
+import { countsCopies } from '../../../lib/graph/graphValidation'
 import type { ValueOf } from '../../../lib/graph/graphReadOnly'
 import { besideSetting, say } from '../../../lib/graph/graphWords'
 import GraphParamField, { TEXT_BUTTON, fieldClass } from './GraphParamField'
 import { NodeIcon, distinctNames } from './nodeWords'
+import RuleOutline from './RuleOutline'
 import type { NodeWords } from './nodeWords'
 
 const ACTION = 'flex min-h-[44px] items-center gap-1.5 rounded-sm font-medium text-primary-readable hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[28px]'
@@ -74,9 +77,7 @@ export default function GraphInspector(props: GraphInspectorProps) {
 
   const declaring = (to: GraphDoc, id: string): GraphDoc => {
     if (to.parameters?.[id] !== undefined || Object.keys(to.parameters ?? {}).length >= LIMITS.max_parameters) return to
-    const fallback = props.manifestParameters.find((p) => p.id === id)?.default
-    const value = typeof fallback === 'number' || typeof fallback === 'boolean' || typeof fallback === 'string' ? fallback : 0
-    return declareParameter(to, id, { default: value })
+    return declareParameter(to, id, declarationFor(props.manifestParameters.find((p) => p.id === id)))
   }
 
   const addPart = () => {
@@ -197,8 +198,9 @@ export default function GraphInspector(props: GraphInspectorProps) {
         <section className={section} aria-label={t('graph.params')}>
           <h4 className="font-medium text-muted-foreground">{t('graph.params')}</h4>
           {props.bindBlockedReason && <p className="text-muted-foreground">{props.bindBlockedReason}</p>}
+          <RuleOutline node={node} valueOf={props.valueOf} />
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-x-4">
-            {paramNames(spec).map((name) => (
+            {paramNames(spec).filter((name) => !isIdle(node, name) || issues.some((i) => i.param === name)).map((name) => (
               <GraphParamField
                 key={name}
                 nodeId={node.id}
@@ -208,14 +210,15 @@ export default function GraphInspector(props: GraphInspectorProps) {
                 spec={spec.params[name]}
                 value={node.params?.[name]}
                 boundTo={boundParameter(bindings, node.id, name)}
-                bindable={props.bindable}
+                bindable={spec.params[name].kind === 'text' ? textParameters(props.manifestParameters) : props.bindable}
                 bindBlockedReason={props.bindBlockedReason}
                 checkExpression={props.checkExpression}
                 settings={props.manifestParameters}
                 parameters={doc.parameters}
                 derived={doc.derived}
                 sayer={words.say}
-                copies={copiesOf(node, props.valueOf)}
+                counts={countsOf(node, props.valueOf)}
+                countsCopies={countsCopies(node.type)}
                 sayValue={(value) => words.value(node.type, name, value)}
                 issue={issues.find((i) => i.param === name)}
                 onLiteral={(value) => props.onDocChange(setNodeParam(doc, node.id, name, value))}

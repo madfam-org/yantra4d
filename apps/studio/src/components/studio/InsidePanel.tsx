@@ -8,10 +8,12 @@ import type { GraphView } from '../../hooks/editor/useGraphView'
 import GraphViewBar, { needsViewBar } from '../editor/graph/GraphViewBar'
 import GraphViewCanvas from '../editor/graph/GraphViewCanvas'
 import OutlineDrawing from '../editor/graph/OutlineDrawing'
+import RuleOutline from '../editor/graph/RuleOutline'
 import { focusSoon } from '../editor/graph/flowSettings'
 import { NodeIcon, distinctNames, useNodeWords } from '../editor/graph/nodeWords'
 import type { NodeWords } from '../editor/graph/nodeWords'
-import { NODE_TYPES, consumersOf } from '../../lib/graph/graphDocument'
+import { NODE_TYPES, consumersOf, isIdle, kindReads } from '../../lib/graph/graphDocument'
+import { countsCopies } from '../../lib/graph/graphValidation'
 import type { GraphDoc, GraphNode } from '../../lib/graph/graphDocument'
 import type { BindingMap } from '../../lib/graph/graphBindings'
 import { expressionIdentifiers } from '../../lib/graph/graphExpressions'
@@ -440,9 +442,10 @@ function NodeDetails(props: NodeDetailsProps) {
       {rows.length > 0 && (
         <div>
           <h4 className="font-medium text-muted-foreground">{t('inside.parameters')}</h4>
+          <RuleOutline node={node} valueOf={valueOf} />
           <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4">
-            {rows.map((row) => (
-              <ParamLine key={row.name} row={row} label={words.paramName(node.type, row.name)}
+            {rows.filter((row) => !isIdle(node, row.name)).map((row) => (
+              <ParamLine key={row.name} row={row} label={words.paramName(node.type, row.name)} type={node.type}
                 kind={NODE_TYPES[node.type]?.params?.[row.name]?.kind} now={valueOf(node, row.name)}
                 value={words.value(node.type, row.name, valueOf(node, row.name))} formula={row.source.kind === 'expression' ? words.say.formula(row.source.expr) : null} labelOf={labelOf} activeParamId={activeParamId} />
             ))}
@@ -496,6 +499,7 @@ function NodeLinks({ ids, nameOf, onSelect }: { ids: string[]; nameOf: (id: stri
 interface ParamLineProps {
   row: ParamRow
   label: string
+  type: string
   kind: string | undefined
   /** Its value with the visitor's settings, and that value in words. */
   now: unknown
@@ -507,19 +511,21 @@ interface ParamLineProps {
 }
 
 /** One setting: its value now, then the sliders it comes from and the formula that works it out. */
-function ParamLine({ row, label, kind, now, value, formula, labelOf, activeParamId }: ParamLineProps) {
+function ParamLine({ row, label, type, kind, now, value, formula, labelOf, activeParamId }: ParamLineProps) {
   const { t } = useLanguage()
   const { source } = row
   const active = activeParamId !== null && (
     (source.kind === 'bound' && source.parameterId === activeParamId)
     || (source.kind === 'expression' && source.reads.includes(activeParamId))
   )
-  const outline = kind === 'points' || kind === 'path'
+  const outline = kind === 'points' || kind === 'path' || kind === 'open_path'
   const pieces = outline ? piecesFrom(now) : null
   // The list of values already says how far each copy goes when the step is a plain number.
   const steps = kind === 'series' && source.kind === 'expression' ? readSteps(source.expr) : null
   const evident = steps !== null && Number.isFinite(Number(steps.step)) && Number.isFinite(Number(steps.first))
-  const counts = kind === 'series' && source.kind === 'expression' && expressionIdentifiers(source.expr).includes('i')
+  const read = source.kind === 'expression' ? expressionIdentifiers(source.expr) : []
+  const counts = kindReads(kind ?? '').some((counter) => read.includes(counter))
+  const counted = kind === 'grid' ? 'inside.grid_ij' : countsCopies(type) ? 'inside.series_i' : 'inside.series_i_point'
   const plain = source.kind === 'expression' && source.reads.length === 1 && source.expr.trim() === source.reads[0]
   return (
     <div className="contents" data-testid={`inside-param-${row.name}`} data-source={source.kind} data-active={active ? 'true' : 'false'}>
@@ -532,9 +538,9 @@ function ParamLine({ row, label, kind, now, value, formula, labelOf, activeParam
           {source.kind === 'literal' && t('inside.source_literal')}
           {source.kind === 'default' && t('inside.source_default')}
         </span>
-        {pieces && <span className="mb-1 mt-0.5 block max-w-[20rem]"><OutlineDrawing pieces={pieces} label={`${label}: ${value}`} /></span>}
+        {pieces && <span className="mb-1 mt-0.5 block max-w-[20rem]"><OutlineDrawing pieces={pieces} open={kind === 'open_path'} label={`${label}: ${value}`} /></span>}
         {source.kind === 'expression' && formula && !plain && !outline && !evident && formula !== value && (
-          <span className="block text-muted-foreground" title={source.expr}>{formula}{counts && <> · {t('inside.series_i')}</>}</span>
+          <span className="block text-muted-foreground" title={source.expr}>{formula}{counts && <> · {t(counted)}</>}</span>
         )}
       </dd>
     </div>

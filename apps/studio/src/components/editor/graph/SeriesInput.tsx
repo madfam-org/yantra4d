@@ -18,8 +18,10 @@ interface SeriesInputProps {
   unit: string
   mode: 'steps' | 'expr'
   value: string
-  /** How many copies the node makes with the standard settings. */
+  /** How many copies the node makes, or points it places, with the standard settings. */
   copies: number
+  /** What `i` counts here. */
+  of?: 'copy' | 'point'
   settings: ManifestParameterLike[]
   checkExpression: (expr: string, also?: Record<string, number>) => ExpressionCheck
   /** One copy's value in words. */
@@ -32,12 +34,13 @@ interface SeriesInputProps {
 const LISTED = 4
 
 /**
- * A value that differs from copy to copy, as a start and a step or as a
- * formula of `i`, and what every copy gets with the standard settings.
+ * A value that differs from copy to copy or from point to point, as a start and
+ * a step or as a formula of `i`, and what each gets with the standard settings.
  */
 export default function SeriesInput(props: SeriesInputProps) {
-  const { nodeId, name, title, unit, mode, value, copies, settings, checkExpression, say, onExpression, onDeclare } = props
+  const { nodeId, name, title, unit, mode, value, copies, of = 'copy', settings, checkExpression, say, onExpression, onDeclare } = props
   const { t } = useLanguage()
+  const words = (key: string) => (of === 'point' ? `${key}_point` : key)
   const [steps, setSteps] = useState<Steps>(() => readSteps(value) ?? { first: '0', step: '10' })
   const [seen, setSeen] = useState(value)
   if (seen !== value) {
@@ -59,25 +62,25 @@ export default function SeriesInput(props: SeriesInputProps) {
       {mode === 'steps' ? (
         <>
           <div className={row}>
-            <span className={label} aria-hidden="true">{t('graph.series_first')}</span>
-            <NumberOrFormulaInput label={`${title}: ${t('graph.series_first')}`} unit={unit} value={steps.first} onText={(first) => change({ ...steps, first })} />
+            <span className={label} aria-hidden="true">{t(words('graph.series_first'))}</span>
+            <NumberOrFormulaInput label={`${title}: ${t(words('graph.series_first'))}`} unit={unit} value={steps.first} onText={(first) => change({ ...steps, first })} />
           </div>
           <div className={row}>
-            <span className={label} aria-hidden="true">{t('graph.series_step')}</span>
-            <NumberOrFormulaInput label={`${title}: ${t('graph.series_step')}`} unit={unit} value={steps.step} onText={(step) => change({ ...steps, step })} />
+            <span className={label} aria-hidden="true">{t(words('graph.series_step'))}</span>
+            <NumberOrFormulaInput label={`${title}: ${t(words('graph.series_step'))}`} unit={unit} value={steps.step} onText={(step) => change({ ...steps, step })} />
           </div>
         </>
       ) : (
         <>
-          <p className="text-pretty text-xs text-muted-foreground">{t('graph.series_i')}</p>
+          <p className="text-pretty text-xs text-muted-foreground">{t(words('graph.series_i'))}</p>
           <FormulaInput nodeId={nodeId} name={name} title={title} value={value} settings={settings} extra={['i']}
             checkExpression={(expr) => checkExpression(expr, { i: 0 })}
-            result={(first) => t('graph.series_result', { value: say(Number(first)) })}
+            result={(first) => t(words('graph.series_result'), { value: say(Number(first)) })}
             onExpression={onExpression} onDeclare={onDeclare} />
         </>
       )}
       <table className="w-full text-xs" data-testid={`graph-series-copies-${nodeId}-${name}`}>
-        <caption className="pb-0.5 text-left text-muted-foreground">{t(copies === 1 ? 'graph.series_copies_one' : 'graph.series_copies', { count: copies })}</caption>
+        <caption className="pb-0.5 text-left text-muted-foreground">{t(copies === 1 ? 'graph.series_copies_one' : words('graph.series_copies'), { count: copies })}</caption>
         <tbody>
           {shown.map((i, index) => {
             const { value: result } = checkExpression(value, { i })
@@ -85,7 +88,7 @@ export default function SeriesInput(props: SeriesInputProps) {
             return (
               <tr key={i} className={gap ? 'border-t border-dashed border-border' : ''}>
                 <th scope="row" className="py-0.5 text-left font-normal">
-                  {t('graph.series_copy', { n: i + 1 })}
+                  {t(words('graph.series_copy'), { n: i + 1 })}
                   {mode === 'expr' && <span className="ml-1.5 font-mono text-muted-foreground">i = {i}</span>}
                 </th>
                 <td className="py-0.5 text-right tabular-nums">{result === undefined ? '–' : say(Number(result))}</td>

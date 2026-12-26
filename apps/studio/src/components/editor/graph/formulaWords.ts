@@ -72,14 +72,16 @@ export function formulaSayer({ doc, settings }: FormulaSource, t: Translate, lan
   const sayTree = (tree: FormulaTree, depth: number): string => sayFormula(tree, {
     nameOf: (id) => {
       const setting = settingBehind(id)
-      if (setting !== null) return labelOf(setting) ?? setting
+      const called = setting === null ? null : labelOf(setting) ?? setting
+      if (doc?.parameters?.[id]?.measure !== undefined) return t('graph.say.letters', { of: called ?? plainWords(id) })
+      if (called !== null) return called
       const expr = PIECE.test(id) && depth < DEEPEST ? derived.get(id) : undefined
       const inner = expr === undefined ? null : readFormula(expr)
       if (inner) {
         const said = sayTree(inner, depth + 1)
         if (said.length <= SAID_IN_FULL) return inner.op === 'name' || inner.op === 'number' || inner.op === 'call' || inner.op === 'group' ? said : `(${said})`
       }
-      return id === 'i' ? 'i' : plainWords(id)
+      return id.length === 1 ? id : plainWords(id)
     },
     optionOf,
     number,

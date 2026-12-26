@@ -50,6 +50,8 @@ function wordsFor(id: string, ...keys: string[]): SaidValue {
 }
 
 export const typeWords = (type: string): SaidValue => wordsFor(type, `graph.type.${type}`)
+/** One of the words a setting chooses from. */
+export const choiceWords = (kind: string, choice: string): SaidValue => wordsFor(choice, `graph.choice.${kind}.${choice}`)
 export const kindWords = (kind: string): SaidValue => wordsFor(kind, `graph.kind.${kind}`)
 export const socketWords = (type: string, socket: string): SaidValue =>
   wordsFor(socket, `graph.socket.${type}.${socket}`, `graph.socket.${socket}`)

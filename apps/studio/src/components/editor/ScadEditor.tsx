@@ -85,6 +85,8 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
   const [aiOpen, setAiOpen] = useState(false)
   const [showNewFileDialog, setShowNewFileDialog] = useState(false)
   const [newFileName, setNewFileName] = useState('')
+  const fileButtons = useRef(new Map<string, HTMLDivElement>())
+  const tabButtons = useRef(new Map<string, HTMLButtonElement>())
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
   const monacoRef = useRef<Parameters<OnMount>[1] | null>(null)
 
@@ -178,14 +180,27 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
     }
   }, [slug, openTabs])
 
-  const closeTab = useCallback((path: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation()
-    setOpenTabs(prev => prev.filter(t => t.path !== path))
-    if (activeTab === path) {
-      const remaining = openTabs.filter(t => t.path !== path)
-      setActiveTab(remaining.length > 0 ? remaining[remaining.length - 1].path : null)
+  const closeTab = useCallback((path: string, restoreFocus = false) => {
+    const remaining = openTabs.filter(tab => tab.path !== path)
+    const selected = activeTab === path ? remaining[remaining.length - 1]?.path ?? null : activeTab
+    setOpenTabs(prev => prev.filter(tab => tab.path !== path))
+    setActiveTab(selected)
+    if (restoreFocus) {
+      const next = selected ? tabButtons.current.get(selected) : fileButtons.current.get(path)
+      next?.focus()
     }
   }, [activeTab, openTabs])
+
+  const onTabKey = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const { key } = event
+    const count = openTabs.length
+    const target = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1 }[key]
+    if (target === undefined) return
+    event.preventDefault()
+    const path = openTabs[target].path
+    setActiveTab(path)
+    tabButtons.current.get(path)?.focus()
+  }
 
   const handleContentChange: OnChange = useCallback((value) => {
     if (!activeTab) return
@@ -363,9 +378,17 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
             {files.map(f => (
               <li key={f.path} role="option" aria-selected={activeTab === f.path}>
                 <div
+                  ref={(element) => {
+                    if (element) fileButtons.current.set(f.path, element)
+                    else fileButtons.current.delete(f.path)
+                  }}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e: React.KeyboardEvent<HTMLDivElement>) => e.key === 'Enter' && openFile(f.path)}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return
+                    event.preventDefault()
+                    openFile(f.path)
+                  }}
                   className={`w-full text-left px-3 py-1 min-h-[44px] md:min-h-0 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none flex items-center gap-1.5 group cursor-pointer ${activeTab === f.path ? 'bg-muted font-medium' : ''}`}
                   onClick={() => openFile(f.path)}
                 >
@@ -390,27 +413,34 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
       {/* Tabs */}
       {openTabs.length > 0 && (
         <div className="flex-none flex items-center border-b border-border overflow-x-auto" role="tablist">
-          {openTabs.map(tab => (
-            <button
-              key={tab.path}
-              type="button"
-              role="tab"
-              aria-selected={tab.path === activeTab}
-              className={`flex items-center gap-1 px-3 py-1.5 text-xs border-r border-border whitespace-nowrap ${tab.path === activeTab ? 'bg-background text-foreground' : 'bg-muted/50 text-muted-foreground hover:bg-muted'
-                }`}
-              onClick={() => setActiveTab(tab.path)}
-            >
-              {tab.dirty && <span className="w-1.5 h-1.5 rounded-full bg-primary" title={t('editor.unsaved')} />}
-              {tab.path.split('/').pop()}
+          {openTabs.map((tab, index) => (
+            <div key={tab.path} role="presentation"
+              className={`flex shrink-0 items-stretch border-r border-border ${tab.path === activeTab ? 'bg-background text-foreground' : 'bg-muted/50 text-muted-foreground hover:bg-muted'}`}>
+              <button
+                ref={(element) => {
+                  if (element) tabButtons.current.set(tab.path, element)
+                  else tabButtons.current.delete(tab.path)
+                }}
+                type="button"
+                role="tab"
+                aria-selected={tab.path === activeTab}
+                tabIndex={tab.path === activeTab ? 0 : -1}
+                className="flex min-h-11 items-center gap-1 pl-3 pr-1 text-xs whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-8"
+                onClick={() => setActiveTab(tab.path)}
+                onKeyDown={(event) => onTabKey(event, index)}
+              >
+                {tab.dirty && <span className="size-1.5 rounded-full bg-primary" title={t('editor.unsaved')} />}
+                {tab.path.split('/').pop()}
+              </button>
               <button
                 type="button"
-                className="ml-1 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-foreground"
-                onClick={(e: React.MouseEvent<HTMLButtonElement>) => closeTab(tab.path, e)}
+                className="flex size-11 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:size-8"
+                onClick={() => closeTab(tab.path, true)}
+                aria-label={t('editor.close_file', { path: tab.path })}
               >
-                <X className="h-3 w-3" />
-                <span className="sr-only">{t('editor.close_file', { path: tab.path })}</span>
+                <X className="size-3" aria-hidden="true" />
               </button>
-            </button>
+            </div>
           ))}
           {saving && <Loader2 className="h-3 w-3 animate-spin ml-2 text-muted-foreground" />}
         </div>

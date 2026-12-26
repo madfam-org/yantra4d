@@ -107,7 +107,7 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
             <div key={id} className="py-0.5" data-testid={`graph-declared-${id}`}>
               <div className="flex items-center gap-1.5">
                 <span className="font-mono">{id}</span>
-                <span className="text-muted-foreground">= {id in scope ? String(scope[id]) : '—'}</span>
+                <span className="text-muted-foreground">= {id in scope ? String(scope[id]) : '—'}{decl.measure !== undefined && ` · ${t('graph.counts_letters')}`}</span>
                 <button
                   type="button"
                   className={`ml-auto ${iconButton}`}

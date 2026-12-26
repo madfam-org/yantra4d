@@ -12,6 +12,7 @@ vi.mock('../../../contexts/system/LanguageProvider', () => {
 import catalog from '../../../config/graph-node-catalog.json'
 import { checkExpression } from '../../../lib/graph/graphExpressions'
 import GraphParamField from './GraphParamField'
+import RuleOutline from './RuleOutline'
 
 const SETTINGS = [
   { id: 'size', type: 'slider', default: 12, label: 'Size' },
@@ -44,7 +45,7 @@ const show = (props) => {
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
 describe('a value for each copy', () => {
-  const X = { type: 'repeat', name: 'x', copies: 6 }
+  const X = { type: 'repeat', name: 'x', counts: { i: 6 } }
 
   it('starts as a first copy and a step, and lists what every copy gets', () => {
     show({ ...X, start: undefined })
@@ -188,5 +189,65 @@ describe('which edges and faces', () => {
   it('names faces by where they look', () => {
     show({ type: 'fillet', name: 'faces', start: '|Z' })
     expect(screen.getByText('faces facing along Z')).toBeInTheDocument()
+  })
+})
+
+describe('the corners and faces of a solid', () => {
+  const tetrahedron = [[0, 0, 0], [10, 0, 0], [0, 10, 0], [0, 0, 10]]
+  const faces = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]
+
+  it('adds and removes corners only at the end so existing face numbers stay stable', () => {
+    const { written } = show({ type: 'polyhedron', name: 'points', start: tetrahedron })
+    expect(screen.queryByRole('button', { name: /Remove corner/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add corner' }))
+    type('corner 5 Y', 'size / 2')
+    expect(written()).toEqual([...tetrahedron, [0, { expr: 'size / 2' }, 0]])
+    fireEvent.click(screen.getByRole('button', { name: 'Remove corner 5' }))
+    expect(written()).toEqual(tetrahedron)
+  })
+
+  it('shows one-based corner numbers and stores zero-based face indices', () => {
+    const { written } = show({ type: 'polyhedron', name: 'faces', start: faces })
+    const label = 'Corners of face 1'
+    const field = screen.getByLabelText(label)
+    expect(field).toHaveValue('1, 3, 2')
+    type(label, '3; 2; 1; ')
+    fireEvent.blur(field)
+    expect(written()).toEqual([[2, 1, 0], ...faces.slice(1)])
+    expect(field).toHaveValue('3, 2, 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Add face' }))
+    expect(written().at(-1)).toEqual([0, 1, 2])
+  })
+
+  it.each(['0,2,3', 'one,2,3', '1,2,9007199254740993'])('never writes malformed corner numbers (%s)', text => {
+    const { spy } = show({ type: 'polyhedron', name: 'faces', start: faces })
+    const field = screen.getByLabelText('Corners of face 1')
+    fireEvent.change(field, { target: { value: text } })
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.blur(field)
+    expect(spy).not.toHaveBeenCalled()
+    expect(field).toHaveValue('1, 3, 2')
+  })
+})
+
+describe('sampled profiles and skins', () => {
+  it('shows independent around-ring and ring-to-ring values for a skin formula', () => {
+    show({ type: 'skin', name: 'x', start: { expr: '2 * i + 10 * j' }, counts: { i: 5, j: 3 } })
+    const rows = within(screen.getByTestId('graph-grid-n-x')).getAllByRole('row')
+    expect(rows[2]).toHaveTextContent('i = 4, j = 0')
+    expect(rows[2].querySelector('td')).toHaveTextContent('8')
+    expect(rows.at(-1)).toHaveTextContent('i = 0, j = 2')
+    expect(rows.at(-1).querySelector('td')).toHaveTextContent('20')
+  })
+
+  it('draws a sampled profile only when the coordinates agree', () => {
+    const node = { type: 'profile_series', id: 'outline' }
+    const params = { count: 3, x: [0, 10, 5], y: [0, 0, 5] }
+    const valueOf = (_, name) => params[name]
+    const { rerender } = render(<RuleOutline node={node} valueOf={valueOf} />)
+    expect(screen.getByRole('img', { name: en['graph.rule_drawing'] })).toBeInTheDocument()
+    params.y = [0, 0]
+    rerender(<RuleOutline node={node} valueOf={valueOf} />)
+    expect(screen.queryByRole('img')).toBeNull()
   })
 })

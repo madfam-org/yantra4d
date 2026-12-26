@@ -10,24 +10,24 @@
 import {
   AXES,
   LIMITS,
+  LONG_PIECES,
   NODE_TYPES,
-  PLANES,
   PLANE_AXES,
   dependenciesOf,
   findCycles,
   formulasIn,
   graphIssue,
   isExpressionValue,
+  kindChoices,
   kindReads,
   stackRefusal,
   wholeValueExpressible,
 } from './graphDocument'
 import type { ConnectionRefusal, GraphDoc, GraphIssue, GraphNode, ParamKind, ParamSpec } from './graphDocument'
-import { buildScope, checkExpression, expressionIdentifiers, requiredVersion, versionAtLeast11 } from './graphExpressions'
-import type { ExpressionCheck } from './graphExpressions'
-import { choicesMade, copiesOf, upstreamOf, valueReader } from './graphReadOnly'
+import { buildScope, checkExpression, evaluateAt, expressionIdentifiers, requiredVersion, textProblem, versionAtLeast11 } from './graphExpressions'
+import { choicesMade, countsOf, placesOf, upstreamOf, valueReader } from './graphReadOnly'
 import type { ValueOf } from './graphReadOnly'
-import { kindWords, paramWords, socketWords, typeWords } from './graphWords'
+import { choiceWords, kindWords, paramWords, socketWords, typeWords } from './graphWords'
 import type { Said, SaidValue } from './graphWords'
 
 const ID_RE = /^[A-Za-z][A-Za-z0-9_]*$/
@@ -45,7 +45,8 @@ const KEYWORDS = new Set((
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const isCoordinate = (value: unknown) => isNumber(value) || isExpressionValue(value)
-const isPair = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isCoordinate)
+const isPlace = (value: unknown, size: number) => Array.isArray(value) && value.length === size && value.every(isCoordinate)
+const isPair = (value: unknown) => isPlace(value, 2)
 
 /**
  * Check one literal value against its param kind — the same checks the
@@ -53,56 +54,80 @@ const isPair = (value: unknown) => Array.isArray(value) && value.length === 2 &&
  * wrong, or null. Unknown kinds are the engine's business, not ours.
  */
 export function literalProblem(kind: ParamKind, value: unknown): Said | null {
-  const oneOf = (choices: string[]): Said | null =>
-    choices.includes(value as string) ? null : { key: 'graph.wrong.one_of', values: { choices: choices.map((c) => c.toUpperCase()) } }
+  /** A list with so many entries, each of them right; `entry` says which one is not. */
+  const list = (low: number, high: number, right: (entry: unknown, index: number) => boolean, size: string, entry: string): Said | null => {
+    if (!Array.isArray(value) || value.length < low || value.length > high) return { key: size, values: { low, high } }
+    const bad = value.findIndex((v, index) => !right(v, index))
+    return bad < 0 ? null : { key: entry, values: { n: bad + 1 } }
+  }
+  const most = LIMITS.max_polyline_points
   switch (kind) {
     case 'float':
-    case 'series': return isNumber(value) ? null : { key: 'graph.wrong.number' }
-    case 'count': {
+    case 'series':
+    case 'grid': return isNumber(value) ? null : { key: 'graph.wrong.number' }
+    case 'count':
+    case 'samples': {
       if (!Number.isInteger(value)) return { key: 'graph.wrong.whole' }
-      const high = LIMITS.max_pattern_count
-      return (value as number) >= 1 && (value as number) <= high ? null : { key: 'graph.wrong.between', values: { low: 1, high } }
+      const [low, high] = kind === 'count' ? [1, LIMITS.max_pattern_count] : [3, LIMITS.max_samples]
+      return (value as number) >= low && (value as number) <= high ? null : { key: 'graph.wrong.between', values: { low, high } }
     }
     case 'selector':
       if (typeof value !== 'string') return { key: 'graph.wrong.selector' }
       if (value.length > MAX_SELECTOR) return { key: 'graph.wrong.selector_long', values: { max: MAX_SELECTOR } }
       return SELECTOR_RE.test(value) ? null : { key: 'graph.wrong.selector' }
-    case 'axis': return oneOf(AXES)
-    case 'plane': return oneOf(PLANES)
     case 'condition': return typeof value === 'boolean' ? null : { key: 'graph.wrong.condition' }
-    case 'points': {
-      const high = LIMITS.max_polyline_points
-      if (!Array.isArray(value) || value.length < 3 || value.length > high) return { key: 'graph.wrong.points', values: { low: 3, high } }
-      const bad = value.findIndex((point) => !isPair(point))
-      return bad < 0 ? null : { key: 'graph.wrong.point', values: { n: bad + 1 } }
+    case 'text': return textProblem(value)
+    case 'point': return isPlace(value, 3) ? null : { key: 'graph.wrong.place' }
+    case 'points': return list(3, most, isPair, 'graph.wrong.points', 'graph.wrong.point')
+    case 'points3': return list(3, most, (point) => isPlace(point, 3), 'graph.wrong.points', 'graph.wrong.point3')
+    case 'path': return list(2, most, isPiece, 'graph.wrong.pieces', 'graph.wrong.piece')
+    case 'open_path':
+      if (Array.isArray(value) && isPiece(value[0]) && Object.keys(value[0] as object).length > 1) return { key: 'graph.wrong.start' }
+      return list(2, most, isPiece, 'graph.wrong.pieces', 'graph.wrong.piece')
+    case 'faces': return list(4, LIMITS.max_faces, isFace, 'graph.wrong.faces', 'graph.wrong.face')
+    default: {
+      // An axis, a plane, a font and the like: one of the words the catalog lists.
+      const choices = kindChoices(kind)
+      if (!choices || choices.includes(value as string)) return null
+      const said = kind === 'axis' || kind === 'plane' ? choices.map((c) => c.toUpperCase()) : choices.map((c) => choiceWords(kind, c))
+      return { key: 'graph.wrong.one_of', values: { choices: said } }
     }
-    case 'path': {
-      const high = LIMITS.max_polyline_points
-      if (!Array.isArray(value) || value.length < 2 || value.length > high) return { key: 'graph.wrong.pieces', values: { low: 2, high } }
-      const bad = value.findIndex((piece) => !isPiece(piece))
-      return bad < 0 ? null : { key: 'graph.wrong.piece', values: { n: bad + 1 } }
-    }
-    default: return null
   }
 }
 
-/** A piece of a path: a straight line `{to}`, or an arc `{via, to}`. */
+/** A face of a solid: three or more different corners, by their numbers. */
+const isFace = (face: unknown) => Array.isArray(face) && face.length >= 3 && face.length <= LIMITS.max_polyline_points
+  && face.every((n) => Number.isInteger(n) && n >= 0) && new Set(face).size === face.length
+
+/**
+ * A piece of a path: a straight line `{to}`, an arc `{via, to}`, a smooth curve
+ * `{through, to}`, or a piece of an ellipse `{centre, radii, to}`.
+ */
 function isPiece(piece: unknown): boolean {
   if (!isObject(piece) || !isPair(piece.to)) return false
-  const keys = Object.keys(piece)
-  return keys.length === 1 || (keys.length === 2 && isPair(piece.via))
+  const { via, through, centre, radii } = piece
+  switch (Object.keys(piece).filter((key) => key !== 'to').sort().join()) {
+    case '': return true
+    case 'via': return isPair(via)
+    case 'through': return LONG_PIECES && Array.isArray(through) && through.length >= 1 && through.length <= LIMITS.max_polyline_points && through.every(isPair)
+    case 'centre,radii': return LONG_PIECES && isPair(centre) && isPair(radii)
+    default: return false
+  }
 }
 
-/** What to call the place of a value: "Width", "Points, point 3 Y", "Pieces, piece 2 end X". */
+/** What the parts of a piece are called where one of their numbers is meant. */
+const PIECE_PLACES: Record<string, string> = { via: 'graph.piece_through', through: 'graph.piece_curve', centre: 'graph.piece_centre', radii: 'graph.piece_radius' }
+
+/** What to call the place of a value: "Width", "Points, point 3 Y", "Pieces, piece 2 end X", "Corner of the box, Z". */
 function placeWords(type: string, param: string, at: Array<string | number>): SaidValue {
   const name = paramWords(type, param)
   if (at.length === 0) return name
-  const [index, key, inner] = at
-  const n = Number(index) + 1
-  const axis = Number(at[at.length - 1]) === 0 ? 'X' : 'Y'
-  const place: Said = inner === undefined
+  const axis = 'XYZ'[Number(at[at.length - 1])]
+  if (at.length === 1) return { key: 'graph.issue.inside', values: { name, place: axis } }
+  const n = Number(at[0]) + 1
+  const place: Said = at.length === 2
     ? { key: 'graph.point_coordinate', values: { n, axis } }
-    : { key: key === 'via' ? 'graph.piece_through' : 'graph.piece_to', values: { n, axis } }
+    : { key: PIECE_PLACES[at[1]] ?? 'graph.piece_to', values: { n, axis, ...(at.length === 4 ? { point: Number(at[2]) + 1 } : {}) } }
   return { key: 'graph.issue.inside', values: { name, place } }
 }
 
@@ -285,19 +310,20 @@ function formulaIssues(g: Partial<GraphDoc>, byId: Map<string, GraphNode>): Grap
   for (const node of byId.values()) {
     for (const [param, value] of Object.entries(node.params ?? {})) {
       const def = NODE_TYPES[node.type].params[param]
-      if (def?.expr !== true || valueProblem(def, value)) continue
+      if (!def || valueProblem(def, value)) continue
       for (const { expr, at } of formulasIn(value)) {
         for (const id of expressionIdentifiers(expr)) read.add(id)
+        // Every copy, or every point: a formula may be fine for the first and not for the last.
         const reads = kindReads(def.kind)
-        const check = (also: Record<string, number>) => checkExpression(expr, declared, scope, derivedIds, also)
-        const problem = formulaProblem(check, reads, def.kind, built.has(node.id), copiesOf(node, valueOf))
+        const places = reads.length > 0 ? placesOf(countsOf(node, valueOf), reads) : [{}]
+        const problem = formulaProblem(expr, { declared, scope, derivedIds }, def.kind, built.has(node.id), places, countsCopies(node.type))
         if (problem) {
           const where = placeWords(node.type, param, at)
           issues.push(graphIssue({ key: 'graph.issue.at', values: { where, problem } }, { nodeId: node.id, param, ...(at.length > 0 ? { at } : {}) }))
         }
       }
-      if (def.kind === 'path' && built.has(node.id)) {
-        const problem = flatArc(valueOf(node, param))
+      if (built.has(node.id)) {
+        const problem = shapeProblem(def.kind, () => valueOf(node, param), () => valueOf(node, 'points'))
         if (problem) issues.push(graphIssue({ key: 'graph.issue.at', values: { where: paramWords(node.type, param), problem } }, { nodeId: node.id, param }))
       }
     }
@@ -313,19 +339,30 @@ function formulaIssues(g: Partial<GraphDoc>, byId: Map<string, GraphNode>): Grap
 /**
  * Why a formula cannot stand where it is, or null. How it is written always
  * matters; what it gives matters only on a node these settings build, because
- * the engine works out nothing else. A `series` is tried for every copy.
+ * the engine works out nothing else. `places` is where it is tried.
  */
 function formulaProblem(
-  check: (also: Record<string, number>) => ExpressionCheck, reads: string[], kind: ParamKind, built: boolean, copies: number,
+  expr: string,
+  { declared, scope, derivedIds }: { declared: NonNullable<GraphDoc['parameters']>; scope: Record<string, number | boolean>; derivedIds: Set<string> },
+  kind: ParamKind, built: boolean, places: Array<Record<string, number>>, copies: boolean,
 ): Said | null {
-  for (let copy = 0; copy < (reads.length > 0 ? copies : 1); copy += 1) {
-    const { value, problem, waits, readable } = check(Object.fromEntries(reads.map((name) => [name, copy])))
-    if (problem && !readable) return problem
-    if (!built || waits) return null
-    const wrong = problem ?? (kind === 'condition' || Number.isFinite(Number(value)) ? null : { key: 'graph.wrong.not_finite' })
-    if (wrong) return reads.length > 0 ? { key: 'graph.wrong.copy', values: { n: copy + 1, problem: wrong } } : wrong
-  }
-  return null
+  const { problem, waits, readable } = checkExpression(expr, declared, scope, derivedIds, places[0])
+  if (problem && !readable) return problem
+  if (!built || waits) return null
+  const given = evaluateAt(expr, scope, places)
+  const at = given.findIndex((value) => typeof value === 'object' || (kind !== 'condition' && !Number.isFinite(Number(value))))
+  if (at < 0) return null
+  const value = given[at]
+  const wrong: Said = typeof value === 'object' ? value : { key: 'graph.wrong.not_finite' }
+  const { i, j } = places[at]
+  if (i === undefined) return wrong
+  if (j !== undefined) return { key: 'graph.wrong.ring_point', values: { ring: j + 1, n: i + 1, problem: wrong } }
+  return { key: copies ? 'graph.wrong.copy' : 'graph.wrong.at_point', values: { n: i + 1, problem: wrong } }
+}
+
+/** Whether `i` counts copies of a solid on this type of node, and not the points of an outline. */
+export function countsCopies(type: string): boolean {
+  return NODE_TYPES[type]?.params.count?.kind !== 'samples'
 }
 
 /**
@@ -339,10 +376,18 @@ function builtNodes(doc: GraphDoc, valueOf: ValueOf): Set<string> {
   return upstreamOf(choicesMade(doc.nodes, valueOf), Object.values(doc.outputs))
 }
 
+/** What the kernel cannot make of a list whose every number is fine by itself. */
+function shapeProblem(kind: ParamKind, value: () => unknown, points: () => unknown): Said | null {
+  if (kind === 'faces') return strayFace(value(), points())
+  if (kind !== 'path' && kind !== 'open_path') return null
+  const pieces = value()
+  return flatArc(pieces) ?? offEllipse(pieces)
+}
+
 /** An arc needs three points that are not in one line; the kernel cannot draw it otherwise. */
 function flatArc(pieces: unknown): Said | null {
   if (!Array.isArray(pieces)) return null
-  const points = pieces.map((p) => (isObject(p) ? { via: p.via as number[] | undefined, to: p.to as number[] } : { via: undefined, to: [] }))
+  const points = pieces.map((p) => (isObject(p) && Array.isArray(p.to) ? { via: p.via as number[] | undefined, to: p.to as number[] } : { via: undefined, to: [] }))
   for (const [index, { via, to }] of points.entries()) {
     const from = points[(index + points.length - 1) % points.length].to
     if (!via || ![...from, ...via, ...to].every(isNumber)) continue
@@ -350,6 +395,30 @@ function flatArc(pieces: unknown): Said | null {
     if (Math.abs(ax * by - ay * bx) < 1e-9 * Math.max(1, Math.hypot(ax, ay) * Math.hypot(bx, by))) {
       return { key: 'graph.wrong.flat_arc', values: { n: index + 1 } }
     }
+  }
+  return null
+}
+
+/** A piece of an ellipse has to start and end on that ellipse; the engine cannot draw it otherwise. */
+function offEllipse(pieces: unknown): Said | null {
+  if (!Array.isArray(pieces)) return null
+  for (const [index, piece] of pieces.entries()) {
+    const from = (pieces[(index + pieces.length - 1) % pieces.length] as { to?: unknown })?.to
+    const { centre, radii, to } = (piece ?? {}) as Record<string, unknown>
+    if (!centre || ![centre, radii, from, to].every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every(isNumber))) continue
+    const [[cx, cy], [rx, ry], ...ends] = [centre, radii, from, to] as number[][]
+    if (!(rx > 0) || !(ry > 0)) return { key: 'graph.wrong.ellipse_size', values: { n: index + 1 } }
+    if (ends.some(([x, y]) => Math.abs(Math.hypot((x - cx) / rx, (y - cy) / ry) - 1) > 1e-6)) return { key: 'graph.wrong.off_ellipse', values: { n: index + 1 } }
+  }
+  return null
+}
+
+/** A face may only name corners that are there. */
+function strayFace(faces: unknown, points: unknown): Said | null {
+  if (!Array.isArray(faces) || !Array.isArray(points)) return null
+  for (const [index, face] of (faces as number[][]).entries()) {
+    const corner = face.find((n) => n >= points.length)
+    if (corner !== undefined) return { key: 'graph.wrong.face_corner', values: { n: index + 1, corner: corner + 1 } }
   }
   return null
 }

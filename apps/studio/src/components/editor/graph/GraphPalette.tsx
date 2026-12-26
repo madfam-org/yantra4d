@@ -14,7 +14,7 @@ interface PaletteGroup {
   types: string[]
 }
 
-const MOVES = new Set(['translate', 'rotate', 'mirror', 'reflect'])
+const MOVES = new Set(['translate', 'rotate', 'mirror', 'reflect', 'scale'])
 const FINISHES = new Set(['fillet', 'chamfer', 'shell', 'hole'])
 const COPIES = /^(pattern_|repeat$)/
 /** What decides rather than shapes: a choice between two solids, a limit on the settings. */

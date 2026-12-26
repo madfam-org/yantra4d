@@ -35,6 +35,7 @@ def evaluate(source: str, env: dict):
     """Compile `source` the way transpile() does and run it with the runtime helpers."""
     namespace: dict = {}
     exec(graph_engine._EXPR_HELPERS, namespace)  # noqa: S102 - the engine's own helper text
+    exec(graph_engine._CALL_HELPER, namespace)  # noqa: S102 - likewise
     scope = graph_engine._ExprScope()
     for name, value in env.items():
         scope.variables[name] = f"_g_p_{name}"
@@ -115,7 +116,14 @@ class TestExpressionSyntax:
         ("'1'", "unsupported token"),
         ("a.b", "unsupported token"),
         ("__import__('os')", "unsupported token"),
-        ("max(a, 1)", "unsupported token"),
+        ("[a, 1]", "unsupported token"),
+        ("a, 1", "unexpected trailing token"),
+        ("eval(a)", "unknown function 'eval'"),
+        ("getattr(a, 1)", "unknown function 'getattr'"),
+        ("max(a)", "max takes 2 to 8 values, got 1"),
+        ("sqrt(a, 1)", "sqrt takes 1 values, got 2"),
+        ("sqrt()", "expected value"),
+        ("sqrt(a", "expected closing parenthesis"),
         ("1" * 257, "too long"),
         ("+".join(["1"] * 65), "too many tokens"),
     ])

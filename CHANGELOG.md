@@ -830,6 +830,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introduced.
 
 ### Fixed
+- **Solid graph source names.** The script header keeps the graph's file name on
+  one line, including names with line breaks. Backslashes and nonprinting characters
+  are escaped. Ordinary file names, including spaces and printable Unicode, keep
+  their spelling. The same rule applies when rendering a saved graph.
+
 - **The Studio's floor reaches past large models** (2026-12-24). It ended 250 mm from zero, which
   now stands at the model's corner, so it stopped at the edge of a 254 mm vent cover. It also faded
   out 500 mm from the camera, so there was none under a model like the 815 mm `hinged-platform`.

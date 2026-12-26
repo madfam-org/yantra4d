@@ -1,26 +1,36 @@
-import { useId, useState } from 'react'
-import { Trash2, Unplug, X } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, ListFilter, OctagonX, Trash2, Unplug, X } from 'lucide-react'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
 import {
   LIMITS,
   NODE_TYPES,
   clearNodeParam,
   connect,
-  connectionProblem,
+  connectionRules,
   disconnect,
+  isIdle,
   removeOutput,
+  paramNames,
   setNodeParam,
   setOutput,
 } from '../../../lib/graph/graphDocument'
-import type { GraphDoc, GraphIssue, GraphNode } from '../../../lib/graph/graphDocument'
-import { socketNames } from '../../../lib/graph/graphLayout'
-import { boundParameter, setBinding } from '../../../lib/graph/graphBindings'
+import type { GraphDoc, GraphIssue, GraphNode, NodeTypeSpec } from '../../../lib/graph/graphDocument'
+import type { GraphView } from '../../../hooks/editor/useGraphView'
+import { socketsOf } from '../../../lib/graph/graphLayout'
+import { boundParameter, setBinding, textParameters } from '../../../lib/graph/graphBindings'
 import type { BindingMap } from '../../../lib/graph/graphBindings'
-import { declareParameter } from '../../../lib/graph/graphExpressions'
+import { declarationFor, declareParameter } from '../../../lib/graph/graphExpressions'
 import type { ExpressionCheck, ManifestParameterLike } from '../../../lib/graph/graphExpressions'
+import { countsOf } from '../../../lib/graph/graphReadOnly'
+import { countsCopies } from '../../../lib/graph/graphValidation'
+import type { ValueOf } from '../../../lib/graph/graphReadOnly'
+import { besideSetting, say } from '../../../lib/graph/graphWords'
 import GraphParamField, { TEXT_BUTTON, fieldClass } from './GraphParamField'
-import { NodeIcon } from './nodeWords'
+import { NodeIcon, distinctNames } from './nodeWords'
+import RuleOutline from './RuleOutline'
 import type { NodeWords } from './nodeWords'
+
+const ACTION = 'flex min-h-[44px] items-center gap-1.5 rounded-sm font-medium text-primary-readable hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[28px]'
 
 interface GraphInspectorProps {
   doc: GraphDoc
@@ -33,36 +43,41 @@ interface GraphInspectorProps {
   bindBlockedReason: string | null
   manifestParameters: ManifestParameterLike[]
   partIds: string[]
-  checkExpression: (expr: string) => ExpressionCheck
+  checkExpression: (expr: string, also?: Record<string, number>) => ExpressionCheck
+  /** What each setting is worth with the standard settings. */
+  valueOf: ValueOf
+  view: GraphView
+  /** The standard settings break this limit. */
+  limitBroken?: boolean
   onDocChange: (doc: GraphDoc, field?: string) => void
   onBindingsChange: (map: BindingMap) => void
   onDelete: (nodeId: string) => void
   onClose: () => void
 }
 
+/** What can be said of a type the catalog lacks: the inputs and settings this node has. */
+function specFromNode(node: GraphNode): NodeTypeSpec {
+  return {
+    inputs: Object.fromEntries(Object.keys(node.inputs ?? {}).map((socket) => [socket, 'solid'])),
+    output: 'solid',
+    params: Object.fromEntries(Object.entries(node.params ?? {}).map(([name, value]) => [name, { kind: 'other', default: value, bindable: false }])),
+  } as NodeTypeSpec
+}
+
 /** Edit the selected node: its params, its connections, the part it outputs, or delete it. */
 export default function GraphInspector(props: GraphInspectorProps) {
   const { t } = useLanguage()
-  const { doc, node, issues, bindings, words, partLabel } = props
+  const { doc, node, issues, bindings, words, partLabel, view } = props
   const heading = useId()
-  const spec = NODE_TYPES[node.type]
+  const spec = NODE_TYPES[node.type] ?? specFromNode(node)
+  const nameOf = useMemo(() => distinctNames(doc.nodes, words), [doc, words])
+  const refusalOf = useMemo(() => connectionRules(doc, node.id), [doc, node.id])
   const outputsHere = Object.entries(doc.outputs).filter(([, ref]) => ref === node.id).map(([part]) => part)
   const [newPart, setNewPart] = useState('')
 
-  if (!spec) {
-    return (
-      <div className="px-3 py-2 text-xs text-destructive-readable" data-testid="graph-inspector">
-        {t('graph.unknown_type', { type: node.type })}
-      </div>
-    )
-  }
-
-  const declare = (id: string) => {
-    if (Object.keys(doc.parameters ?? {}).length >= LIMITS.max_parameters) return
-    const manifestParam = props.manifestParameters.find((p) => p.id === id)
-    const fallback = manifestParam?.default
-    const value = typeof fallback === 'number' || typeof fallback === 'boolean' || typeof fallback === 'string' ? fallback : 0
-    props.onDocChange(declareParameter(doc, id, { default: value }))
+  const declaring = (to: GraphDoc, id: string): GraphDoc => {
+    if (to.parameters?.[id] !== undefined || Object.keys(to.parameters ?? {}).length >= LIMITS.max_parameters) return to
+    return declareParameter(to, id, declarationFor(props.manifestParameters.find((p) => p.id === id)))
   }
 
   const addPart = () => {
@@ -75,11 +90,11 @@ export default function GraphInspector(props: GraphInspectorProps) {
   const partChoices = props.partIds.filter((p) => !outputsHere.includes(p))
 
   /** What may be plugged into a socket: every node whose connection the model would accept. */
-  const candidates = (socket: string) => doc.nodes.filter((n) => connectionProblem(doc, node.id, socket, n.id) === null)
-  const nameOf = (id: string) => {
-    const found = doc.nodes.find((n) => n.id === id)
-    return found ? words.name(found) : id
-  }
+  const candidates = (socket: string) => doc.nodes.filter((n) => refusalOf(socket, n.id) === null)
+  const steps = view.stepsOf(node.id)
+  const folded = view.folded.has(node.id)
+  const deleteWords = folded ? t(steps === 1 ? 'graph.delete_steps_one' : 'graph.delete_steps', { count: steps }) : t('graph.delete')
+  const canNarrow = view.large && socketsOf(node).length > 0 && view.scope !== `node:${node.id}`
   const section = 'border-t border-border px-3 py-2'
 
   return (
@@ -93,8 +108,8 @@ export default function GraphInspector(props: GraphInspectorProps) {
             type="button"
             className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive-readable focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-8"
             onClick={() => props.onDelete(node.id)}
-            aria-label={t('graph.delete_node', { id: node.id })}
-            title={t('graph.delete')}
+            aria-label={folded ? deleteWords : t('graph.delete_node', { id: node.id })}
+            title={deleteWords}
           >
             <Trash2 className="size-4" aria-hidden="true" />
           </button>
@@ -109,17 +124,37 @@ export default function GraphInspector(props: GraphInspectorProps) {
           </button>
         </div>
         <p className="max-w-[65ch] text-pretty"><span className="font-medium">{words.typeName(node.type)}.</span> {words.does(node.type)}</p>
+        {props.limitBroken && (
+          <p className="flex gap-1.5 font-medium text-destructive-readable">
+            <OctagonX className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t('graph.limit_broken_standard')}
+          </p>
+        )}
+        {(steps > 0 || canNarrow) && (
+          <p className="flex flex-wrap gap-x-4">
+            {steps > 0 && (
+              <button type="button" className={ACTION} aria-expanded={!folded} onClick={() => view.toggle(node.id)}>
+                {folded ? <ChevronRight className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+                {t(`graph.steps_${folded ? 'show' : 'fold'}${steps === 1 ? '_one' : ''}`, { count: steps })}
+              </button>
+            )}
+            {canNarrow && (
+              <button type="button" className={ACTION} onClick={() => view.setScope(`node:${node.id}`)}>
+                <ListFilter className="size-3.5" aria-hidden="true" /> {t('graph.only_this')}
+              </button>
+            )}
+          </p>
+        )}
       </div>
 
       {issues.filter((i) => !i.param && !i.socket).map((issue, i) => (
-        <div key={i} className="px-3 pb-2 text-destructive-readable" role="alert">{issue.message}</div>
+        <div key={i} className="px-3 pb-2 text-destructive-readable" role="alert">{issue.said ? say(issue.said, t) : issue.message}</div>
       ))}
 
       {Object.keys(spec.inputs).length > 0 && (
         <section className={section} aria-label={t('graph.inputs')}>
           <h4 className="mb-1 font-medium text-muted-foreground">{t('graph.inputs')}</h4>
           <div className="space-y-1.5">
-            {socketNames(node.type).map((socket) => {
+            {socketsOf(node).map((socket) => {
               const ref = node.inputs?.[socket]
               const issue = issues.find((i) => i.socket === socket)
               const label = words.socketName(node.type, socket)
@@ -151,7 +186,7 @@ export default function GraphInspector(props: GraphInspectorProps) {
                       </button>
                     )}
                   </div>
-                  {issue && ref !== undefined && <div className="text-destructive-readable" role="alert">{issue.message}</div>}
+                  {issue && ref !== undefined && <div className="text-destructive-readable" role="alert">{issue.said ? besideSetting(issue.said, t) : issue.message}</div>}
                 </div>
               )
             })}
@@ -163,27 +198,34 @@ export default function GraphInspector(props: GraphInspectorProps) {
         <section className={section} aria-label={t('graph.params')}>
           <h4 className="font-medium text-muted-foreground">{t('graph.params')}</h4>
           {props.bindBlockedReason && <p className="text-muted-foreground">{props.bindBlockedReason}</p>}
+          <RuleOutline node={node} valueOf={props.valueOf} />
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-x-4">
-            {Object.entries(spec.params).map(([name, paramSpec]) => (
+            {paramNames(spec).filter((name) => !isIdle(node, name) || issues.some((i) => i.param === name)).map((name) => (
               <GraphParamField
                 key={name}
                 nodeId={node.id}
                 name={name}
-                label={words.paramName(name)}
+                label={words.paramName(node.type, name)}
                 unit={words.unitOf(node.type, name)}
-                spec={paramSpec}
+                spec={spec.params[name]}
                 value={node.params?.[name]}
                 boundTo={boundParameter(bindings, node.id, name)}
-                bindable={props.bindable}
+                bindable={spec.params[name].kind === 'text' ? textParameters(props.manifestParameters) : props.bindable}
                 bindBlockedReason={props.bindBlockedReason}
                 checkExpression={props.checkExpression}
                 settings={props.manifestParameters}
+                parameters={doc.parameters}
+                derived={doc.derived}
+                sayer={words.say}
+                counts={countsOf(node, props.valueOf)}
+                countsCopies={countsCopies(node.type)}
+                sayValue={(value) => words.value(node.type, name, value)}
                 issue={issues.find((i) => i.param === name)}
                 onLiteral={(value) => props.onDocChange(setNodeParam(doc, node.id, name, value), `literal:${node.id}:${name}`)}
                 onReset={() => props.onDocChange(clearNodeParam(doc, node.id, name))}
                 onBind={(pid) => props.onBindingsChange(setBinding(bindings, node.id, name, pid))}
-                onExpression={(expr) => props.onDocChange(setNodeParam(doc, node.id, name, { expr }), `expr:${node.id}:${name}`)}
-                onDeclare={declare}
+                onExpression={(expr, declare = []) => props.onDocChange(declare.reduce(declaring, setNodeParam(doc, node.id, name, { expr })), `expr:${node.id}:${name}`)}
+                onDeclare={(id) => props.onDocChange(declaring(doc, id))}
               />
             ))}
           </div>

@@ -23,12 +23,12 @@ describe('stored places', () => {
 
 describe('connectionRefusal', () => {
   it('is null for a connection that works', () => {
-    expect(connectionRefusal(DOC, 'other', 'profile', 'ghost')).toBeNull()
     expect(connectionRefusal(DOC, 'moved', 'shape', 'plate')).toBeNull()
   })
 
-  it('tells the three reasons apart', () => {
-    expect(connectionRefusal(DOC, 'moved', 'shape', 'outline')).toEqual({ reason: 'kind', needed: 'solid', given: 'profile' })
+  it('tells the reasons apart', () => {
+    expect(connectionRefusal(DOC, 'other', 'profile', 'ghost')).toEqual({ reason: 'no_node', id: 'ghost' })
+    expect(connectionRefusal(DOC, 'moved', 'shape', 'outline')).toEqual({ reason: 'kind', socket: 'shape', needed: 'solid', given: 'profile' })
     expect(connectionRefusal({ ...DOC, nodes: [...DOC.nodes, { id: 'turn', type: 'rotate', inputs: { shape: 'moved' } }] }, 'moved', 'shape', 'turn')).toEqual({ reason: 'loop' })
     expect(connectionRefusal(DOC, 'other', 'profile', 'outline')).toEqual({ reason: 'outline_used', other: 'plate' })
   })

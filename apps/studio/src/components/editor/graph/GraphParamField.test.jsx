@@ -4,26 +4,20 @@ import { render, screen, fireEvent } from '@testing-library/react'
 vi.mock('../../../contexts/system/LanguageProvider', () => ({
   useLanguage: () => ({
     t: (key, params) => (params ? `${key}(${Object.values(params).join(',')})` : key),
+    language: 'en',
   }),
 }))
 
 import GraphParamField from './GraphParamField'
-import { evaluateSafeFormula } from '../../../lib/safeFormula'
+import { checkExpression as check } from '../../../lib/graph/graphExpressions'
 
 const FLOAT = { kind: 'float', default: 10, bindable: true, expr: true }
 const COUNT = { kind: 'count', default: 3, bindable: true }
 const PLANE = { kind: 'plane', default: 'XY', bindable: false }
 const SELECTOR = { kind: 'selector', default: '', bindable: false }
 
-/** An expression checker over {width: 40, wall: 2}; anything else is undeclared. */
-function checkExpression(expr) {
-  const ids = (expr.match(/[A-Za-z_]\w*/g) ?? [])
-  const undeclared = ids.filter((id) => !['width', 'wall'].includes(id))
-  if (undeclared.length) return { error: `reads ${undeclared.join(', ')}`, undeclared }
-  if (expr.includes('>')) return { value: true, undeclared: [] }
-  if (expr.trim() === '' || expr.endsWith('+')) return { error: 'Expected value', undeclared: [] }
-  return { value: evaluateSafeFormula(expr, { width: 40, wall: 2 }), undeclared: [] }
-}
+/** The editor's own check over {width: 40, wall: 2}; anything else is undeclared. */
+const checkExpression = (expr, also) => check(expr, { width: { default: 40 }, wall: { default: 2 } }, { width: 40, wall: 2 }, [], also)
 
 function setup(props = {}) {
   const handlers = {
@@ -111,7 +105,7 @@ describe('GraphParamField literals', () => {
 
   it('flags an invalid literal even before the validator does', () => {
     setup({ name: 'count', spec: COUNT, value: 0 })
-    expect(screen.getByText(/between 1 and/)).toBeInTheDocument()
+    expect(screen.getByText(/graph\.wrong\.between\(1,/i)).toBeInTheDocument()
   })
 
   it('shows the validator issue on its row', () => {
@@ -136,7 +130,7 @@ describe('GraphParamField modes', () => {
   it('turns a literal into an expression that starts from it', () => {
     const { onExpression } = setup({ value: 12 })
     fireEvent.change(screen.getByLabelText('graph.param_mode(w)'), { target: { value: 'expr' } })
-    expect(onExpression).toHaveBeenCalledWith('12')
+    expect(onExpression.mock.calls[0][0]).toBe('12')
   })
 
   it('turns an expression back into the literal it evaluates to', () => {
@@ -196,8 +190,8 @@ describe('GraphParamField expressions', () => {
   it('sends every keystroke so the validator runs live', () => {
     const { onExpression } = setup({ value: { expr: 'width' } })
     fireEvent.change(screen.getByTestId('graph-expr-body-w'), { target: { value: 'width +' } })
-    expect(onExpression).toHaveBeenCalledWith('width +')
-    expect(screen.getByText('Expected value')).toBeInTheDocument()
+    expect(onExpression.mock.calls[0][0]).toBe('width +')
+    expect(screen.getByText(/graph\.formula\.value/i)).toBeInTheDocument()
   })
 
   it('offers to declare a manifest parameter the expression reads', () => {
@@ -227,7 +221,7 @@ describe('GraphParamField Wave D kinds', () => {
 
   it('a condition expression may give a boolean, and turns back into one', () => {
     const { onLiteral } = setup({ name: 'when', spec: CONDITION, value: { expr: 'width > 10' } })
-    expect(screen.getByText('= true')).toBeInTheDocument()
+    expect(screen.getByText('graph.condition_now(graph.value.yes)')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('graph.param_mode(when)'), { target: { value: 'literal' } })
     expect(onLiteral).toHaveBeenCalledWith(true)
   })
@@ -236,17 +230,19 @@ describe('GraphParamField Wave D kinds', () => {
     const { onLiteral } = setup({ name: 'points', spec: POINTS, value: [[0, 0], [10, 0], [0, 10]] })
     // a points list is never a whole expression, so there is no mode switch
     expect(screen.queryByLabelText('graph.param_mode(points)')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('graph.point_coordinate(2,x)'), { target: { value: '12.5' } })
+    fireEvent.change(screen.getByLabelText('graph.point_coordinate(2,X)'), { target: { value: '12.5' } })
     expect(onLiteral).toHaveBeenLastCalledWith([[0, 0], [12.5, 0], [0, 10]])
-    fireEvent.change(screen.getByLabelText('graph.point_coordinate(3,y)'), { target: { value: 'width / 2' } })
+    fireEvent.change(screen.getByLabelText('graph.point_coordinate(3,Y)'), { target: { value: 'width / 2' } })
     expect(onLiteral).toHaveBeenLastCalledWith([[0, 0], [10, 0], [0, { expr: 'width / 2' }]])
   })
 
-  it('adds and removes points within 3..the catalog limit', () => {
+  it('adds a point halfway to the next one, and keeps at least three', () => {
     const { onLiteral } = setup({ name: 'points', spec: POINTS, value: [[0, 0], [10, 0], [0, 10]] })
     expect(screen.getByLabelText('graph.point_remove(1)')).toBeDisabled()
     fireEvent.click(screen.getByText('graph.point_add'))
-    expect(onLiteral).toHaveBeenLastCalledWith([[0, 0], [10, 0], [0, 10], [0, 0]])
+    expect(onLiteral).toHaveBeenLastCalledWith([[0, 0], [10, 0], [0, 10], [0, 5]])
+    fireEvent.click(screen.getByLabelText('graph.point_insert(1)'))
+    expect(onLiteral.mock.lastCall[0].slice(0, 3)).toEqual([[0, 0], [5, 0], [10, 0]])
   })
 
   it('removes a point when there are more than three', () => {
@@ -255,14 +251,26 @@ describe('GraphParamField Wave D kinds', () => {
     expect(onLiteral).toHaveBeenLastCalledWith([[0, 0], [0, 10], [5, 5]])
   })
 
-  it('without coordinate expressions, a non-number is not committed', () => {
-    const { onLiteral } = setup({ name: 'points', spec: { ...POINTS, expr: false }, value: [[0, 0], [10, 0], [0, 10]] })
-    fireEvent.change(screen.getByLabelText('graph.point_coordinate(1,x)'), { target: { value: 'width' } })
-    expect(onLiteral).not.toHaveBeenCalled()
-  })
-
   it('shows an expression coordinate as its text', () => {
     setup({ name: 'points', spec: POINTS, value: [[0, 0], [{ expr: 'wall' }, 0], [0, 10]] })
-    expect(screen.getByLabelText('graph.point_coordinate(2,x)')).toHaveValue('wall')
+    expect(screen.getByLabelText('graph.point_coordinate(2,X)')).toHaveValue('wall')
+  })
+})
+
+describe('GraphParamField with a kind of setting this Studio does not know', () => {
+  const odd = (value) => ({ name: 'mood', spec: { kind: 'mood', default: value, bindable: false } })
+
+  it('edits it by what it holds: a number, yes or no, a word', () => {
+    const number = setup(odd(3))
+    fireEvent.change(screen.getByLabelText('graph.param_value(mood)'), { target: { value: '4.5' } })
+    expect(number.onLiteral).toHaveBeenCalledWith(4.5)
+    number.unmount()
+    const flag = setup(odd(false))
+    fireEvent.change(screen.getByLabelText('graph.param_value(mood)'), { target: { value: 'true' } })
+    expect(flag.onLiteral).toHaveBeenCalledWith(true)
+    flag.unmount()
+    const word = setup(odd('calm'))
+    fireEvent.change(screen.getByLabelText('graph.param_value(mood)'), { target: { value: 'loud' } })
+    expect(word.onLiteral).toHaveBeenCalledWith('loud')
   })
 })

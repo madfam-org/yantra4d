@@ -99,8 +99,16 @@ describe('layoutGraph', () => {
     nodes[1].meta = { position: { x: Infinity, y: 3 } }
     const layout = layoutGraph(nodes, { roots: ['soft'] })
     expect(at(layout, 'body')).toEqual({ x: 900, y: -40 })
-    expect(at(layout, 'base').x).toBe(0)
-    expect(at(layout, 'bore').x).toBe(COLUMN)
+    expect(at(layout, 'soft').x).toBe(0)
+  })
+
+  it('keeps a card without a position beside the one it goes into, wherever that was moved', () => {
+    const before = layoutGraph(cut, { roots: ['soft'] })
+    const nodes = structuredClone(cut)
+    nodes[3].meta = { position: { x: 900, y: -40 } }
+    const after = layoutGraph(nodes, { roots: ['soft'] })
+    const beside = (layout, id) => ({ x: at(layout, id).x - at(layout, 'body').x, y: at(layout, id).y - at(layout, 'body').y })
+    for (const id of ['base', 'bore']) expect(beside(after, id)).toEqual(beside(before, id))
   })
 
   it('still draws a graph with a loop, so the author can see it to break it', () => {

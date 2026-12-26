@@ -50,7 +50,7 @@ describe('GraphIssues', () => {
     doc.nodes[2].inputs.b = 'ghost'
     render(<GraphIssues content={json(doc)} />)
     expect(screen.getByText(/1 problem — this will not save/)).toBeInTheDocument()
-    expect(screen.getByText(/unknown node "ghost"/)).toBeInTheDocument()
+    expect(screen.getByText(/connected to ghost, which does not exist/)).toBeInTheDocument()
   })
 
   it('pluralises multiple problems', () => {

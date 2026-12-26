@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
-import { validateGraph, topologicalOrder } from '../../lib/graph/graphDocument'
+import { topologicalOrder } from '../../lib/graph/graphDocument'
 import type { GraphDoc, GraphIssue } from '../../lib/graph/graphDocument'
+import { validateGraph } from '../../lib/graph/graphValidation'
+import { say } from '../../lib/graph/graphWords'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 
 /** "node", "node.socket" or "node.param": where on the graph the problem is. */
@@ -81,7 +83,7 @@ export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps)
               ) : (
                 issue.nodeId && <span className="font-mono text-foreground">{issueAddress(issue)}: </span>
               )}{' '}
-              {issue.message}
+              {issue.said ? say(issue.said, t) : issue.message}
             </li>
           ))}
         </ul>

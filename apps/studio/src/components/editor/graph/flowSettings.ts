@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { createContext, useMemo } from 'react'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
 import { useTheme } from '../../../contexts/system/ThemeProvider'
 
@@ -36,11 +36,43 @@ export function keepNodeFocus(event: { key: string; target: EventTarget }) {
   if (node === event.target) requestAnimationFrame(() => node.focus({ preventScroll: true }))
 }
 
+/** How long a node may take to be drawn: the canvas has to travel to it first. */
+const DRAWN_WITHIN_MS = 1500
+
+/**
+ * Put the focus on a node that is about to be drawn: one that was folded away
+ * or off screen a moment ago. Gives up when it does not appear, or when the
+ * focus has gone somewhere else meanwhile.
+ */
+export function focusSoon(root: HTMLElement | null, id: string) {
+  const [start, before] = [performance.now(), document.activeElement]
+  const attempt = () => {
+    const now = document.activeElement
+    if (!root || (now !== before && now !== document.body)) return
+    const node = root.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"], [data-node="${CSS.escape(id)}"]`)
+    if (node) node.focus({ preventScroll: true })
+    else if (performance.now() - start < DRAWN_WITHIN_MS) requestAnimationFrame(attempt)
+  }
+  attempt()
+}
+
+/** Opens or folds a card. The cards are drawn by React Flow, so this reaches them as context. */
+export const FoldToggle = createContext<(id: string) => void>(() => {})
+
 /** Movement on the canvas, or none for someone who asked for less of it. */
 export function moveDuration(): number {
   const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   return still ? 0 : 220
 }
+
+/** From here on a graph is larger than the canvas, and a map of it helps. */
+export const MAP_FROM = 30
+
+/** React Flow's own link is too pale to read; the cards' secondary text colour is not. */
+export const FLOW_CLASS = '[&_a]:!text-muted-foreground'
+
+/** Small enough to fit every step of the largest graph on one screen. */
+export const MIN_ZOOM = 0.02
 
 /** Card text is drawn at 12 px or more; below this scale it would no longer be readable. */
 export const READABLE = 0.8
@@ -86,6 +118,14 @@ export function openingView(size: { width: number; height: number }, all: Card[]
     y: fitsDown ? (size.height - box.height * zoom) / 2 - box.y * zoom : size.height - EDGE - (box.y + box.height) * zoom,
     zoom,
   }
+}
+
+/** The view that keeps the first of these cards that is still drawn where it was, when the others move around it. */
+export function heldView(view: View, before: Map<string, Card>, after: Map<string, Card>, held: Array<string | null>): View {
+  const id = held.find((h) => h !== null && before.has(h) && after.has(h))
+  if (!id) return view
+  const [was, is] = [before.get(id)!, after.get(id)!]
+  return { x: view.x + (was.x - is.x) * view.zoom, y: view.y + (was.y - is.y) * view.zoom, zoom: view.zoom }
 }
 
 /**

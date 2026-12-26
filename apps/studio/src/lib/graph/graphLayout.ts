@@ -58,12 +58,22 @@ export function socketNames(type: string): string[] {
   return type === 'select' ? sockets.sort((a) => (a === 'if_true' ? -1 : 1)) : sockets
 }
 
+/** A node's sockets. A type the catalog lacks has the ones it is wired by, so it is drawn with its wires. */
+export function socketsOf(node: Pick<GraphNode, 'type' | 'inputs'>): string[] {
+  const sockets = socketNames(node.type)
+  for (const socket of Object.keys(node.inputs ?? {})) if (!sockets.includes(socket)) sockets.push(socket)
+  return sockets
+}
+
+/** What a socket takes: 'solid', 'profile'…; a solid for one the catalog does not know. */
+export function socketKind(type: string, socket: string): string {
+  return NODE_TYPES[type]?.inputs[socket] ?? 'solid'
+}
+
 /** The nodes wired into a node, in socket order, ignoring references to nothing. */
 export function wiredInputs(node: GraphNode, byId: Map<string, GraphNode>): Array<{ socket: string; from: string }> {
   const inputs = node.inputs ?? {}
-  const sockets = socketNames(node.type)
-  for (const socket of Object.keys(inputs)) if (!sockets.includes(socket)) sockets.push(socket)
-  return sockets.filter((s) => byId.has(inputs[s])).map((socket) => ({ socket, from: inputs[socket] }))
+  return socketsOf(node).filter((s) => byId.has(inputs[s])).map((socket) => ({ socket, from: inputs[socket] }))
 }
 
 /** Nodes nothing else consumes, after the ones already named. */
@@ -101,22 +111,32 @@ interface Box {
   bottom: number
 }
 
-const overlaps = (a: Box[], b: Box[], column: number, up: number) =>
-  a.some((p) => b.some((q) =>
-    p.column === q.column + column && p.top < q.bottom - up + ROW_GAP && q.top - up < p.bottom + ROW_GAP))
+/** Boxes by their column, so that only those that could meet are compared. */
+function byColumn(boxes: Box[], into = new Map<number, Box[]>()): Map<number, Box[]> {
+  for (const box of boxes) {
+    const column = into.get(box.column)
+    if (column) column.push(box)
+    else into.set(box.column, [box])
+  }
+  return into
+}
+
+const meet = (p: Box, q: Box, up = 0) => p.top - up < q.bottom + ROW_GAP && q.top < p.bottom - up + ROW_GAP
+
+/** Whether `block`, moved right by `columns`, meets any box in `fixed`. */
+const overlaps = (fixed: Map<number, Box[]>, block: Box[], columns: number) =>
+  block.some((p) => fixed.get(p.column + columns)?.some((q) => meet(p, q)))
 
 /** How far up `block` must move so that none of its boxes meet one in `fixed`. */
-function liftClear(block: Box[], fixed: Box[]): number {
+function liftClear(block: Box[], fixed: Map<number, Box[]>): number {
   let up = 0
   for (let moved = true; moved;) {
     moved = false
     for (const p of block) {
-      for (const q of fixed) {
-        if (p.column !== q.column) continue
-        if (p.top - up < q.bottom + ROW_GAP && q.top < p.bottom - up + ROW_GAP) {
-          up = p.bottom + ROW_GAP - q.top
-          moved = true
-        }
+      for (const q of fixed.get(p.column) ?? []) {
+        if (!meet(p, q, up)) continue
+        up = p.bottom + ROW_GAP - q.top
+        moved = true
       }
     }
   }
@@ -136,10 +156,21 @@ function gridLayout(nodes: GraphNode[], heightOf: (n: GraphNode) => number): Flo
 
 export function layoutGraph(nodes: GraphNode[], options: FlowOptions = {}): FlowLayout {
   const { roots: named = [], heightOf = () => CARD_LINE, stacked = false, shape = 'tall' } = options
-  const layout = topologicalOrder(nodes) ? flowLayout(nodes, named, heightOf, stacked, shape) : gridLayout(nodes, heightOf)
-  for (const node of nodes) {
+  const order = topologicalOrder(nodes)
+  const layout = order ? flowLayout(nodes, named, heightOf, stacked, shape) : gridLayout(nodes, heightOf)
+  if (!nodes.some((n) => nodePosition(n))) return layout
+
+  // A card the author has not placed keeps its place beside the one it goes into.
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const shifts = new Map<string, NodePosition>()
+  for (const id of order ? [...order].reverse() : byId.keys()) {
+    const node = byId.get(id)!
+    const flowed = layout.positions.get(id)!
     const stored = nodePosition(node)
-    if (stored) layout.positions.set(node.id, stored)
+    const shift = stored ? { x: stored.x - flowed.x, y: stored.y - flowed.y } : shifts.get(id)
+    if (!shift) continue
+    layout.positions.set(id, { x: flowed.x + shift.x, y: flowed.y + shift.y })
+    if (order) for (const { from } of wiredInputs(node, byId)) if (!shifts.has(from)) shifts.set(from, shift)
   }
   return layout
 }
@@ -196,29 +227,31 @@ function flowLayout(
       .map((from) => place(tailOf(from)).map((b) => ({ ...b, top: b.top + base, bottom: b.bottom + base })))
     if (owned.length === 0) return boxes
     const [body, ...sides] = owned
-    const settled: Box[] = []
-    if (shape === 'wide') settled.push(...body)
+    const settled = byColumn(shape === 'wide' ? body : [])
     for (const side of sides) {
       let column = 1
-      while (overlaps(settled, side, column, 0)) column += 1
-      settled.push(...side.map((b) => ({ ...b, column: b.column + column })))
+      while (overlaps(settled, side, column)) column += 1
+      byColumn(side.map((b) => ({ ...b, column: b.column + column })), settled)
     }
     if (shape === 'tall') {
       const up = liftClear(body, settled)
-      settled.push(...body.map((b) => ({ ...b, top: b.top - up, bottom: b.bottom - up })))
+      byColumn(body.map((b) => ({ ...b, top: b.top - up, bottom: b.bottom - up })), settled)
     }
-    return [...boxes, ...settled]
+    return [...boxes, ...[...settled.values()].flat()]
   }
 
   // What no finished part uses, such as a node just added, stands to the right of them all.
   const all: Box[] = []
+  const settled = new Map<number, Box[]>()
   let first = 0
   for (const root of roots) {
-    if (first === 0 && all.length > 0 && !named.includes(root)) first = Math.max(...all.map((b) => b.column)) + 1
+    if (first === 0 && all.length > 0 && !named.includes(root)) first = Math.max(...settled.keys()) + 1
     const tree = place(tailOf(root))
     let column = first
-    while (overlaps(all, tree, column, 0)) column += 1
-    all.push(...tree.map((b) => ({ ...b, column: b.column + column })))
+    while (overlaps(settled, tree, column)) column += 1
+    const placed = tree.map((b) => ({ ...b, column: b.column + column }))
+    all.push(...placed)
+    byColumn(placed, settled)
   }
 
   const top = Math.min(0, ...all.map((b) => b.top))

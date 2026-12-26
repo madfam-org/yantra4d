@@ -14,6 +14,7 @@ import {
   undeclareParameter,
 } from '../../../lib/graph/graphExpressions'
 import type { ManifestParameterLike } from '../../../lib/graph/graphExpressions'
+import { asLine, besideSetting, say } from '../../../lib/graph/graphWords'
 
 interface GraphDeclarationsProps {
   doc: GraphDoc
@@ -106,7 +107,7 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
             <div key={id} className="py-0.5" data-testid={`graph-declared-${id}`}>
               <div className="flex items-center gap-1.5">
                 <span className="font-mono">{id}</span>
-                <span className="text-muted-foreground">= {id in scope ? String(scope[id]) : '—'}</span>
+                <span className="text-muted-foreground">= {id in scope ? String(scope[id]) : '—'}{decl.measure !== undefined && ` · ${t('graph.counts_letters')}`}</span>
                 <button
                   type="button"
                   className={`ml-auto ${iconButton}`}
@@ -171,8 +172,10 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
                     <X className="size-3.5" />
                   </button>
                 </div>
-                {issue || check.error ? (
-                  <div className="text-xs text-destructive-readable">{issue?.message ?? check.error}</div>
+                {issue || check.problem ? (
+                  <div className="text-xs text-destructive-readable">
+                    {issue?.said ? besideSetting(issue.said, t) : check.problem ? asLine(say(check.problem, t)) : issue?.message}
+                  </div>
                 ) : (
                   <div className="text-xs text-muted-foreground">= {String(check.value)}</div>
                 )}

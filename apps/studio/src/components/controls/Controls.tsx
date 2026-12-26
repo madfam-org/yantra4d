@@ -9,6 +9,7 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion"
 import { apiFetch } from '../../services/core/apiClient'
 import { getApiBase } from '../../services/core/backendDetection'
+import { parameterWidget } from '../../lib/parameterWidget'
 
 import SliderControl from './SliderControl'
 import ColorGradientControl from './ColorGradientControl'
@@ -44,12 +45,6 @@ interface Preset {
     svg?: string
     [key: string]: unknown
 }
-
-/**
- * Widgets with a control of their own below. The manifest schema allows more;
- * a setting that asks for one of those gets the ordinary control for its type.
- */
-const DRAWN_WIDGETS = new Set(['color', 'color-gradient', 'component-picker', 'tpms-topology'])
 
 interface ManifestParam {
     id: string
@@ -267,26 +262,24 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
     }
 
     const parametersForMode = (getParametersForMode(mode) as ManifestParam[]).filter(p => !p.hidden)
-    // The implicit engine reads `topology_type` by name and as 0, 1 or 2
-    // (apps/api/services/core/implicit_engine.py), whatever widget is declared.
-    const isTopology = (p: ManifestParam) => p.widget?.type === 'tpms-topology'
-        || (p.id === 'topology_type' && manifest.project.engine === 'implicit')
-    const hasOwnWidget = (p: ManifestParam) => isTopology(p) || DRAWN_WIDGETS.has(p.widget?.type ?? '')
+    // Each parameter gets exactly one control. Unknown widgets keep the
+    // ordinary field for their type, including selects and checkboxes.
+    const widgetFor = (p: ManifestParam) => parameterWidget(p, manifest.project.engine)
+    const ordinary = parametersForMode.filter(p => !widgetFor(p))
     const isMaterialAware = !!(manifest?.hyperobject as Record<string, unknown> | undefined)?.material_awareness
     const activeMaterialData = materials.find(m => m.material.slug === params.target_material)
     // The API drops a parameter the manifest does not declare, so on any other
     // project this slider would change nothing.
     const showsEnergy = isMaterialAware && !!activeMaterialData?.thermodynamics
         && parametersForMode.some(p => p.id === 'simulated_energy')
-    const sliders = parametersForMode.filter(p => p.type === 'slider' && !hasOwnWidget(p)
-        && !(showsEnergy && p.id === 'simulated_energy'))
-    const textInputs = parametersForMode.filter(p => p.type === 'text' && !hasOwnWidget(p))
-    const checkboxes = parametersForMode.filter(p => p.type === 'checkbox')
-    const selectParams = parametersForMode.filter(p => p.type === 'select')
-    const colorWidgetParams = parametersForMode.filter(p => p.widget?.type === 'color')
-    const gradientParams = parametersForMode.filter(p => p.widget?.type === 'color-gradient')
-    const componentPickers = parametersForMode.filter(p => p.widget?.type === 'component-picker')
-    const tpmsControls = parametersForMode.filter(isTopology)
+    const sliders = ordinary.filter(p => p.type === 'slider' && !(showsEnergy && p.id === 'simulated_energy'))
+    const textInputs = ordinary.filter(p => p.type === 'text')
+    const checkboxes = ordinary.filter(p => p.type === 'checkbox')
+    const selectParams = ordinary.filter(p => p.type === 'select')
+    const colorWidgetParams = parametersForMode.filter(p => widgetFor(p) === 'color')
+    const gradientParams = parametersForMode.filter(p => widgetFor(p) === 'color-gradient')
+    const componentPickers = parametersForMode.filter(p => widgetFor(p) === 'component-picker')
+    const tpmsControls = parametersForMode.filter(p => widgetFor(p) === 'tpms-topology')
     const visibilityCheckboxes = checkboxes.filter(p => p.group === 'visibility')
     const otherCheckboxes = checkboxes.filter(p => p.group !== 'visibility')
 
@@ -421,7 +414,10 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
                                 maxLength={param.maxlength || DEFAULT_TEXT_MAX_LENGTH}
                                 className="w-full px-3 py-2 text-base md:text-sm min-h-[44px] rounded-md border border-border bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 value={(params[param.id] as string) ?? ''}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setParams(prev => ({ ...prev, [param.id]: e.target.value }))}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                                    const value = e.currentTarget.value
+                                    setParams(prev => ({ ...prev, [param.id]: value }))
+                                }}
                                 aria-invalid={param.maxlength && ((params[param.id] as string)?.length || 0) > param.maxlength ? 'true' : undefined}
                             />
                         </div>
@@ -483,7 +479,10 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
                                 type="color"
                                 className="w-full h-11 min-h-[44px] rounded-md border border-border bg-background cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 value={(params[param.id] as string) ?? '#000000'}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setParams(prev => ({ ...prev, [param.id]: e.target.value }))}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                                    const value = e.currentTarget.value
+                                    setParams(prev => ({ ...prev, [param.id]: value }))
+                                }}
                             />
                         </div>
                     ))}

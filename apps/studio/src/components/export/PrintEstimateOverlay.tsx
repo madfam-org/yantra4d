@@ -40,6 +40,53 @@ function EstimateRows({ est, t, costRange }: EstimateRowsProps) {
   )
 }
 
+interface MaterialTotalProps {
+  material: string
+  estimate: PrintEstimate
+  showTotal: boolean
+  t: (key: string) => string
+}
+
+// The parent keys just this summary by material. Changing the material drops
+// the old range immediately without remounting controls or losing focus.
+function MaterialTotal({ material, estimate, showTotal, t }: MaterialTotalProps) {
+  const [livePricing, setLivePricing] = useState<LivePricing | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchMaterialPricing(material, undefined, controller.signal).then((pricing) => {
+      if (!controller.signal.aborted) setLivePricing(pricing)
+    })
+    return () => controller.abort()
+  }, [material])
+
+  const costRange = computeCostRange(estimate.filament.grams, livePricing)
+  return (
+    <>
+      {/* Keep the source's currency. There is no exchange rate for relabeling it. */}
+      {costRange && (
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground">{t('print.currency') || 'Currency'}:</span>
+          <span className="text-xs font-medium">{costRange.currency}</span>
+        </div>
+      )}
+      <div className="border-t border-border pt-2 space-y-1">
+        {showTotal && (
+          <div className="text-muted-foreground font-medium mb-1">{t('print.total')}</div>
+        )}
+        <EstimateRows est={estimate} t={t} costRange={costRange} />
+        {costRange?.source === 'forgesight' && (
+          <div className="text-xs text-primary-readable mt-1 font-medium">
+            {t('print.market_source')}
+          </div>
+        )}
+        <div className="text-xs text-muted-foreground mt-1">
+          {costRange ? (t('print.disclaimer_time') || 'Time estimate \u00b130%') : (t('print.disclaimer') || 'Estimate (\u00b130% for typical parts)')}
+        </div>
+      </div>
+    </>
+  )
+}
+
 interface PrintEstimateOverlayProps {
   volumeMm3?: number
   boundingBox?: BoundingBox | null
@@ -58,18 +105,15 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
   // chosen here to compare, and it holds until the model's material changes.
   const targetProfile = targetMaterial ? profileForTargetMaterial(targetMaterial) : null
   const [compared, setCompared] = useState<{ target?: string; material: string } | null>(null)
-  const material = compared && compared.target === targetMaterial
-    ? compared.material
-    : targetProfile ?? defaultMaterial
+  // Forget the comparison on the first target change, even if a later pick
+  // returns to the same slug or another target uses the same print profile.
+  if (compared && compared.target !== targetMaterial) setCompared(null)
+  const material = compared?.material ?? targetProfile ?? defaultMaterial
   const setMaterial = (id: string) => setCompared({ target: targetMaterial, material: id })
   const [infill, setInfill] = useState((manifest as Record<string, unknown>)?.print_estimation ? ((manifest as Record<string, unknown>).print_estimation as Record<string, unknown>)?.default_infill as number ?? 0.20 : 0.20)
   const [infillPattern, setInfillPattern] = useState('grid')
   const [nozzleDiameter, setNozzleDiameter] = useState(0.4)
   const [breakdownOpen, setBreakdownOpen] = useState(false)
-  const [livePricing, setLivePricing] = useState<LivePricing | null>(null)
-  useEffect(() => {
-    fetchMaterialPricing(material).then(setLivePricing)
-  }, [material])
 
   const materials = useMemo(() => getMaterialProfiles(manifestMaterials), [manifestMaterials])
   const materialLookup = useMemo(() => buildMaterialLookup(manifestMaterials), [manifestMaterials])
@@ -93,11 +137,6 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
       return { partType, label, est }
     }).filter(p => p.est !== null) as Array<{ partType: string; label: string; est: PrintEstimate }>
   }, [perPartData, material, infill, infillPattern, nozzleDiameter, materialLookup, manifest, language])
-
-  const costRange = useMemo(() => {
-    if (!estimate) return null
-    return computeCostRange(estimate.filament.grams, livePricing)
-  }, [estimate, livePricing])
 
   if (!volumeMm3 || volumeMm3 <= 0) return null
   if (!estimate) return null
@@ -172,33 +211,7 @@ export default function PrintEstimateOverlay({ volumeMm3, boundingBox, perPartDa
           </select>
         </div>
 
-        {/* Prices display in the pricing source's own currency. A toggle used
-            to relabel MXN values as USD (and vice versa) without converting —
-            there is no FX rate anywhere in the system, so relabeling was the
-            only thing it could do. Until an FX layer exists, the label always
-            tells the truth about the number next to it. */}
-        {costRange && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">{t('print.currency') || 'Currency'}:</span>
-            <span className="text-xs font-medium">{costRange.currency}</span>
-          </div>
-        )}
-
-        {/* Aggregate total */}
-        <div className="border-t border-border pt-2 space-y-1">
-          {partEstimates && (
-            <div className="text-muted-foreground font-medium mb-1">{t('print.total')}</div>
-          )}
-          <EstimateRows est={estimate} t={t} costRange={costRange} />
-          {costRange?.source === 'forgesight' && (
-            <div className="text-xs text-primary-readable mt-1 font-medium">
-              {t('print.market_source')}
-            </div>
-          )}
-          <div className="text-xs text-muted-foreground mt-1">
-            {costRange ? (t('print.disclaimer_time') || 'Time estimate \u00b130%') : (t('print.disclaimer') || 'Estimate (\u00b130% for typical parts)')}
-          </div>
-        </div>
+        <MaterialTotal key={material} material={material} estimate={estimate} showTotal={!!partEstimates} t={t} />
 
         {/* Per-part breakdown accordion */}
         {partEstimates && partEstimates.length > 0 && (

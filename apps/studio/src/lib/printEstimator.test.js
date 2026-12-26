@@ -1,9 +1,37 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { computeVolumeMm3, computeBoundingBox, computeCentroid, estimatePrint, getMaterialProfiles, buildMaterialLookup, profileForTargetMaterial } from './printEstimator'
+import { computeVolumeMm3, computeBoundingBox, computeCentroid, estimatePrint, getMaterialProfiles, buildMaterialLookup, profileForTargetMaterial, fetchMaterialPricing } from './printEstimator'
 
 describe('printEstimator', () => {
+  it('does not cache an abandoned response even if parsing finishes after a fresh request', async () => {
+    const quote = currency => ({
+      pricing: { currency, p10_per_kg: 100, p50_per_kg: 200, p90_per_kg: 300 },
+      source: 'forgesight',
+    })
+    let finish
+    const parsing = new Promise(resolve => { finish = resolve })
+    const read = vi.fn(() => parsing)
+    const fetch = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({ ok: true, json: read })
+      .mockResolvedValueOnce({ ok: true, json: async () => quote('USD') })
+      .mockRejectedValue(new Error('Unexpected request'))
+    try {
+      const controller = new AbortController()
+      const stale = fetchMaterialPricing('fixture', undefined, controller.signal)
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+      controller.abort()
+      const current = await fetchMaterialPricing('fixture')
+      expect(current.currency).toBe('USD')
+      finish(quote('MXN'))
+      expect(await stale).toBeNull()
+      expect(await fetchMaterialPricing('fixture')).toEqual(current)
+      expect(fetch).toHaveBeenCalledTimes(2)
+    } finally {
+      fetch.mockRestore()
+    }
+  })
+
   describe('computeVolumeMm3', () => {
     it('returns 0 for null geometry', () => {
       expect(computeVolumeMm3(null)).toBe(0)

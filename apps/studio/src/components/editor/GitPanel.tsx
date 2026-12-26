@@ -220,16 +220,16 @@ export default function GitPanel({ slug }: GitPanelProps) {
           )}
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8 md:h-6 md:w-6 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0" onClick={() => setShowHistory(v => !v)} title="Version History" aria-pressed={showHistory}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 lg:h-6 lg:w-6 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0" onClick={() => setShowHistory(v => !v)} title="Version History" aria-pressed={showHistory}>
             <History className="h-3.5 w-3.5" />
             <span className="sr-only">History</span>
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8 md:h-6 md:w-6 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0" onClick={refresh} disabled={loading} title="Refresh status">
+          <Button variant="ghost" size="icon" className="h-8 w-8 lg:h-6 lg:w-6 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0" onClick={refresh} disabled={loading} title="Refresh status">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span className="sr-only">Refresh</span>
           </Button>
           <Button
-            variant="ghost" size="icon" className="h-8 w-8 md:h-6 md:w-6 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0"
+            variant="ghost" size="icon" className="h-8 w-8 lg:h-6 lg:w-6 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0"
             onClick={handlePull}
             disabled={!!actionLoading || !hasRemote}
             title={hasRemote ? 'Pull' : 'Connect to GitHub first'}
@@ -238,7 +238,7 @@ export default function GitPanel({ slug }: GitPanelProps) {
             <span className="sr-only">Pull</span>
           </Button>
           <Button
-            variant="ghost" size="icon" className="h-8 w-8 md:h-6 md:w-6 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0"
+            variant="ghost" size="icon" className="h-8 w-8 lg:h-6 lg:w-6 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0"
             onClick={handlePush}
             disabled={!!actionLoading || !hasRemote}
             title={hasRemote ? 'Push' : 'Connect to GitHub first'}
@@ -269,12 +269,12 @@ export default function GitPanel({ slug }: GitPanelProps) {
               value={remoteUrl}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRemoteUrl(e.target.value)}
               placeholder="https://github.com/user/repo.git"
-              className="flex-1 px-2 py-2 text-base md:text-xs min-h-[44px] rounded border border-border bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="flex-1 px-2 py-2 text-base lg:text-xs min-h-[44px] rounded border border-border bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') handleConnectRemote() }}
             />
             <Button
               size="sm"
-              className="h-9 md:h-7 text-xs min-h-[44px] md:min-h-0"
+              className="h-9 lg:h-7 text-xs min-h-[44px] lg:min-h-0"
               onClick={handleConnectRemote}
               disabled={!remoteUrl.trim() || !!actionLoading}
             >
@@ -288,7 +288,7 @@ export default function GitPanel({ slug }: GitPanelProps) {
       {allChanged.length > 0 && (
         <div className="max-h-48 overflow-y-auto">
           {allChanged.map(file => (
-            <label key={file} className="flex items-center gap-2 px-3 py-2 md:py-0.5 text-xs hover:bg-muted cursor-pointer min-h-[44px] md:min-h-0">
+            <label key={file} className="flex items-center gap-2 px-3 py-2 lg:py-0.5 text-xs hover:bg-muted cursor-pointer min-h-[44px] lg:min-h-0">
               <input
                 type="checkbox"
                 checked={selectedFiles.includes(file)}
@@ -307,12 +307,12 @@ export default function GitPanel({ slug }: GitPanelProps) {
       {/* Diff preview */}
       {diff && (
         <details className="border-t border-border">
-          <summary className="flex items-center justify-between px-3 py-2 md:py-1 text-xs text-muted-foreground cursor-pointer hover:text-foreground min-h-[44px] md:min-h-0">
+          <summary className="flex items-center justify-between px-3 py-2 lg:py-1 text-xs text-muted-foreground cursor-pointer hover:text-foreground min-h-[44px] lg:min-h-0">
             <span>Diff preview</span>
             <Button
               variant={headDiffMode ? "secondary" : "outline"}
               size="sm"
-              className="min-h-[44px] md:h-5 md:min-h-0 px-2 text-xs md:text-[10px]"
+              className="min-h-[44px] lg:h-5 lg:min-h-0 px-2 text-xs lg:text-[10px]"
               disabled={loadingHeadDiff}
               onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
                 e.preventDefault()
@@ -335,12 +335,12 @@ export default function GitPanel({ slug }: GitPanelProps) {
             value={commitMsg}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCommitMsg(e.target.value)}
             placeholder="Commit message..."
-            className="flex-1 px-2 py-2 text-base md:text-xs min-h-[44px] rounded border border-border bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex-1 px-2 py-2 text-base lg:text-xs min-h-[44px] rounded border border-border bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') handleCommit() }}
           />
           <Button
             size="sm"
-            className="h-9 md:h-7 text-xs min-h-[44px] md:min-h-0"
+            className="h-9 lg:h-7 text-xs min-h-[44px] lg:min-h-0"
             onClick={handleCommit}
             disabled={!commitMsg.trim() || selectedFiles.length === 0 || !!actionLoading}
           >

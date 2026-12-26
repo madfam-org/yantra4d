@@ -185,6 +185,41 @@ test.describe('Graph editor', () => {
     await expect.poll(() => writes.files.at(-1)?.nodes.find((n) => n.id === 'pegs')?.params.x).toEqual({ expr: '12 * i' })
   })
 
+  test('the tablet sheet loads text locally and keeps file actions clear of Close', async ({ page }) => {
+    await page.setViewportSize({ width: 834, height: 1024 })
+    const externalScripts = []
+    page.on('request', request => {
+      if (request.resourceType() === 'script' && new URL(request.url()).origin !== new URL(page.url()).origin) {
+        externalScripts.push(request.url())
+      }
+    })
+    const writes = await mockGraphCartridge(page)
+    await page.route('**/api/projects/test/git/status', route =>
+      route.fulfill({ json: { branch: 'main', files: [], clean: true } }))
+    await goToStudio(page)
+
+    const sheet = page.getByRole('dialog', { name: 'Code editor' })
+    const close = sheet.getByRole('button', { name: 'Close code editor' })
+    const newFile = sheet.getByRole('button', { name: 'New file' })
+    await expect(close).toBeVisible()
+    await expect(newFile).toBeVisible()
+    const dismiss = await close.boundingBox()
+    expect(dismiss.y + dismiss.height).toBeLessThanOrEqual((await newFile.boundingBox()).y)
+    await newFile.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+    await sheet.getByRole('listbox').getByText('part.graph.json', { exact: true }).click()
+    await sheet.getByRole('button', { name: 'Text', exact: true }).click()
+    // A zero-height editor can mount but will only draw the opening brace.
+    await expect(sheet.locator('.monaco-editor .view-lines')).toContainText('base', { timeout: 30_000 })
+    await sheet.getByRole('button', { name: 'Graph', exact: true }).click()
+    await expect(sheet.getByTestId('graph-node-base')).toBeVisible()
+    await close.click()
+    await expect(sheet).toHaveCount(0)
+    expect(externalScripts).toEqual([])
+    expect(writes.files).toEqual([])
+    expect(writes.bindings).toEqual([])
+  })
+
   test('a commons cartridge is edited in place but never written', async ({ page }) => {
     const writes = await mockGraphCartridge(page)
     await page.unroute('**/api/projects/test/meta')

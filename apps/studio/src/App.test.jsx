@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react'
+import { screen, fireEvent, waitFor, act, cleanup, within } from '@testing-library/react'
 import { axe, toHaveNoViolations } from 'jest-axe'
 import App from './App'
 import { renderWithProviders } from './test/render-with-providers'
@@ -336,6 +336,32 @@ describe('App', { timeout: 30000 }, () => {
     await renderApp()
     // Editor is closed by default (sessionStorage is clear)
     expect(sessionStorage.getItem('yantra4d-editor-open')).toBeNull()
+  })
+
+  it.each(['phone', 'tablet', 'desktop'])('shows the open editor once on %s', async (viewport) => {
+    setViewport(viewport)
+    globalThis.__setMediaQuery('(max-width: 767px)', viewport === 'phone')
+    globalThis.__setMediaQuery('(min-width: 768px) and (max-width: 1023px)', viewport === 'tablet')
+    sessionStorage.setItem('yantra4d-editor-open', 'true')
+    await renderApp()
+
+    const sheets = screen.queryAllByRole('dialog', { name: 'Code editor' })
+    const panels = document.querySelectorAll('[data-panel-id="editor"]')
+    expect(sheets).toHaveLength(viewport === 'desktop' ? 0 : 1)
+    expect(panels).toHaveLength(viewport === 'desktop' ? 1 : 0)
+    expect(screen.getAllByTestId('studio-main-view')).toHaveLength(1)
+  })
+
+  it('closes the tablet editor from its own labelled button', async () => {
+    setViewport('tablet')
+    globalThis.__setMediaQuery('(min-width: 768px) and (max-width: 1023px)', true)
+    sessionStorage.setItem('yantra4d-editor-open', 'true')
+    await renderApp()
+
+    const sheet = screen.getByRole('dialog', { name: 'Code editor' })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close code editor' }))
+    expect(sessionStorage.getItem('yantra4d-editor-open')).toBe('false')
+    expect(screen.queryByRole('dialog', { name: 'Code editor' })).not.toBeInTheDocument()
   })
 
   it('passes orientation="horizontal" to the desktop panel group', async () => {

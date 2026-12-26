@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react'
-import Editor from '@monaco-editor/react'
 import type { OnMount, OnChange } from '@monaco-editor/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +17,8 @@ import { FileCode, Plus, X, Loader2, Sparkles } from 'lucide-react'
 const AiChatPanel = lazy(() => import('../ai/AiChatPanel'))
 import { useTheme } from '../../contexts/system/ThemeProvider'
 import GraphIssues from './GraphIssues'
+// Keep the text editor and its workers out of the initial Studio bundle.
+const Editor = lazy(() => import('./StudioTextEditor'))
 const GraphEditor = lazy(() => import('./graph/GraphEditor'))
 import { listFiles, readFile, createFile, deleteFile } from '../../services/domain/editorService'
 import type { GraphBindingsResponse } from '../../services/domain/editorService'
@@ -202,24 +203,40 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
     tabButtons.current.get(path)?.focus()
   }
 
+  // Text, canvas and accepted suggestions share the same permissions,
+  // validation, binding updates and forced preview for graph documents.
+  const scheduleGraph = useCallback((path: string, content: string, bindings = draftBindings) => {
+    if (graphSaveBlocked || !isSavableGraph(content, bindings)) {
+      graphPersistence.cancel(path)
+      return
+    }
+    graphPersistence.schedule(path, content, bindBlocked ? null : bindingChanges(savedBindings, bindings))
+  }, [graphSaveBlocked, bindBlocked, draftBindings, savedBindings, graphPersistence])
+
+  const saveText = useCallback((path: string, content: string) => {
+    if (path.endsWith('.graph.json')) scheduleGraph(path, content)
+    else void saveAndRender(path, content)
+  }, [scheduleGraph, saveAndRender])
+
   const handleContentChange: OnChange = useCallback((value) => {
     if (!activeTab) return
+    const content = value ?? ''
     setOpenTabs(prev => prev.map(t =>
-      t.path === activeTab
-        ? { ...t, content: value ?? '', dirty: (value ?? '') !== t.originalContent }
-        : t
+      t.path === activeTab ? { ...t, content, dirty: content !== t.originalContent } : t
     ))
-    // A graph document in a commons cartridge is never written: edit, export, or fork it.
-    if (activeTab.endsWith('.graph.json') && graphSaveBlocked) return
-    saveAndRender(activeTab, value ?? '')
-  }, [activeTab, saveAndRender, graphSaveBlocked])
+    saveText(activeTab, content)
+  }, [activeTab, saveText])
 
   const handleSave = useCallback(async () => {
     const tab = openTabs.find(t => t.path === activeTab)
     if (tab && tab.path.endsWith('.graph.json')) {
       // Graph documents save through the graph path: never into a commons
       // cartridge, and together with any binding the author changed.
-      if (graphSaveBlocked) { setError(graphSaveBlocked); return }
+      if (graphSaveBlocked || !isSavableGraph(tab.content, draftBindings)) {
+        graphPersistence.cancel(tab.path)
+        if (graphSaveBlocked) setError(graphSaveBlocked)
+        return
+      }
       const changes = bindBlocked ? null : pendingBindings
       if (!tab.dirty && (!changes || Object.keys(changes).length === 0)) return
       setSaving(true)
@@ -232,13 +249,13 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
     try {
       await saveImmediate(tab.path, tab.content)
       setOpenTabs(prev => prev.map(t =>
-        t.path === activeTab ? { ...t, originalContent: t.content, dirty: false } : t
+        t.path === activeTab ? { ...t, originalContent: tab.content, dirty: t.content !== tab.content } : t
       ))
     } catch (e) {
       setError((e as Error).message)
     }
     setSaving(false)
-  }, [activeTab, openTabs, saveImmediate, graphSaveBlocked, bindBlocked, pendingBindings, graphPersistence])
+  }, [activeTab, openTabs, saveImmediate, graphSaveBlocked, bindBlocked, draftBindings, pendingBindings, graphPersistence])
 
   // Ctrl+S handler
   useEffect(() => {
@@ -286,7 +303,8 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
     }
   }, [slug, closeTab, t])
 
-  const activeContent = openTabs.find(t => t.path === activeTab)?.content || ''
+  const activeGraphTab = openTabs.find(t => t.path === activeTab)
+  const activeContent = activeGraphTab?.content || ''
   // Graph documents are JSON, not OpenSCAD — highlight them as such and run the
   // transpiler's validation rules against the buffer as the author types.
   const isGraphFile = (activeTab ?? '').endsWith('.graph.json')
@@ -304,23 +322,17 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
       t.path === activeTab ? { ...t, content, dirty: content !== t.originalContent } : t
     ))
     if (bindings) setBindingState(prev => ({ ...prev, draft: bindings }))
-    const changes = bindings ? bindingChanges(savedBindings, bindings) : pendingBindings
-    // Geometry edits preview through the existing render, but only where a
-    // save is allowed and only once the transpiler would accept the document;
-    // moving a node changes no geometry, so it waits for an explicit save.
-    if (layoutOnly || graphSaveBlocked || !isSavableGraph(content, bindings ?? draftBindings)) return
-    graphPersistence.schedule(activeTab, content, bindBlocked ? null : changes)
-  }, [activeTab, graphSaveBlocked, bindBlocked, savedBindings, draftBindings, pendingBindings, graphPersistence])
+    // Moving a node changes no geometry, so it waits for an explicit save.
+    if (!layoutOnly) scheduleGraph(activeTab, content, bindings)
+  }, [activeTab, scheduleGraph])
 
   const handleGraphBindingsChange = useCallback((draft: BindingMap) => {
     setBindingState(prev => ({ ...prev, draft }))
     // A binding changes what the render reads, so it previews like a geometry edit.
     const tab = openTabs.find(t => t.path === activeTab)
-    if (!tab || graphSaveBlocked || bindBlocked || !isSavableGraph(tab.content, draft)) return
-    graphPersistence.schedule(tab.path, tab.content, bindingChanges(savedBindings, draft))
-  }, [openTabs, activeTab, graphSaveBlocked, bindBlocked, savedBindings, graphPersistence])
+    if (tab && !bindBlocked) scheduleGraph(tab.path, tab.content, draft)
+  }, [openTabs, activeTab, bindBlocked, scheduleGraph])
 
-  const activeGraphTab = openTabs.find(t => t.path === activeTab)
   const graphSaveStatus = graphPersistence.status === 'saving' ? 'saving'
     : graphPersistence.status === 'error' ? 'error'
       : (activeGraphTab?.dirty || Object.keys(pendingBindings).length > 0) ? 'dirty'
@@ -336,35 +348,34 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
   }, [openTabs])
 
   const handleApplyEdits = useCallback((edits: CodeEdit[]) => {
-    for (const edit of edits) {
-      setOpenTabs(prev => prev.map(t => {
-        if (t.path === edit.file) {
-          const newContent = t.content.replace(edit.search, edit.replace)
-          if (newContent !== t.content) {
-            saveAndRender(t.path, newContent)
-            return { ...t, content: newContent, dirty: newContent !== t.originalContent }
-          }
-        }
-        return t
-      }))
-    }
-  }, [saveAndRender])
+    // Apply all substitutions before validating. Saving inside a state updater
+    // can duplicate writes when React replays it, or save a partial edit.
+    const updated = openTabs.map(tab => {
+      let content = tab.content
+      for (const edit of edits) {
+        if (edit.file === tab.path) content = content.replace(edit.search, edit.replace)
+      }
+      if (content === tab.content) return tab
+      saveText(tab.path, content)
+      return { ...tab, content, dirty: content !== tab.originalContent }
+    })
+    setOpenTabs(updated)
+  }, [openTabs, saveText])
 
   return (
     <div className="flex flex-col h-full border-r border-border">
       {error && (
         <div className="px-3 py-1.5 text-xs bg-destructive/15 text-destructive-readable">
           {error}
-          <button type="button" onClick={() => setError(null)} className="ml-2 min-h-[44px] underline underline-offset-4 md:min-h-0">{t('graph.dismiss')}</button>
+          <button type="button" onClick={() => setError(null)} className="ml-2 min-h-[44px] underline underline-offset-4 lg:min-h-0">{t('graph.dismiss')}</button>
         </div>
       )}
 
       {/* File tree */}
       <div className="flex-none border-b border-border">
-        {/* On a phone the sheet keeps its own close button in this corner. */}
-        <div className="flex items-center justify-between py-1.5 pl-3 pr-14 md:pr-3">
+        <div className="flex items-center justify-between px-3 py-1.5">
           <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('editor.files')}</span>
-          <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] md:h-6 md:w-6 md:min-h-0 md:min-w-0" onClick={() => { setNewFileName(''); setShowNewFileDialog(true) }} title={t('editor.new_file')}>
+          <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] lg:h-6 lg:w-6 lg:min-h-0 lg:min-w-0" onClick={() => { setNewFileName(''); setShowNewFileDialog(true) }} title={t('editor.new_file')}>
             <Plus className="h-3.5 w-3.5" />
             <span className="sr-only">{t('editor.new_file')}</span>
           </Button>
@@ -389,14 +400,14 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
                     event.preventDefault()
                     openFile(f.path)
                   }}
-                  className={`w-full text-left px-3 py-1 min-h-[44px] md:min-h-0 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none flex items-center gap-1.5 group cursor-pointer ${activeTab === f.path ? 'bg-muted font-medium' : ''}`}
+                  className={`w-full text-left px-3 py-1 min-h-[44px] lg:min-h-0 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none flex items-center gap-1.5 group cursor-pointer ${activeTab === f.path ? 'bg-muted font-medium' : ''}`}
                   onClick={() => openFile(f.path)}
                 >
                   <FileCode className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate flex-1">{f.path}</span>
                   <button
                     type="button"
-                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-destructive-readable focus-visible:opacity-100"
+                    className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 flex items-center justify-center text-muted-foreground hover:text-destructive-readable focus-visible:opacity-100"
                     onClick={(e: React.MouseEvent<HTMLButtonElement>) => handleDeleteFile(f.path, e)}
                     title={t('editor.delete_file', { path: f.path })}
                   >
@@ -425,7 +436,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
                 role="tab"
                 aria-selected={tab.path === activeTab}
                 tabIndex={tab.path === activeTab ? 0 : -1}
-                className="flex min-h-11 items-center gap-1 pl-3 pr-1 text-xs whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-8"
+                className="flex min-h-11 items-center gap-1 pl-3 pr-1 text-xs whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:min-h-8"
                 onClick={() => setActiveTab(tab.path)}
                 onKeyDown={(event) => onTabKey(event, index)}
               >
@@ -434,7 +445,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
               </button>
               <button
                 type="button"
-                className="flex size-11 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:size-8"
+                className="flex size-11 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:size-8"
                 onClick={() => closeTab(tab.path, true)}
                 aria-label={t('editor.close_file', { path: tab.path })}
               >
@@ -456,7 +467,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
                   key={String(asGraph)}
                   size="sm"
                   variant={graphView === asGraph ? 'secondary' : 'ghost'}
-                  className="h-7 min-h-[44px] md:min-h-0 px-2 text-xs"
+                  className="h-7 min-h-[44px] lg:min-h-0 px-2 text-xs"
                   onClick={() => setGraphView(asGraph)}
                   aria-pressed={graphView === asGraph}
                 >
@@ -468,7 +479,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
           <Button
             variant={aiOpen ? 'secondary' : 'ghost'}
             size="sm"
-            className="ml-auto min-h-[44px] md:h-7 md:min-h-0 text-xs gap-1"
+            className="ml-auto min-h-[44px] lg:h-7 lg:min-h-0 text-xs gap-1"
             onClick={() => setAiOpen(prev => !prev)}
           >
             <Sparkles className="h-3 w-3" />
@@ -478,7 +489,8 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
       )}
 
       {/* Editor */}
-      <div className={showCanvas ? 'flex-1 min-h-[200px] overflow-hidden' : 'flex-1 min-h-[200px]'}>
+      {/* A sheet has no fixed parent height. Give percentage-sized editors a definite canvas. */}
+      <div className="h-[min(22rem,55dvh)] min-h-[200px] flex-none overflow-hidden lg:h-auto lg:flex-1">
         {showCanvas ? (
           <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t('inside.loading')}</div>}>
             <GraphEditor
@@ -504,22 +516,24 @@ export default function ScadEditor({ slug, handleGenerate, manifest, mode, onFor
             />
           </Suspense>
         ) : activeTab ? (
-          <Editor
-            language={isGraphFile ? 'json' : SCAD_LANGUAGE_ID}
-            value={activeContent}
-            onChange={handleContentChange}
-            onMount={handleEditorMount}
-            theme={theme === 'dark' ? 'vs-dark' : 'light'}
-            options={{
-              minimap: { enabled: false },
-              fontSize: 14,
-              lineNumbers: 'on',
-              scrollBeyondLastLine: false,
-              wordWrap: 'on',
-              tabSize: 2,
-              automaticLayout: true,
-            }}
-          />
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t('ui.loading')}</div>}>
+            <Editor
+              language={isGraphFile ? 'json' : SCAD_LANGUAGE_ID}
+              value={activeContent}
+              onChange={handleContentChange}
+              onMount={handleEditorMount}
+              theme={theme === 'dark' ? 'vs-dark' : 'light'}
+              options={{
+                minimap: { enabled: false },
+                fontSize: 14,
+                lineNumbers: 'on',
+                scrollBeyondLastLine: false,
+                wordWrap: 'on',
+                tabSize: 2,
+                automaticLayout: true,
+              }}
+            />
+          </Suspense>
         ) : (
           <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
             {t('editor.select_file')}

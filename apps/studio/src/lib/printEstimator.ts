@@ -422,7 +422,8 @@ const PRICING_CACHE_TTL = 5 * 60 * 1000 // 5 minutes
  * Fetch live material pricing from the backend (which proxies ForgeSight).
  * Caches client-side for 5 minutes.
  */
-export async function fetchMaterialPricing(materialId: string, apiBase?: string): Promise<LivePricing | null> {
+export async function fetchMaterialPricing(materialId: string, apiBase?: string, signal?: AbortSignal): Promise<LivePricing | null> {
+  if (signal?.aborted) return null
   const cacheKey = materialId
   const cached = pricingCache[cacheKey]
   if (cached && Date.now() - cached.timestamp < PRICING_CACHE_TTL) {
@@ -431,11 +432,13 @@ export async function fetchMaterialPricing(materialId: string, apiBase?: string)
 
   try {
     const base = apiBase || ''
-    const resp = await fetch(`${base}/api/pricing/benchmark?material=${encodeURIComponent(materialId)}`)
-    if (!resp.ok) return null
+    const resp = await fetch(`${base}/api/pricing/benchmark?material=${encodeURIComponent(materialId)}`, { signal })
+    if (!resp.ok || signal?.aborted) return null
 
     const data = await resp.json()
-    if (!data.pricing) return null
+    // A superseded read can finish parsing after a newer quote has arrived.
+    // It must not replace the current entry in the shared material cache.
+    if (signal?.aborted || !data.pricing) return null
 
     const pricing: LivePricing = {
       p10PerKg: data.pricing.p10_per_kg,

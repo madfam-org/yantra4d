@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import PrintEstimateOverlay from './PrintEstimateOverlay'
+import { fetchMaterialPricing } from '../../lib/printEstimator'
 import { LanguageProvider } from '../../contexts/system/LanguageProvider'
 import { ManifestProvider } from '../../contexts/project/ManifestProvider'
 import { MemoryRouter } from 'react-router-dom'
@@ -454,6 +455,35 @@ describe('PrintEstimateOverlay', () => {
     )
     const select = () => screen.getByLabelText('Material:')
     const note = () => screen.queryByText(/no print estimate for the model's material/)
+    // Deliberately ignore cancellation so a late response can still arrive
+    // after the model has moved on, including back to the same material.
+    function deferredPrices() {
+      // Keep these quotes fresh within this test and expired for later ones.
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(0)
+      onTestFinished(() => clock.mockRestore())
+      const requests = []
+      globalThis.fetch.mockImplementation((url, { signal } = {}) => {
+        const { pathname, searchParams } = new URL(url, 'https://example.invalid')
+        if (pathname !== '/api/pricing/benchmark') return Promise.reject(new Error('offline'))
+        return new Promise((resolve) => {
+          requests.push({
+            material: searchParams.get('material'),
+            signal,
+            settle: async (currency) => act(async () => {
+              resolve({
+                ok: !!currency,
+                json: async () => ({
+                  pricing: { p10_per_kg: 100, p50_per_kg: 200, p90_per_kg: 300, currency },
+                  source: 'forgesight',
+                  sample_count: 3,
+                }),
+              })
+            }),
+          })
+        })
+      })
+      return requests
+    }
 
     it('starts from it, and moves with it', () => {
       const { rerender } = render(overlay('bambu-tpu-95a'))
@@ -472,6 +502,70 @@ describe('PrintEstimateOverlay', () => {
       expect(select()).toHaveValue('abs')
       rerender(overlay('polymaker-polylite-petg'))
       expect(select()).toHaveValue('petg')
+    })
+
+    it('forgets a comparison when returning to the first target but keeps print settings', () => {
+      const { rerender } = render(overlay('bambu-tpu-95a'))
+      fireEvent.change(select(), { target: { value: 'abs' } })
+      fireEvent.change(screen.getByLabelText('Infill:'), { target: { value: '0.5' } })
+      expect(select()).toHaveValue('abs')
+      rerender(overlay('polymaker-polylite-petg'))
+      expect(select()).toHaveValue('petg')
+      rerender(overlay('bambu-tpu-95a'))
+      expect(select()).toHaveValue('tpu')
+      expect(screen.getByLabelText('Infill:')).toHaveValue('0.5')
+    })
+
+    it('resets a comparison between different targets that use the same print profile', () => {
+      const { rerender } = render(overlay('polymaker-polylite-pla'))
+      fireEvent.change(select(), { target: { value: 'abs' } })
+      rerender(overlay('polymaker-polyterra-pla'))
+      expect(select()).toHaveValue('pla')
+      rerender(overlay('polymaker-polylite-pla'))
+      expect(select()).toHaveValue('pla')
+    })
+
+    it('only requests prices when it can show a live estimate', () => {
+      const requests = deferredPrices()
+      renderWithProviders(<PrintEstimateOverlay volumeMm3={5000} boundingBox={box} />)
+      renderWithProviders(<PrintEstimateOverlay volumeMm3={0} boundingBox={box} inline />)
+      expect(requests).toHaveLength(0)
+    })
+
+    it('removes the previous range and source while a comparison is pending or unavailable', async () => {
+      const requests = deferredPrices()
+      render(overlay('bambu-tpu-95a'))
+      await requests[0].settle('MXN')
+      expect(screen.getByText('Market pricing via ForgeSight')).toBeInTheDocument()
+      expect(screen.getByText('MXN')).toBeInTheDocument()
+      fireEvent.change(select(), { target: { value: 'petg' } })
+      expect(requests.map(r => r.material)).toEqual(['tpu', 'petg'])
+      expect(screen.queryAllByText(/MXN/)).toHaveLength(0)
+      expect(screen.queryByText('Market pricing via ForgeSight')).toBeNull()
+      expect(screen.getByText(/^~\$/)).toBeInTheDocument()
+      await requests[1].settle(null)
+      expect(screen.queryByText('Currency:')).toBeNull()
+      expect(screen.getByText(/^~\$/)).toBeInTheDocument()
+    })
+
+    it('ignores a late result for a different target and an older request for the same one', async () => {
+      const requests = deferredPrices()
+      const { rerender, unmount } = render(overlay('bambu-abs-gf'))
+      rerender(overlay('polymaker-polylite-pla'))
+      rerender(overlay('bambu-abs-gf'))
+      expect(requests.map(r => r.material)).toEqual(['abs', 'pla', 'abs'])
+      expect(requests.map(r => r.signal.aborted)).toEqual([true, true, false])
+      await requests[2].settle('USD')
+      expect(screen.getByText('USD')).toBeInTheDocument()
+      await requests[1].settle('MXN')
+      expect(screen.queryAllByText(/MXN/)).toHaveLength(0)
+      await requests[0].settle('CAD')
+      expect(screen.queryAllByText(/CAD/)).toHaveLength(0)
+      expect(screen.getByText('USD')).toBeInTheDocument()
+      expect((await fetchMaterialPricing('abs')).currency).toBe('USD')
+      expect(requests).toHaveLength(3)
+      unmount()
+      expect(requests[2].signal.aborted).toBe(true)
     })
 
     it('says so when the material has no estimate', () => {

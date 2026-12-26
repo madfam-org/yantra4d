@@ -40,6 +40,33 @@ describe('useEditorRender', () => {
     expect(writeFile).toHaveBeenCalledWith('proj', 'main.scad', 'cube(20);')
   })
 
+  it('debounces independently when two files are edited in quick succession', async () => {
+    const { result } = renderHook(() => useEditorRender({ slug: 'proj', handleGenerate: vi.fn() }))
+    act(() => {
+      result.current.saveAndRender('a.scad', 'first')
+      result.current.saveAndRender('b.scad', 'second')
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(900) })
+    expect(writeFile).toHaveBeenCalledTimes(2)
+    expect(writeFile).toHaveBeenCalledWith('proj', 'a.scad', 'first')
+    expect(writeFile).toHaveBeenCalledWith('proj', 'b.scad', 'second')
+  })
+
+  it('waits for a slow autosave before writing the newer explicit save to the same file', async () => {
+    const { result } = renderHook(() => useEditorRender({ slug: 'proj', handleGenerate: vi.fn() }))
+    let finish
+    writeFile.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    act(() => {
+      result.current.saveAndRender('main.scad', 'slow')
+      vi.advanceTimersByTime(900)
+    })
+    const next = result.current.saveImmediate('main.scad', 'latest')
+    expect(writeFile).toHaveBeenCalledTimes(1)
+    finish()
+    await next
+    expect(writeFile).toHaveBeenLastCalledWith('proj', 'main.scad', 'latest')
+  })
+
   it('saveImmediate writes without debounce', async () => {
     const handleGenerate = vi.fn()
     const { result } = renderHook(() => useEditorRender({ slug: 'proj', handleGenerate }))

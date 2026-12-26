@@ -177,24 +177,40 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
     }
   }, [activeTab, openTabs])
 
+  // Text, canvas and accepted suggestions share the same permissions,
+  // validation, binding updates and forced preview for graph documents.
+  const scheduleGraph = useCallback((path: string, content: string, bindings = draftBindings) => {
+    if (graphSaveBlocked || !isSavableGraph(content, bindings)) {
+      graphPersistence.cancel(path)
+      return
+    }
+    graphPersistence.schedule(path, content, bindBlocked ? null : bindingChanges(savedBindings, bindings))
+  }, [graphSaveBlocked, bindBlocked, draftBindings, savedBindings, graphPersistence])
+
+  const saveText = useCallback((path: string, content: string) => {
+    if (path.endsWith('.graph.json')) scheduleGraph(path, content)
+    else void saveAndRender(path, content)
+  }, [scheduleGraph, saveAndRender])
+
   const handleContentChange: OnChange = useCallback((value) => {
     if (!activeTab) return
+    const content = value ?? ''
     setOpenTabs(prev => prev.map(t =>
-      t.path === activeTab
-        ? { ...t, content: value ?? '', dirty: (value ?? '') !== t.originalContent }
-        : t
+      t.path === activeTab ? { ...t, content, dirty: content !== t.originalContent } : t
     ))
-    // A graph document in a commons cartridge is never written: edit, export, or fork it.
-    if (activeTab.endsWith('.graph.json') && graphSaveBlocked) return
-    saveAndRender(activeTab, value ?? '')
-  }, [activeTab, saveAndRender, graphSaveBlocked])
+    saveText(activeTab, content)
+  }, [activeTab, saveText])
 
   const handleSave = useCallback(async () => {
     const tab = openTabs.find(t => t.path === activeTab)
     if (tab && tab.path.endsWith('.graph.json')) {
       // Graph documents save through the graph path: never into a commons
       // cartridge, and together with any binding the author changed.
-      if (graphSaveBlocked) { setError(graphSaveBlocked); return }
+      if (graphSaveBlocked || !isSavableGraph(tab.content, draftBindings)) {
+        graphPersistence.cancel(tab.path)
+        if (graphSaveBlocked) setError(graphSaveBlocked)
+        return
+      }
       const changes = bindBlocked ? null : pendingBindings
       if (!tab.dirty && (!changes || Object.keys(changes).length === 0)) return
       setSaving(true)
@@ -207,13 +223,13 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
     try {
       await saveImmediate(tab.path, tab.content)
       setOpenTabs(prev => prev.map(t =>
-        t.path === activeTab ? { ...t, originalContent: t.content, dirty: false } : t
+        t.path === activeTab ? { ...t, originalContent: tab.content, dirty: t.content !== tab.content } : t
       ))
     } catch (e) {
       setError((e as Error).message)
     }
     setSaving(false)
-  }, [activeTab, openTabs, saveImmediate, graphSaveBlocked, bindBlocked, pendingBindings, graphPersistence])
+  }, [activeTab, openTabs, saveImmediate, graphSaveBlocked, bindBlocked, draftBindings, pendingBindings, graphPersistence])
 
   // Ctrl+S handler
   useEffect(() => {
@@ -261,7 +277,8 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
     }
   }, [slug, closeTab])
 
-  const activeContent = openTabs.find(t => t.path === activeTab)?.content || ''
+  const activeGraphTab = openTabs.find(t => t.path === activeTab)
+  const activeContent = activeGraphTab?.content || ''
   // Graph documents are JSON, not OpenSCAD — highlight them as such and run the
   // transpiler's validation rules against the buffer as the author types.
   const isGraphFile = (activeTab ?? '').endsWith('.graph.json')
@@ -278,23 +295,17 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
       t.path === activeTab ? { ...t, content, dirty: content !== t.originalContent } : t
     ))
     if (bindings) setBindingState(prev => ({ ...prev, draft: bindings }))
-    const changes = bindings ? bindingChanges(savedBindings, bindings) : pendingBindings
-    // Geometry edits preview through the existing render, but only where a
-    // save is allowed and only once the transpiler would accept the document;
-    // moving a node changes no geometry, so it waits for an explicit save.
-    if (layoutOnly || graphSaveBlocked || !isSavableGraph(content, bindings ?? draftBindings)) return
-    graphPersistence.schedule(activeTab, content, bindBlocked ? null : changes)
-  }, [activeTab, graphSaveBlocked, bindBlocked, savedBindings, draftBindings, pendingBindings, graphPersistence])
+    // Moving a node changes no geometry, so it waits for an explicit save.
+    if (!layoutOnly) scheduleGraph(activeTab, content, bindings)
+  }, [activeTab, scheduleGraph])
 
   const handleGraphBindingsChange = useCallback((draft: BindingMap) => {
     setBindingState(prev => ({ ...prev, draft }))
     // A binding changes what the render reads, so it previews like a geometry edit.
     const tab = openTabs.find(t => t.path === activeTab)
-    if (!tab || graphSaveBlocked || bindBlocked || !isSavableGraph(tab.content, draft)) return
-    graphPersistence.schedule(tab.path, tab.content, bindingChanges(savedBindings, draft))
-  }, [openTabs, activeTab, graphSaveBlocked, bindBlocked, savedBindings, graphPersistence])
+    if (tab && !bindBlocked) scheduleGraph(tab.path, tab.content, draft)
+  }, [openTabs, activeTab, bindBlocked, scheduleGraph])
 
-  const activeGraphTab = openTabs.find(t => t.path === activeTab)
   const graphSaveStatus = graphPersistence.status === 'saving' ? 'saving'
     : graphPersistence.status === 'error' ? 'error'
       : (activeGraphTab?.dirty || Object.keys(pendingBindings).length > 0) ? 'dirty'
@@ -310,19 +321,19 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
   }, [openTabs])
 
   const handleApplyEdits = useCallback((edits: CodeEdit[]) => {
-    for (const edit of edits) {
-      setOpenTabs(prev => prev.map(t => {
-        if (t.path === edit.file) {
-          const newContent = t.content.replace(edit.search, edit.replace)
-          if (newContent !== t.content) {
-            saveAndRender(t.path, newContent)
-            return { ...t, content: newContent, dirty: newContent !== t.originalContent }
-          }
-        }
-        return t
-      }))
-    }
-  }, [saveAndRender])
+    // Apply all substitutions before validating. Saving inside a state updater
+    // can duplicate writes when React replays it, or save a partial edit.
+    const updated = openTabs.map(tab => {
+      let content = tab.content
+      for (const edit of edits) {
+        if (edit.file === tab.path) content = content.replace(edit.search, edit.replace)
+      }
+      if (content === tab.content) return tab
+      saveText(tab.path, content)
+      return { ...tab, content, dirty: content !== tab.originalContent }
+    })
+    setOpenTabs(updated)
+  }, [openTabs, saveText])
 
   return (
     <div className="flex flex-col h-full border-r border-border">

@@ -29,13 +29,14 @@ vi.mock('../../hooks/editor/useEditorRender', () => ({
   useEditorRender: () => ({ saveAndRender: mockSaveAndRender, saveImmediate: vi.fn() }),
 }))
 
+const mockCancel = vi.fn()
 const mockSchedule = vi.fn()
 const mockSaveNow = vi.fn()
 let persistenceOptions = null
 vi.mock('../../hooks/editor/useGraphPersistence', () => ({
   useGraphPersistence: (options) => {
     persistenceOptions = options
-    return { status: 'idle', error: null, schedule: mockSchedule, saveNow: mockSaveNow, cancel: vi.fn() }
+    return { status: 'idle', error: null, schedule: mockSchedule, saveNow: mockSaveNow, cancel: mockCancel }
   },
 }))
 
@@ -44,7 +45,13 @@ vi.mock('../../hooks/project/useProjectMeta', () => ({ useProjectMeta: () => pro
 vi.mock('../../contexts/system/ThemeProvider', () => ({ useTheme: () => ({ theme: 'light' }) }))
 vi.mock('../../contexts/system/LanguageProvider', () => ({ useLanguage: () => ({ t: (key) => key }) }))
 vi.mock('../../lib/scad-language', () => ({ registerScadLanguage: vi.fn(), SCAD_LANGUAGE_ID: 'openscad' }))
-vi.mock('../ai/AiChatPanel', () => ({ default: () => null }))
+let applyEdits
+vi.mock('../ai/AiChatPanel', () => ({
+  default: ({ onApplyEdits }) => {
+    applyEdits = onApplyEdits
+    return <div data-testid="suggestions" />
+  },
+}))
 
 // The graph editor itself is tested in graph/GraphEditor.test.jsx; here it is a
 // stub that exposes the props ScadEditor hands it and lets a test fire edits.
@@ -116,6 +123,52 @@ describe('ScadEditor graph save path', () => {
     act(() => editorProps.onDocumentChange(json(edited), { layoutOnly: false }))
     expect(mockSchedule).toHaveBeenCalledWith('flange.graph.json', json(edited), {})
     expect(screen.getByTestId('graph-editor-mock').dataset.status).toBe('dirty')
+  })
+
+  it('keeps valid text changes on the graph save path, including pending bindings', async () => {
+    await openGraph()
+    act(() => editorProps.onBindingsChange({ plate_radius: ['outline.r'], thickness: ['plate.height'] }))
+    mockSchedule.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    const text = await screen.findByTestId('monaco-editor')
+    const edited = structuredClone(VALID)
+    edited.nodes[1].params.height = 19
+    fireEvent.change(text, { target: { value: json(edited) } })
+    expect(mockSchedule).toHaveBeenCalledExactlyOnceWith('flange.graph.json', json(edited), { thickness: 'plate.height' })
+    expect(mockSaveAndRender).not.toHaveBeenCalled()
+  })
+
+  it.each(['', '{"nodes":', '{"version":"1.0.0","nodes":[]}'])(
+    'keeps incomplete graph text in the buffer on typing and Ctrl+S (%j)', async value => {
+      await openGraph()
+      fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+      fireEvent.change(await screen.findByTestId('monaco-editor'), { target: { value } })
+      fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+      expect(mockSaveAndRender).not.toHaveBeenCalled()
+      expect(mockSchedule).not.toHaveBeenCalled()
+      expect(mockSaveNow).not.toHaveBeenCalled()
+      expect(mockCancel).toHaveBeenCalledWith('flange.graph.json')
+      expect(screen.getByTestId('monaco-editor')).toHaveValue(value)
+    },
+  )
+
+  it.each(['fork', 'commons', 'other'])('applies suggested graph edits through the same rules on %s', async source => {
+    if (source === 'commons') projectMeta = null
+    if (source === 'other') projectMeta = { source: { type: 'github' }, can_write: false }
+    await openGraph()
+    fireEvent.click(screen.getByRole('button', { name: 'AI' }))
+    await screen.findByTestId('suggestions')
+    const edited = structuredClone(VALID)
+    edited.nodes[1].params.height = 17
+    act(() => applyEdits([
+      { file: 'flange.graph.json', search: '"height": 8', replace: '"height": 12' },
+      { file: 'flange.graph.json', search: '"height": 12', replace: '"height": 17' },
+    ]))
+    expect(mockSaveAndRender).not.toHaveBeenCalled()
+    if (source === 'fork') expect(mockSchedule).toHaveBeenCalledExactlyOnceWith('flange.graph.json', json(edited), {})
+    else expect(mockSchedule).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    expect(await screen.findByTestId('monaco-editor')).toHaveValue(json(edited))
   })
 
   it('does not write a document the transpiler would reject', async () => {

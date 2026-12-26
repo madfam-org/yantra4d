@@ -13,12 +13,11 @@
  * Callers decide whether a project may be written at all: this hook is only
  * ever handed a fork or an imported repository, never a commons cartridge.
  */
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useFileSaves } from './useFileSaves'
 import { updateGraphBindings, writeFile } from '../../services/domain/editorService'
 import { bumpSourceRevision } from '../../services/cache/sourceRevision'
 import type { GraphBindingsResponse } from '../../services/domain/editorService'
-
-const DEBOUNCE_MS = 800
 
 export type BindingChanges = Record<string, string | string[] | null>
 
@@ -35,15 +34,15 @@ export interface GraphPersistOptions {
 export interface GraphPersistence {
   status: 'idle' | 'pending' | 'saving' | 'saved' | 'error'
   error: string | null
-  /** Debounced: the latest call within the window wins. */
+  /** Debounced: the latest call for each file wins. */
   schedule: (path: string, content: string, bindings: BindingChanges | null) => void
   /** Immediate; resolves true when everything was written. */
   saveNow: (path: string, content: string, bindings: BindingChanges | null) => Promise<boolean>
-  cancel: () => void
+  cancel: (path?: string) => void
 }
 
 export function useGraphPersistence({ slug, handleGenerate, onBindingsSaved, onSaved }: GraphPersistOptions): GraphPersistence {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { cancel, schedule: debounce, writeNow } = useFileSaves(slug)
   const [status, setStatus] = useState<GraphPersistence['status']>('idle')
   const [error, setError] = useState<string | null>(null)
 
@@ -68,24 +67,13 @@ export function useGraphPersistence({ slug, handleGenerate, onBindingsSaved, onS
     }
   }, [slug, handleGenerate, onBindingsSaved, onSaved])
 
-  const cancel = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = null
-  }, [])
-
   const schedule = useCallback((path: string, content: string, bindings: BindingChanges | null) => {
-    cancel()
     setStatus('pending')
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null
-      void run(path, content, bindings)
-    }, DEBOUNCE_MS)
-  }, [cancel, run])
+    debounce(path, () => run(path, content, bindings))
+  }, [debounce, run])
 
-  const saveNow = useCallback((path: string, content: string, bindings: BindingChanges | null) => {
-    cancel()
-    return run(path, content, bindings)
-  }, [cancel, run])
+  const saveNow = useCallback((path: string, content: string, bindings: BindingChanges | null) =>
+    writeNow(path, () => run(path, content, bindings)), [writeNow, run])
 
   return { status, error, schedule, saveNow, cancel }
 }

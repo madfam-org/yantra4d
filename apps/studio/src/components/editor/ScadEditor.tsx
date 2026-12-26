@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react'
-import Editor from '@monaco-editor/react'
 import type { OnMount, OnChange } from '@monaco-editor/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +17,8 @@ import { FileCode, Plus, X, Loader2, Sparkles } from 'lucide-react'
 const AiChatPanel = lazy(() => import('../ai/AiChatPanel'))
 import { useTheme } from '../../contexts/system/ThemeProvider'
 import GraphIssues from './GraphIssues'
+// Keep the text editor and its workers out of the initial Studio bundle.
+const Editor = lazy(() => import('./StudioTextEditor'))
 const GraphEditor = lazy(() => import('./graph/GraphEditor'))
 import { listFiles, readFile, createFile, deleteFile } from '../../services/domain/editorService'
 import type { GraphBindingsResponse } from '../../services/domain/editorService'
@@ -336,7 +337,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
       <div className="flex-none border-b border-border">
         <div className="flex items-center justify-between px-3 py-1.5">
           <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Files</span>
-          <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] md:h-6 md:w-6 md:min-h-0 md:min-w-0" onClick={() => { setNewFileName(''); setShowNewFileDialog(true) }} title="New file">
+          <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] lg:h-6 lg:w-6 lg:min-h-0 lg:min-w-0" onClick={() => { setNewFileName(''); setShowNewFileDialog(true) }} title="New file">
             <Plus className="h-3.5 w-3.5" />
             <span className="sr-only">New file</span>
           </Button>
@@ -353,14 +354,14 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e: React.KeyboardEvent<HTMLDivElement>) => e.key === 'Enter' && openFile(f.path)}
-                  className={`w-full text-left px-3 py-1 min-h-[44px] md:min-h-0 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none flex items-center gap-1.5 group cursor-pointer ${activeTab === f.path ? 'bg-muted font-medium' : ''}`}
+                  className={`w-full text-left px-3 py-1 min-h-[44px] lg:min-h-0 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none flex items-center gap-1.5 group cursor-pointer ${activeTab === f.path ? 'bg-muted font-medium' : ''}`}
                   onClick={() => openFile(f.path)}
                 >
                   <FileCode className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate flex-1">{f.path}</span>
                   <button
                     type="button"
-                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-destructive-readable focus-visible:opacity-100"
+                    className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 flex items-center justify-center text-muted-foreground hover:text-destructive-readable focus-visible:opacity-100"
                     onClick={(e: React.MouseEvent<HTMLButtonElement>) => handleDeleteFile(f.path, e)}
                     title="Delete file"
                   >
@@ -391,7 +392,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
               {t.path.split('/').pop()}
               <button
                 type="button"
-                className="ml-1 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center text-muted-foreground hover:text-foreground"
+                className="ml-1 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 flex items-center justify-center text-muted-foreground hover:text-foreground"
                 onClick={(e: React.MouseEvent<HTMLButtonElement>) => closeTab(t.path, e)}
               >
                 <X className="h-3 w-3" />
@@ -409,7 +410,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
           <Button
             variant={aiOpen ? 'secondary' : 'ghost'}
             size="sm"
-            className="min-h-[44px] md:h-6 md:min-h-0 text-xs md:text-[10px] gap-1"
+            className="min-h-[44px] lg:h-6 lg:min-h-0 text-xs lg:text-[10px] gap-1"
             onClick={() => setAiOpen(prev => !prev)}
           >
             <Sparkles className="h-3 w-3" />
@@ -424,7 +425,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
           <Button
             size="sm"
             variant={graphView ? 'ghost' : 'secondary'}
-            className="h-7 min-h-[44px] md:min-h-0 px-2 text-xs"
+            className="h-7 min-h-[44px] lg:min-h-0 px-2 text-xs"
             onClick={() => setGraphView(false)}
             aria-pressed={!graphView}
           >
@@ -433,7 +434,7 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
           <Button
             size="sm"
             variant={graphView ? 'secondary' : 'ghost'}
-            className="h-7 min-h-[44px] md:min-h-0 px-2 text-xs"
+            className="h-7 min-h-[44px] lg:min-h-0 px-2 text-xs"
             onClick={() => setGraphView(true)}
             aria-pressed={graphView}
           >
@@ -443,7 +444,8 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
       )}
 
       {/* Editor */}
-      <div className={showCanvas ? 'flex-1 min-h-[200px] overflow-hidden' : 'flex-1 min-h-[200px]'}>
+      {/* A sheet has no fixed parent height. Give percentage-sized editors a definite canvas. */}
+      <div className="h-[min(22rem,55dvh)] min-h-[200px] flex-none overflow-hidden lg:h-auto lg:flex-1">
         {showCanvas ? (
           <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading graph view…</div>}>
             <GraphEditor
@@ -466,22 +468,24 @@ export default function ScadEditor({ slug, handleGenerate, manifest, onForkReque
             />
           </Suspense>
         ) : activeTab ? (
-          <Editor
-            language={isGraphFile ? 'json' : SCAD_LANGUAGE_ID}
-            value={activeContent}
-            onChange={handleContentChange}
-            onMount={handleEditorMount}
-            theme={theme === 'dark' ? 'vs-dark' : 'light'}
-            options={{
-              minimap: { enabled: false },
-              fontSize: 14,
-              lineNumbers: 'on',
-              scrollBeyondLastLine: false,
-              wordWrap: 'on',
-              tabSize: 2,
-              automaticLayout: true,
-            }}
-          />
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t('ui.loading')}</div>}>
+            <Editor
+              language={isGraphFile ? 'json' : SCAD_LANGUAGE_ID}
+              value={activeContent}
+              onChange={handleContentChange}
+              onMount={handleEditorMount}
+              theme={theme === 'dark' ? 'vs-dark' : 'light'}
+              options={{
+                minimap: { enabled: false },
+                fontSize: 14,
+                lineNumbers: 'on',
+                scrollBeyondLastLine: false,
+                wordWrap: 'on',
+                tabSize: 2,
+                automaticLayout: true,
+              }}
+            />
+          </Suspense>
         ) : (
           <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
             Select a file to edit

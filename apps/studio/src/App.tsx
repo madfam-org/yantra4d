@@ -363,7 +363,7 @@ function App() {
                   </Button>
                 </SheetClose>
               </div>
-              <div className="flex min-h-0 max-h-[60dvh] flex-col overflow-y-auto phone-landscape:max-h-[75dvh]">
+              <div className="flex min-h-0 max-h-[82dvh] flex-col overflow-y-auto phone-landscape:max-h-[75dvh]">
                 <ErrorBoundary t={t}>
                   <Suspense fallback={<div className="flex items-center justify-center h-32 text-muted-foreground text-sm">{t('ui.loading')}</div>}>
                     <ScadEditor slug={projectSlug} handleGenerate={handleGenerate} manifest={manifest} onForkRequest={handleForkRequest} />

@@ -9,7 +9,7 @@ import React from 'react'
  * and together with which binding changes.
  */
 
-vi.mock('@monaco-editor/react', () => ({
+vi.mock('./StudioTextEditor', () => ({
   default: function MockEditor({ value, onChange }) {
     return <textarea data-testid="monaco-editor" value={value} onChange={(e) => onChange?.(e.target.value)} />
   },

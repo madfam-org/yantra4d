@@ -1196,7 +1196,7 @@ jobs:
         # solid-hyperobjects / soft-hyperobjects), never a floating tag: the bar
         # the platform clears must be the bar the commons cleared. The repo is
         # public (2026-09-05), so no token is needed to fetch it.
-        run: pip install "hyperobjects-spec[geometry] @ git+https://github.com/madfam-org/hyperobjects-spec.git@3d7e5ca6e16f62cd55ca50760d870ec8d8178c58"
+        run: pip install "hyperobjects-spec[geometry] @ git+https://github.com/madfam-org/hyperobjects-spec.git@99c799fe15d116d85389001e300c98329f594a3a"
       - name: Structural conformance (full commons)
         shell: bash
         run: |

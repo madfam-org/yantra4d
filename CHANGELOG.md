@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] — Sprints 13–15
 
 ### Added
+- **Graph core 1.3 in the Studio and renderer.** The graph editor now lists the
+  same operations the renderer accepts, including slots, tapered and twisted
+  extrusions, sweeps, lofts and repeated parts. Both conformance workflows check
+  against the version of Hyperobjects Spec that includes this engine.
+
 - **Material looks in the Studio viewer** (2026-12-24). A part can be drawn as printed plastic with
   layer lines, brushed metal, wood, glass or acrylic, or fabric, tinted by its colour. **Every part
   now opens as printed plastic** unless its manifest names a real-world material (`parts[].look`):

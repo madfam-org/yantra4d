@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { READABLE, keepNodeFocus, openingView, panInto } from './flowSettings'
+import { getViewportForBounds } from '@xyflow/react'
+import { READABLE, fitPadding, keepNodeFocus, openingView, panInto } from './flowSettings'
 
 const card = (x, y) => ({ x, y, width: 200, height: 50 })
 const SIZE = { width: 600, height: 400 }
@@ -28,6 +29,29 @@ describe('keepNodeFocus', () => {
     expect(node).toHaveFocus()
     node.remove()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('fitPadding', () => {
+  it.each([
+    [510, 248, 32, 0, 0],
+    [390, 384, 48, 0, 0],
+    [390, 500, 48, 220, 0],
+    [1200, 720, 32, 0, 320],
+  ])('keeps the output sockets clear at %i × %i', (width, height, strip, bottom, right) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: width >= 768 }))
+    try {
+      const bounds = { x: 0, y: 0, width: 452, height: 230 }
+      const view = getViewportForBounds(bounds, width, height, 0.05, 1, fitPadding({ bottom, right }))
+      const box = seen(view, bounds)
+      // Include the handle below the last card, not just the card body.
+      expect(box.bottom + 8).toBeLessThanOrEqual(height - bottom - strip - 8)
+      expect(box.right).toBeLessThanOrEqual(width - right - 8)
+      expect(box.left).toBeGreaterThanOrEqual(8)
+      expect(box.top).toBeGreaterThanOrEqual(8)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

@@ -50,6 +50,15 @@ export function controlsHeight(): number {
   return window.matchMedia?.('(min-width: 768px)').matches ? 32 : 48
 }
 
+/** Keep the lower sockets above both the attribution link and the zoom buttons. */
+export function fitPadding(covered = { bottom: 0, right: 0 }) {
+  return {
+    left: `${EDGE}px`, top: `${EDGE}px`,
+    right: `${EDGE + covered.right}px`,
+    bottom: `${EDGE + controlsHeight() + covered.bottom}px`,
+  } as const
+}
+
 interface View { x: number; y: number; zoom: number }
 interface Card { x: number; y: number; width: number; height: number }
 

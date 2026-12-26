@@ -24,6 +24,8 @@ async function mockGraphCartridge(page) {
   const writes = { files: [], bindings: [] }
   let stored = `${JSON.stringify(GRAPH, null, 2)}\n`
 
+  await page.route('**/api/projects/test/git/status', (route) =>
+    route.fulfill({ json: { clean: true, files: [], branch: 'main' } }))
   await page.route('**/api/projects/test/meta', (route) =>
     route.fulfill({ json: { source: { type: 'fork', forked_from: 'demo' } } }))
   await page.route('**/api/projects/test/files', (route) =>

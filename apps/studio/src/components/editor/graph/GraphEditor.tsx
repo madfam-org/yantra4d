@@ -41,7 +41,7 @@ import GraphPalette, { PALETTE_DRAG_TYPE } from './GraphPalette'
 import GraphInspector from './GraphInspector'
 import GraphDeclarations from './GraphDeclarations'
 import GraphIssues from '../GraphIssues'
-import { controlsHeight, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
+import { controlsHeight, fitPadding, keepNodeFocus, moveDuration, openingView, panInto, useCanvasTheme, useFlowLabels } from './flowSettings'
 import { useNodeWords } from './nodeWords'
 import { useIsMobile } from '../../../hooks/system/useMediaQuery'
 
@@ -597,7 +597,7 @@ function GraphEditorInner(props: GraphEditorProps) {
           <GraphZoomControls
             onZoomIn={() => void flow.zoomIn({ duration: moveDuration() })}
             onZoomOut={() => void flow.zoomOut({ duration: moveDuration() })}
-            onFit={() => void flow.fitView({ padding: 0.1, minZoom: 0.05, maxZoom: 1, duration: moveDuration() })}
+            onFit={() => void flow.fitView({ padding: fitPadding(), minZoom: 0.05, maxZoom: 1, duration: moveDuration() })}
           />
         </div>
 

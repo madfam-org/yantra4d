@@ -2,17 +2,17 @@
   "_comment": "sha256 of every file of the hyperobject graph core (RFC 0067). Canonical in madfam-org/hyperobjects-spec; kernels vendor the directory and pin these hashes. See docs/GRAPH_CORE.md.",
   "canonical_repo": "madfam-org/hyperobjects-spec",
   "canonical_path": "src/hyperobject_graph",
-  "core_version": "1.1.0",
+  "core_version": "1.2.0",
   "format_version": "1.2",
   "hashes": {
-    "__init__.py": "6d7424a2368662ea14556cd8af1d96080d8de32b567456cb5462c54e468d4705",
-    "declarations.py": "3e69466e5a66ea2a9c26d415d10b7340b2527d405b17e5d3599daa2352d7503e",
+    "__init__.py": "fb55026a0c93497e0c236c301b7e2c83ffe546ac864ace345239780c0156ff80",
+    "declarations.py": "d3bb29c29ac180087dd048d785c700597878eb055174e5e1ccb64e6728bda0eb",
     "errors.py": "ac2ae1c18554bc9b63327aca0db22d115083aead37e921546bc54fd63639d176",
-    "expression.py": "e3155507e01d25d005c293f48ae85e39b4e8fee3f061882b541da11c218f9279",
-    "graph-core.schema.json": "6ddb7683c5cbfadebbc746893b235bc31f17ff0cce02ebaef4fa0073361762e8",
-    "pack.py": "c93493d105bfd4fbbed0558de1e294b25549014664838ab3f607c95091024e32",
+    "expression.py": "470fe6fe30434f442503db03a60d23a00b7353c91ed87f6b397c664c3db983a9",
+    "graph-core.schema.json": "3ceaaf626f3dd26550019958b41e41f4f81dea6f8b101752825efd701030efac",
+    "pack.py": "81874dfc5c95de91da126f67ba6856c4074a3a1f0fdceafa1dd622c2af4b0b2b",
     "provenance.py": "1a43c0b24870cf83baa26bc028bf9c4a9999009bad53a25a10244bd41114062d",
     "script_node.py": "52efd9738b0a4b3c6bd624ecfb95b28355ba1a4ad65f6ae93ec0fb8df541cafb",
-    "validate.py": "d3cd17f44fbca2d52ecd6df07c2948694955ea9f3ec57dcca9b2207d59c0bb28"
+    "validate.py": "bf1ba020a9925d39383ca264e867fdbc5ca0a220b0c67f85265f88b4de857d7a"
   }
 }

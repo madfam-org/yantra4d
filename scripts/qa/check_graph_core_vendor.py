@@ -44,8 +44,8 @@ LOCK = PKG / "core.lock.json"
 # Pinned here, outside the copy, so that editing a vendored file AND its lock together
 # cannot pass: the lock must still be the one the keystone published. Re-vendoring moves
 # both lines in the same commit (VENDORED.md).
-CANONICAL_COMMIT = "85ac9f542ce97be7771eae65d86442cea9d49aa5"
-CANONICAL_LOCK_SHA256 = "8bbf19c501877896d4ea28205157fb2655af088d8baeeef614104b4a75a08c37"
+CANONICAL_COMMIT = "020b50bbbc48e8fc948edff6325629cffc8c59db"
+CANONICAL_LOCK_SHA256 = "fbbb129a38b04f806be73be72a742dda66621c908ede082e6a1f02fdbb729ca7"
 
 
 def _vendored_files() -> list[str]:

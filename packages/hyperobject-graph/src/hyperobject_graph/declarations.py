@@ -164,7 +164,7 @@ def declaration_problems(
             # A surface shows or hides this control by a 1.1 expression over the
             # declared parameters (the generated configurator reads it).
             try:
-                tree = parse_expression(visible, f"{loc}/visible_when")
+                tree = parse_expression(visible, f"{loc}/visible_when", calls=False)
             except GraphCoreError as exc:
                 problems.append(Problem("expression", f"{loc}/visible_when", str(exc)))
             else:
@@ -225,7 +225,7 @@ def declaration_problems(
         source = constraint.get("expression", constraint.get("rule"))
         if source is not None:
             try:
-                tree = parse_expression(source, loc)
+                tree = parse_expression(source, loc, calls=False)
             except GraphCoreError as exc:
                 problems.append(Problem("expression", loc, str(exc)))
             else:

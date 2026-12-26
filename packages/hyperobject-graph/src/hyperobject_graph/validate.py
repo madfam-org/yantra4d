@@ -54,7 +54,7 @@ FORMAT_MINOR = 2
 PACK_KEYS = frozenset({"version", "units", "nodes", "outputs", "meta", "parameters", "derived"})
 CORE_KEYS = frozenset({"kernel", "declarations", "licence", "provenance"})
 NODE_KEYS = frozenset({"id", "type", "params", "inputs", "meta"})
-PARAMETER_KEYS = frozenset({"default", "map"})
+PARAMETER_KEYS = frozenset({"default", "map", "measure"})
 UNITS = frozenset({"mm"})
 # Document-size conventions, the solid engine's own so no document passes one and fails
 # the other: engine limits, not sourced facts.
@@ -63,6 +63,7 @@ MAX_OUTPUTS = 50
 MAX_PARAMETERS = 128
 MAX_DERIVED = 256
 MAX_MAP_ENTRIES = 64
+MAX_TEXT_LENGTH = 64
 _BINDING_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)$")
 _NUMERIC_TEXT_RE = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
 
@@ -399,7 +400,13 @@ def validate(
             ))
             table = None
         default = spec["default"]
-        if isinstance(default, bool) or (
+        if "measure" in spec:
+            if (spec["measure"] != "length" or "map" in spec or not isinstance(default, str)
+                    or len(default) > MAX_TEXT_LENGTH or not default.isprintable()):
+                problems.append(Problem(
+                    "parameters", loc, "'measure' must be 'length', with no 'map' and a "
+                                       f"default up to {MAX_TEXT_LENGTH} printable characters"))
+        elif isinstance(default, bool) or (
             isinstance(default, (int, float)) and math.isfinite(default)
         ):
             pass

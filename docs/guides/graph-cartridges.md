@@ -260,27 +260,43 @@ An author who wants an explicit, readable pin should write the HARD key
 
 ## Editing a graph in Studio
 
-Open a `.graph.json` source in the Studio editor and switch the **Text / Graph**
-toggle to **Graph**. The text view and the graph view edit the same buffer: every
-graph edit is written back as JSON, and the validation panel under the editor
-runs the transpiler's rules on every change.
+Open a `.graph.json` source in the Studio editor. It opens as a graph; the
+**Text / Graph** toggle shows the same buffer as JSON. Every graph edit is written
+back as JSON, and the validation panel under the editor runs the transpiler's
+rules on every change. **Fill the window** gives the graph the whole screen; on a
+phone it opens that way.
+
+A graph reads from top to bottom: what a node is made from stands above it, and
+the finished part is at the foot. Each card shows the node's name (its `meta.label`,
+or its id in words), what it does and the values it has now. A mark on a card says
+a setting in the side panel drives it.
 
 | You want to | Do this |
 |---|---|
-| Add a node | **Nodes** opens the palette (built from `graph-node-catalog.json`, so a node the engine adds appears with no Studio change). Click a node type, or drag it onto the canvas. |
-| Connect | Drag from a node's output handle (right) to an input socket (left). A socket of the wrong type, or a connection that would make a loop, is refused while you drag; the model's `connect()` refuses it again if anything slips through. |
-| Disconnect / delete | Select an edge or node and press Delete or Backspace, or use the inspector's unplug and **Delete** buttons. Deleting a bound node also drops its bindings. |
-| Edit a node | Select it. The inspector lists its sockets and params. Each numeric param is a **Value** (a literal, checked against its kind as the server checks it), a **Manifest parameter** (a `binding`), or — once the catalog marks it `"expr": true` — an **Expression**. Structural params (selectors, axes, planes) are literal only. |
-| Make it a part | In the inspector, **Output part** maps a manifest part id to the selected solid. |
-| Find a problem | Nodes with problems are outlined; the socket or param at fault is red. Click an address such as `cut_1.a:` in the validation panel to select that node. |
+| Add a node | **Nodes** opens the palette (built from `graph-node-catalog.json`, so a node the engine adds appears with no Studio change). Point at a type to read what it does; click it, or drag it to its place on the canvas. A node that works on one shape, added while a shape is selected, connects itself to it, and takes over the finished part if that shape was one. |
+| Connect | Drag from the dot under a node to a dot on top of another, or let go anywhere on the card to use its free input. Without a pointer: select the node and choose what each input is made from in the inspector. A wire that cannot go there is refused, and the editor says why. |
+| Replace a connection | Drop the wire on the taken dot itself, or choose another node in the inspector. A wire dropped on a card whose inputs are all taken changes nothing. |
+| Disconnect / delete | Select an edge or node and press Delete or Backspace, or use the inspector's unplug and delete buttons. Deleting a bound node also drops its bindings. |
+| Take an edit back | **Undo** and **Redo** in the toolbar, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z while you work in the graph. They cover the graph and its bindings, not the sliders. |
+| Move a card | Drag it. The first move keeps every card where it stands; **Tidy up** forgets the moves and lays the graph out from its wires again. |
+| Edit a node | Select it. The inspector lists what it is made from and its settings. Each numeric setting is a **Fixed value** (checked against its kind as the server checks it), **From a setting** (a `binding`), or, once the catalog marks it `"expr": true`, a **Formula**. Structural params (selectors, axes, planes) are literal only. |
+| Make it a part | In the inspector, **Finished part** maps a manifest part id to the selected solid. |
+| Find a problem | Nodes with problems are outlined; the input or setting at fault is red. Click an address such as `cut_1.a:` in the validation panel to select that node. |
 
 Node positions are stored in each node's `meta.position`, which the renderer
-ignores; moving a node never triggers a render.
+ignores; moving a node never triggers a render. A graph with no stored positions
+is laid out from its wires each time, so a cartridge does not need any.
+
+**Inside** shows the same graph read-only, for everyone, beside the 3D view: the
+nodes of the current mode, as a canvas or as a numbered list. Choose a setting to
+light the nodes it changes; select a node to read what it does, its values and
+where each comes from, and to light its finished part in the 3D view. Nodes a
+condition leaves out are dashed.
 
 ### Expressions, declared parameters and derived values (graph 1.1)
 
-When the node catalog marks a param `"expr": true`, the inspector offers an
-**Expression** mode: `{"expr": "width / 2 - wall"}` in the
+When the node catalog marks a param `"expr": true`, the inspector offers a
+**Formula** mode: `{"expr": "width / 2 - wall"}` in the
 `apps/studio/src/lib/safeFormula.ts` dialect (at most 256 characters / 128
 tokens, or whatever the catalog's `expression` block says). The editor evaluates
 it with that same function and shows the value as you type.

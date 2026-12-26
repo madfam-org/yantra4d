@@ -20,11 +20,13 @@ interface GraphDeclarationsProps {
   manifestParameters: ManifestParameterLike[]
   scope: Record<string, number | boolean>
   issues: GraphIssue[]
-  onDocChange: (doc: GraphDoc) => void
+  onDocChange: (doc: GraphDoc, field?: string) => void
 }
 
 const inputClass =
-  'rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-mono min-h-[32px] md:min-h-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'h-11 min-w-0 rounded-md border border-input bg-background px-2 font-mono text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:text-xs'
+const iconButton =
+  'flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30 md:size-8'
 
 /**
  * The option → number map of a select parameter. The numbers are the author's
@@ -34,7 +36,7 @@ function MapEditor({ id, options, map, onChange }: {
   id: string
   options: string[]
   map: Record<string, number>
-  onChange: (map: Record<string, number> | null) => void
+  onChange: (map: Record<string, number> | null, option: string) => void
 }) {
   const { t } = useLanguage()
   return (
@@ -54,7 +56,7 @@ function MapEditor({ id, options, map, onChange }: {
               const parsed = Number(e.target.value)
               if (e.target.value.trim() === '' || !Number.isFinite(parsed)) delete next[option]
               else next[option] = parsed
-              onChange(Object.keys(next).length > 0 ? next : null)
+              onChange(Object.keys(next).length > 0 ? next : null, option)
             }}
           />
         </label>
@@ -92,9 +94,9 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
   return (
     <div className="text-xs px-3 py-1.5 space-y-2" data-testid="graph-declarations">
       <section aria-label={t('graph.declared_parameters')}>
-        <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">{t('graph.declared_parameters')}</div>
+        <div className="mb-1 font-medium text-muted-foreground">{t('graph.declared_parameters')}</div>
         {Object.keys(declared).length === 0 && (
-          <div className="text-muted-foreground text-[11px]">{t('graph.no_declared_parameters')}</div>
+          <div className="text-muted-foreground text-xs">{t('graph.no_declared_parameters')}</div>
         )}
         {Object.entries(declared).map(([id, decl]) => {
           const manifestParam = byId.get(id)
@@ -107,30 +109,30 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
                 <span className="text-muted-foreground">= {id in scope ? String(scope[id]) : '—'}</span>
                 <button
                   type="button"
-                  className="ml-auto text-muted-foreground hover:text-destructive-readable"
+                  className={`ml-auto ${iconButton}`}
                   onClick={() => onDocChange(undeclareParameter(doc, id))}
                   aria-label={t('graph.undeclare', { id })}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="size-3.5" />
                 </button>
               </div>
               {!manifestParam && (
-                <div className="text-[10px] text-warning" role="status">
+                <div className="text-xs text-warning" role="status">
                   {t('graph.declared_missing_from_manifest', { id })}
                 </div>
               )}
               {showMap && options.length > LIMITS.max_map_entries && (
-                <div className="text-[10px] text-destructive-readable">{t('graph.limit_reached', { limit: LIMITS.max_map_entries })}</div>
+                <div className="text-xs text-destructive-readable">{t('graph.limit_reached', { limit: LIMITS.max_map_entries })}</div>
               )}
               {showMap && !(id in scope) && (
-                <div className="text-[10px] text-destructive-readable">{t('graph.map_required', { id })}</div>
+                <div className="text-xs text-destructive-readable">{t('graph.map_required', { id })}</div>
               )}
               {showMap && (
                 <MapEditor
                   id={id}
                   options={options.length > 0 ? options : Object.keys(decl.map ?? {})}
                   map={decl.map ?? {}}
-                  onChange={(map) => onDocChange(setParameterMap(doc, id, map))}
+                  onChange={(map, option) => onDocChange(setParameterMap(doc, id, map), `map:${id}:${option}`)}
                 />
               )}
             </div>
@@ -139,7 +141,7 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
       </section>
 
       <section aria-label={t('graph.derived_values')}>
-        <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">{t('graph.derived_values')}</div>
+        <div className="mb-1 font-medium text-muted-foreground">{t('graph.derived_values')}</div>
         <ol className="space-y-1">
           {derived.map((entry, index) => {
             const earlier = derived.slice(0, index).map((d) => d.id)
@@ -148,50 +150,50 @@ export default function GraphDeclarations({ doc, manifestParameters, scope, issu
             return (
               <li key={entry.id} className="space-y-0.5" data-testid={`graph-derived-${entry.id}`}>
                 <div className="flex items-center gap-1">
-                  <span className="font-mono w-20 truncate">{entry.id}</span>
+                  <span className="w-28 shrink-0 truncate font-mono" title={entry.id}>{entry.id}</span>
                   <input
                     className={`${inputClass} flex-1`}
                     aria-label={t('graph.derived_expr', { id: entry.id })}
                     value={entry.expr}
                     spellCheck={false}
-                    onChange={(e) => onDocChange(setDerivedExpr(doc, entry.id, e.target.value))}
+                    onChange={(e) => onDocChange(setDerivedExpr(doc, entry.id, e.target.value), `derived:${entry.id}`)}
                   />
                   <button type="button" aria-label={t('graph.move_up', { id: entry.id })} disabled={index === 0}
-                    className="disabled:opacity-30" onClick={() => onDocChange(moveDerived(doc, entry.id, -1))}>
-                    <ArrowUp className="h-3 w-3" />
+                    className={iconButton} onClick={() => onDocChange(moveDerived(doc, entry.id, -1))}>
+                    <ArrowUp className="size-3.5" />
                   </button>
                   <button type="button" aria-label={t('graph.move_down', { id: entry.id })} disabled={index === derived.length - 1}
-                    className="disabled:opacity-30" onClick={() => onDocChange(moveDerived(doc, entry.id, 1))}>
-                    <ArrowDown className="h-3 w-3" />
+                    className={iconButton} onClick={() => onDocChange(moveDerived(doc, entry.id, 1))}>
+                    <ArrowDown className="size-3.5" />
                   </button>
                   <button type="button" aria-label={t('graph.remove_derived', { id: entry.id })}
-                    className="text-muted-foreground hover:text-destructive-readable" onClick={() => onDocChange(removeDerived(doc, entry.id))}>
-                    <X className="h-3 w-3" />
+                    className={iconButton} onClick={() => onDocChange(removeDerived(doc, entry.id))}>
+                    <X className="size-3.5" />
                   </button>
                 </div>
                 {issue || check.error ? (
-                  <div className="text-[10px] text-destructive-readable">{issue?.message ?? check.error}</div>
+                  <div className="text-xs text-destructive-readable">{issue?.message ?? check.error}</div>
                 ) : (
-                  <div className="text-[10px] text-muted-foreground">= {String(check.value)}</div>
+                  <div className="text-xs text-muted-foreground">= {String(check.value)}</div>
                 )}
               </li>
             )
           })}
         </ol>
         <div className="flex items-center gap-1 mt-1">
-          <input className={`${inputClass} w-20`} aria-label={t('graph.derived_new_id')} placeholder="seat_r"
+          <input className={`${inputClass} w-28 shrink-0`} aria-label={t('graph.derived_new_id')} placeholder="seat_r"
             value={newId} onChange={(e) => setNewId(e.target.value)} />
           <input className={`${inputClass} flex-1`} aria-label={t('graph.derived_new_expr')} placeholder="b_od / 2"
             value={newExpr} onChange={(e) => setNewExpr(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
-          <button type="button" className="rounded border border-border px-1.5 py-0.5 hover:bg-muted disabled:opacity-50 min-h-[32px] md:min-h-0"
+          <button type="button" className="h-11 shrink-0 rounded-md border border-input px-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
             disabled={!newId.trim() || !newExpr.trim() || derived.length >= LIMITS.max_derived} onClick={add}>
             {t('graph.add_derived')}
           </button>
         </div>
-        {addError && <div className="text-[10px] text-destructive-readable">{addError}</div>}
+        {addError && <div className="text-xs text-destructive-readable">{addError}</div>}
         {derived.length >= LIMITS.max_derived && (
-          <div className="text-[10px] text-muted-foreground">{t('graph.limit_reached', { limit: LIMITS.max_derived })}</div>
+          <div className="text-xs text-muted-foreground">{t('graph.limit_reached', { limit: LIMITS.max_derived })}</div>
         )}
       </section>
     </div>

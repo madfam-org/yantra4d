@@ -14,6 +14,7 @@ vi.mock('./InsidePanel', () => ({
       data-bindings={JSON.stringify(props.bindings)}
     >
       <button type="button" onClick={props.onRetry}>retry</button>
+      {props.onExpandedChange && <button type="button" onClick={() => props.onExpandedChange(!props.expanded)}>expand</button>}
     </div>
   ),
 }))
@@ -71,17 +72,31 @@ describe('GraphViewFrame on desktop', () => {
     expect(fetchModeGraph).toHaveBeenCalledWith('flange-plate', 'flange', expect.any(AbortSignal))
   })
 
-  it('remembers that it was open', () => {
+  it('gives the graph the whole stage and back, keeping the viewer mounted', async () => {
+    render(<Frame />)
+    const viewer = screen.getByTestId('viewer-stub')
+    fireEvent.click(screen.getByTestId('inside-toggle'))
+    await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
+    fireEvent.click(screen.getByText('expand'))
+    expect(screen.getByTestId('graph-view-3d')).toHaveClass('hidden')
+    expect(screen.getByTestId('viewer-stub')).toBe(viewer)
+    fireEvent.click(screen.getByText('expand'))
+    expect(screen.getByTestId('graph-view-3d')).not.toHaveClass('hidden')
+  })
+
+  it('remembers that it was open', async () => {
     const { unmount } = render(<Frame />)
     fireEvent.click(screen.getByTestId('inside-toggle'))
     unmount()
     render(<Frame />)
+    await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
     expect(screen.getByTestId('graph-view-inside')).toBeInTheDocument()
   })
 
-  it('hands the panel the manifest bindings', () => {
+  it('hands the panel the manifest bindings', async () => {
     render(<Frame />)
     fireEvent.click(screen.getByTestId('inside-toggle'))
+    await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
     expect(JSON.parse(screen.getByTestId('inside-panel-stub').dataset.bindings)).toEqual({
       plate_radius: ['outline.r'], thickness: ['plate.height'],
     })
@@ -181,32 +196,36 @@ describe('GraphViewFrame on a phone', () => {
 })
 
 describe('GraphViewFrame: which parameter is active', () => {
-  it('follows the hovered parameter', () => {
+  it('follows the hovered parameter', async () => {
     render(<Frame hoveredParamId="thickness" />)
     fireEvent.click(screen.getByTestId('inside-toggle'))
+    await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
     expect(screen.getByTestId('inside-panel-stub').dataset.active).toBe('thickness')
   })
 
-  it('marks a changed parameter for a while after it changes', () => {
-    vi.useFakeTimers()
+  it('marks a changed parameter for a while after it changes', async () => {
     const { rerender } = render(<Frame />)
     fireEvent.click(screen.getByTestId('inside-toggle'))
+    await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
+    vi.useFakeTimers()
     rerender(<Frame values={{ plate_radius: 50, thickness: 8 }} />)
     expect(screen.getByTestId('inside-panel-stub').dataset.active).toBe('plate_radius')
     act(() => { vi.advanceTimersByTime(CHANGE_HIGHLIGHT_MS + 10) })
     expect(screen.getByTestId('inside-panel-stub').dataset.active).toBe('')
   })
 
-  it('marks nothing when a preset changes several values at once', () => {
+  it('marks nothing when a preset changes several values at once', async () => {
     const { rerender } = render(<Frame />)
     fireEvent.click(screen.getByTestId('inside-toggle'))
+    await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
     rerender(<Frame values={{ plate_radius: 50, thickness: 10 }} />)
     expect(screen.getByTestId('inside-panel-stub').dataset.active).toBe('')
   })
 
-  it('the hovered parameter wins over a recent change', () => {
+  it('the hovered parameter wins over a recent change', async () => {
     const { rerender } = render(<Frame />)
     fireEvent.click(screen.getByTestId('inside-toggle'))
+    await waitFor(() => expect(screen.getByTestId('inside-panel-stub').dataset.status).toBe('ready'))
     rerender(<Frame values={{ plate_radius: 50, thickness: 8 }} hoveredParamId="thickness" />)
     expect(screen.getByTestId('inside-panel-stub').dataset.active).toBe('thickness')
   })

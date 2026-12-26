@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { formatValue, nodesDrivenBy, paramRows, partsByNode, readGraph, socketRows } from './graphReadOnly'
+import {
+  chosenInput, formatValue, graphForParts, nodeName, nodesDrivenBy, paramRows, partsByNode, readGraph, socketRows, unusedNow, upstreamOf, valueReader,
+} from './graphReadOnly'
 
 const FLANGE = {
   version: '1.0.0',
@@ -133,5 +135,78 @@ describe('formatValue and partsByNode', () => {
 
   it('groups output parts by node', () => {
     expect(partsByNode(FLANGE).get('drilled')).toEqual(['flange', 'blank'])
+  })
+})
+
+describe('one mode of a graph with several parts', () => {
+  const MANY = {
+    version: '1.0.0',
+    nodes: [
+      { id: 'plate', type: 'box' }, { id: 'pin', type: 'cylinder' },
+      { id: 'drilled', type: 'cut', inputs: { a: 'plate', b: 'pin' } },
+      { id: 'cap', type: 'sphere' },
+    ],
+    outputs: { body: 'drilled', lid: 'cap' },
+  }
+
+  it('finds everything a node is made from', () => {
+    expect([...upstreamOf(MANY.nodes, ['drilled'])].sort()).toEqual(['drilled', 'pin', 'plate'])
+  })
+
+  it('keeps only what builds the parts asked for', () => {
+    const doc = graphForParts(MANY, ['lid'])
+    expect(doc.nodes.map((n) => n.id)).toEqual(['cap'])
+    expect(doc.outputs).toEqual({ lid: 'cap' })
+  })
+
+  it('keeps the whole graph when the mode names no part of it', () => {
+    expect(graphForParts(MANY, []).nodes).toHaveLength(4)
+    expect(graphForParts(MANY, ['other']).nodes).toHaveLength(4)
+  })
+})
+
+describe('values with the current settings', () => {
+  const CHOICE = {
+    version: '1.1.0',
+    parameters: { fenced: { default: true }, r: { default: 2 } },
+    nodes: [
+      { id: 'plain', type: 'box', params: { w: { expr: 'r * 10' } } },
+      { id: 'fence', type: 'box' },
+      { id: 'both', type: 'union', inputs: { a: 'plain', b: 'fence' } },
+      { id: 'out', type: 'select', inputs: { if_true: 'both', if_false: 'plain' }, params: { when: { expr: 'fenced' } } },
+    ],
+    outputs: { body: 'out' },
+  }
+
+  it('works a formula out from the sliders', () => {
+    expect(valueReader(CHOICE, {}, { r: 3 })(CHOICE.nodes[0], 'w')).toBe(30)
+  })
+
+  it('reads a bound param from its slider and an unset one from the catalog', () => {
+    const valueOf = valueReader(FLANGE, BINDINGS, { plate_radius: 50 })
+    expect(valueOf(FLANGE.nodes[0], 'r')).toBe(50)
+    expect(valueOf(FLANGE.nodes[0], 'plane')).toBe('XY')
+  })
+
+  it('knows which side of a choice is taken, and what that leaves unused', () => {
+    const on = valueReader(CHOICE, {}, { fenced: true })
+    expect(chosenInput(CHOICE.nodes[3], on)).toBe('if_true')
+    expect([...unusedNow(CHOICE, on)]).toEqual([])
+    const off = valueReader(CHOICE, {}, { fenced: false })
+    expect(chosenInput(CHOICE.nodes[3], off)).toBe('if_false')
+    // "plain" is still used: the other side needs it.
+    expect([...unusedNow(CHOICE, off)].sort()).toEqual(['both', 'fence'])
+  })
+
+  it('has no side to name on a node that is not a choice', () => {
+    expect(chosenInput(FLANGE.nodes[3], valueReader(FLANGE, {}, {}))).toBeNull()
+  })
+})
+
+describe('nodeName', () => {
+  it('prefers the author’s label in the visitor’s language, then reads the id as words', () => {
+    expect(nodeName({ id: 'x', type: 'box', meta: { label: { en: 'Base', es: 'Placa' } } }, 'es')).toBe('Placa')
+    expect(nodeName({ id: 'x', type: 'box', meta: { label: 'Base' } }, 'es')).toBe('Base')
+    expect(nodeName({ id: 'edge_bore_outline', type: 'profile_circle' })).toBe('Edge bore outline')
   })
 })

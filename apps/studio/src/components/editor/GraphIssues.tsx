@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { validateGraph, topologicalOrder, NODE_TYPES } from '../../lib/graph/graphDocument'
+import { validateGraph, topologicalOrder } from '../../lib/graph/graphDocument'
 import type { GraphDoc, GraphIssue } from '../../lib/graph/graphDocument'
+import { useLanguage } from '../../contexts/system/LanguageProvider'
 
 /** "node", "node.socket" or "node.param": where on the graph the problem is. */
 function issueAddress(issue: GraphIssue): string {
@@ -25,6 +26,7 @@ interface GraphIssuesProps {
  * the transpiler will emit, which is the thing a node graph otherwise hides.
  */
 export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps) {
+  const { t } = useLanguage()
   const result = useMemo(() => {
     const trimmed = content.trim()
     if (!trimmed) return { kind: 'empty' as const }
@@ -53,7 +55,7 @@ export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps)
   if (result.kind === 'unparseable') {
     return (
       <div className="border-t border-border bg-destructive/5 px-3 py-2 text-xs" role="status">
-        <span className="font-medium text-destructive-readable">Not valid JSON</span>
+        <span className="font-medium text-destructive-readable">{t('graph.not_json')}</span>
         <span className="ml-2 text-muted-foreground">{result.message}</span>
       </div>
     )
@@ -63,7 +65,7 @@ export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps)
     return (
       <div className="border-t border-border bg-destructive/5 px-3 py-2 text-xs" role="status">
         <div className="font-medium text-destructive-readable mb-1">
-          {result.issues.length} problem{result.issues.length === 1 ? '' : 's'} — this will not save
+          {t(result.issues.length === 1 ? 'graph.problems_one' : 'graph.problems', { count: result.issues.length })}
         </div>
         <ul className="space-y-0.5 max-h-32 overflow-y-auto">
           {result.issues.map((issue, i) => (
@@ -71,7 +73,7 @@ export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps)
               {issue.nodeId && onSelectNode ? (
                 <button
                   type="button"
-                  className="font-mono text-foreground underline decoration-dotted"
+                  className="min-h-[44px] font-mono text-foreground underline decoration-dotted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
                   onClick={() => onSelectNode(issue.nodeId as string)}
                 >
                   {issueAddress(issue)}:
@@ -87,31 +89,23 @@ export default function GraphIssues({ content, onSelectNode }: GraphIssuesProps)
     )
   }
 
-  const parts = Object.entries(result.outputs)
+  const parts = Object.keys(result.outputs).length
+  const nodes = result.nodes.length
   return (
-    <div className="border-t border-border bg-secondary/30 px-3 py-2 text-xs" role="status">
-      <div className="font-medium text-foreground mb-1">
-        Valid · {result.nodes.length} node{result.nodes.length === 1 ? '' : 's'} ·{' '}
-        {parts.length} part{parts.length === 1 ? '' : 's'}
-      </div>
-      <div className="text-muted-foreground">
-        <span className="uppercase tracking-wide text-[10px] mr-1">Order</span>
-        <span className="font-mono">
-          {result.order
-            .map((id) => {
-              const node = result.nodes.find((n) => n.id === id)
-              const kind = node ? NODE_TYPES[node.type]?.output : undefined
-              return kind === 'profile' ? `${id}*` : id
-            })
-            .join(' → ')}
+    <details className="border-t border-border px-3 py-1.5 text-xs" data-testid="graph-valid">
+      <summary className="min-h-[44px] cursor-pointer content-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0">
+        <span role="status">
+          {[
+            t('graph.valid'),
+            t(nodes === 1 ? 'inside.node_count_one' : 'inside.node_count', { count: nodes }),
+            t(parts === 1 ? 'graph.part_count_one' : 'graph.part_count', { count: parts }),
+          ].join(' · ')}
         </span>
+      </summary>
+      <div className="max-h-32 overflow-y-auto pt-1 leading-5 text-muted-foreground">
+        <span className="font-medium">{t('graph.build_order')}: </span>
+        <span className="font-mono">{result.order.join(' → ')}</span>
       </div>
-      {result.order.some((id) => {
-        const node = result.nodes.find((n) => n.id === id)
-        return node && NODE_TYPES[node.type]?.output === 'profile'
-      }) && (
-        <div className="text-muted-foreground mt-0.5 text-[10px]">* profile — consumed by extrude</div>
-      )}
-    </div>
+    </details>
   )
 }

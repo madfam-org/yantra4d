@@ -9,13 +9,16 @@ vi.mock('../../../config/graph-node-catalog.json', async (importOriginal) => {
   }
   return { default: catalog }
 })
+// One object, as the provider gives: a `t` that changes on every render would redraw the canvas for ever.
+const lang = vi.hoisted(() => ({
+  t: (key, params) => (params ? `${key}(${Object.values(params).join(',')})` : key),
+}))
 vi.mock('../../../contexts/system/LanguageProvider', () => ({
-  useLanguage: () => ({
-    t: (key, params) => (params ? `${key}(${Object.values(params).join(',')})` : key),
-  }),
+  useLanguage: () => lang,
 }))
 
 const GraphInspector = (await import('./GraphInspector')).default
+const { useNodeWords } = await import('./nodeWords')
 const { checkExpression } = await import('../../../lib/graph/graphExpressions')
 
 const DOC = {
@@ -29,10 +32,15 @@ const MANIFEST = [
   { id: 'odd', type: 'slider' },
 ]
 
+/** The inspector with the words its editor gives it. */
+function Inspector(props) {
+  return <GraphInspector words={useNodeWords()} partLabel={(id) => id} {...props} />
+}
+
 function setup(doc = DOC, node = doc.nodes[0]) {
   const onDocChange = vi.fn()
   render(
-    <GraphInspector
+    <Inspector
       doc={doc}
       node={node}
       issues={[]}
@@ -89,7 +97,7 @@ describe('GraphInspector edge cases', () => {
   it('shows node-level issues', () => {
     const onDocChange = vi.fn()
     render(
-      <GraphInspector doc={DOC} node={DOC.nodes[0]} issues={[{ message: 'Duplicate node id "body".', nodeId: 'body' }]}
+      <Inspector doc={DOC} node={DOC.nodes[0]} issues={[{ message: 'Duplicate node id "body".', nodeId: 'body' }]}
         bindings={{}} bindable={[]} bindBlockedReason={null} manifestParameters={[]} partIds={[]}
         checkExpression={() => ({ undeclared: [] })} onDocChange={onDocChange} onBindingsChange={vi.fn()} onDelete={vi.fn()} />,
     )
@@ -101,5 +109,33 @@ describe('GraphInspector edge cases', () => {
     fireEvent.click(screen.getByText('graph.set_output'))
     fireEvent.keyDown(screen.getByLabelText('graph.output_part_id'), { key: 'Enter' })
     expect(onDocChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphInspector connections', () => {
+  const WIRED = {
+    version: '1.0.0',
+    nodes: [
+      { id: 'outline', type: 'profile_circle' },
+      { id: 'plate', type: 'box' },
+      { id: 'pin', type: 'cylinder' },
+      { id: 'body', type: 'cut', inputs: { a: 'plate' } },
+      { id: 'soft', type: 'fillet', inputs: { shape: 'body' } },
+    ],
+    outputs: { part: 'soft' },
+  }
+
+  it('offers only what may be connected: no outline, no loop, not itself', () => {
+    setup(WIRED, WIRED.nodes[3])
+    const options = [...screen.getByLabelText('graph.connect_from(b)').options].map((o) => o.value)
+    expect(options).toEqual(['', 'plate', 'pin'])
+  })
+
+  it('connects and disconnects without a pointer', () => {
+    const { last } = setup(WIRED, WIRED.nodes[3])
+    fireEvent.change(screen.getByLabelText('graph.connect_from(b)'), { target: { value: 'pin' } })
+    expect(last().nodes[3].inputs).toEqual({ a: 'plate', b: 'pin' })
+    fireEvent.change(screen.getByLabelText('graph.connect_from(a)'), { target: { value: '' } })
+    expect(last().nodes[3].inputs).toEqual({})
   })
 })

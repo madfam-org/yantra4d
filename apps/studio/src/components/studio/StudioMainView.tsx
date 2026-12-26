@@ -164,6 +164,16 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
     const def = manifestParameters.find((p) => p.id === id)
     return (def && getLabel(def as unknown as Record<string, unknown>, 'label', language)) || id
   }, [manifestParameters, getLabel, language])
+  // What the graph view calls the parts this mode builds, and which of them it is pointing at.
+  const modeParts = useMemo(() => {
+    const m = manifest as { modes?: Array<{ id?: string; parts?: string[] }> } | null
+    return m?.modes?.find((x) => x.id === mode)?.parts ?? []
+  }, [manifest, mode])
+  const partLabel = useCallback((id: string) => {
+    const def = (manifest as { parts?: Array<{ id?: string }> } | null)?.parts?.find((p) => p.id === id)
+    return (def && getLabel(def as unknown as Record<string, unknown>, 'label', language)) || id
+  }, [manifest, getLabel, language])
+  const [graphParts, setGraphParts] = useState<string[]>([])
   const { unit, format: formatDim, formatVolume } = useUnitSystem()
   const [estimateOpen, setEstimateOpen] = useState(true)
   const [consoleExpanded, setConsoleExpanded] = useState(false)
@@ -258,6 +268,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         headDiffMode={headDiffMode}
         headParts={headParts}
         hoveredParam={hoveredParam}
+        focusedParts={graphParts}
         cachedVariants={cachedVariants}
         orthoCamera={orthoCamera}
         setOrthoCamera={setOrthoCamera}
@@ -364,6 +375,10 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       values={(params ?? {}) as Record<string, unknown>}
       hoveredParamId={hoveredParam?.paramId ?? null}
       labelOf={paramLabel}
+      partIds={modeParts}
+      partLabel={partLabel}
+      unit={unit}
+      onPartsFocus={setGraphParts}
     >
       {stageContent}
     </GraphViewFrame>

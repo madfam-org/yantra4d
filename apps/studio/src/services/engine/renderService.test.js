@@ -1624,6 +1624,270 @@ describe('renderParts (browser mode)', () => {
     vi.stubGlobal('Worker', MockWorker)
   }
 
+  describe('browser render startup', () => {
+    // The worker stays silent until the test releases it. Once the current
+    // turn drains, settling a cancellation must not require another message.
+    const nextTurn = () => new Promise(resolve => setTimeout(resolve, 0))
+    const byNextTurn = render => Promise.race([render, nextTurn()])
+    const expectAbort = render => expect(byNextTurn(render)).rejects.toMatchObject({ name: 'AbortError' })
+    const start = (controller, fixture = scad) =>
+      renderService.renderParts('unit', {}, fixture, { abortSignal: controller?.signal })
+
+    let workers
+    let fetchMock
+    beforeEach(() => {
+      workers = []
+      vi.stubGlobal('Worker', class extends EventTarget {
+        constructor() { super(); workers.push(this) }
+        postMessage = vi.fn()
+        terminate = vi.fn()
+        reply(data) { this.dispatchEvent(new MessageEvent('message', { data })) }
+      })
+      fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(serveBundle)
+      fetchMock.mockResolvedValueOnce({ ok: true }) // backend health
+    })
+
+    async function finish(render, worker, alreadyReady = false) {
+      if (!alreadyReady) worker.reply({ type: 'init-done' })
+      await nextTurn()
+      expect(worker.terminate).not.toHaveBeenCalled()
+      expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'render' }))
+      worker.reply({ type: 'result', stl: new Uint8Array([1]).buffer })
+      await expect(byNextTurn(render)).resolves.toHaveLength(1)
+    }
+
+    it('routes concurrent same-project downloads and viewer results to the right caller', async () => {
+      const dual = { ...scad, modes: [...scad.modes,
+        { id: 'detail', parts: ['bottom'], scad_file: 'main.scad', estimate: { base_units: 1 } },
+      ] }
+      const viewerLog = vi.fn()
+      const downloadLog = vi.fn()
+      const viewer = renderService.renderParts('unit', { size: 7 }, dual, { onProgress: viewerLog })
+      await nextTurn()
+      const download = renderService.renderParts('detail', { size: 42 }, dual, {
+        purpose: 'download', onProgress: downloadLog,
+      })
+      await nextTurn()
+      workers.forEach(worker => worker.reply({ type: 'init-done' }))
+      await nextTurn()
+      // Both requests have reached postMessage before either worker replies.
+      const workerFor = (mode, size) => workers.find(worker => worker.postMessage.mock.calls.some(
+        ([msg]) => msg.type === 'render' && msg.params.mode === mode && msg.params.size === size,
+      ))
+      const first = workerFor('unit', 7)
+      const second = workerFor('detail', 42)
+      expect(first).toBeDefined()
+      expect(second).toBeDefined()
+      second.reply({ type: 'progress', line: 'detail only' })
+      second.reply({ type: 'result', stl: new Uint8Array([4, 2]).buffer })
+      await nextTurn()
+      first.reply({ type: 'result', stl: new Uint8Array([7]).buffer })
+      const [shown, saved] = await byNextTurn(Promise.all([viewer, download]))
+      expect(shown[0].blob.size).toBe(1)
+      expect(saved[0].blob.size).toBe(2)
+      expect(viewerLog).not.toHaveBeenCalledWith(expect.objectContaining({ log: 'detail only' }))
+      expect(downloadLog).toHaveBeenCalledWith(expect.objectContaining({ log: 'detail only' }))
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/wasm-bundle'))).toHaveLength(1)
+    })
+
+    it.each([
+      ['init', 'same'], ['render', 'same'], ['init', 'other'], ['render', 'other'],
+    ])('keeps a download alive after viewer cancel during %s for the %s project', async (phase, project) => {
+      const controller = new AbortController()
+      const viewer = start(controller).catch(error => error)
+      await nextTurn()
+      if (project === 'other') fetchMock.mockResolvedValueOnce(bundleResponse('other'))
+      const download = renderService.renderParts('unit', { size: 42 }, scad, {
+        purpose: 'download', project: project === 'other' ? 'other' : undefined,
+      }).catch(error => error)
+      await nextTurn()
+      if (phase === 'render') {
+        workers.forEach(worker => worker.reply({ type: 'init-done' }))
+        await nextTurn()
+      }
+      expect(workers[0].terminate).not.toHaveBeenCalled()
+      controller.abort()
+      await renderService.cancelRender()
+      expect(await byNextTurn(viewer)).toMatchObject({ name: 'AbortError' })
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+      const other = workers.at(-1)
+      expect(other.terminate).not.toHaveBeenCalled()
+      expect(other.postMessage.mock.calls[0][0].bundle.slug).toBe(project === 'other' ? 'other' : '__default__')
+      workers[0].reply({ type: 'result', stl: new Uint8Array([7]).buffer })
+      expect(await byNextTurn(download)).toBeUndefined()
+      await finish(download, other, phase === 'render')
+    })
+
+    it('does not target a download when it falls back from the server alone', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const heavy = { ...scad, estimate_constants: { ...scad.estimate_constants, base_time: 60 } }
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const download = renderService.renderParts('unit', {}, heavy, { purpose: 'download' }).catch(error => error)
+      await nextTurn()
+      expect(fetchMock.mock.calls[1][0]).toContain('/api/render-stream')
+      await renderService.cancelRender()
+      expect(workers[0].terminate).not.toHaveBeenCalled()
+      await finish(download, workers[0])
+    })
+
+    it('ignores a superseded viewer result after a newer render starts', async () => {
+      const controller = new AbortController()
+      const stale = start(controller)
+      await nextTurn()
+      const current = renderService.renderParts('unit', { size: 42 }, scad).catch(error => error)
+      await nextTurn()
+      workers.forEach(worker => worker.reply({ type: 'init-done' }))
+      await nextTurn()
+      controller.abort()
+      await expectAbort(stale)
+      workers[0].reply({ type: 'result', stl: new Uint8Array([7]).buffer })
+      expect(await byNextTurn(current)).toBeUndefined()
+      await finish(current, workers[1], true)
+    })
+
+    it('cancels a cold server-to-browser fallback and lets the next render finish', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const heavy = { ...scad, estimate_constants: { ...scad.estimate_constants, base_time: 60 } }
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const controller = new AbortController()
+      const first = start(controller, heavy)
+      await nextTurn()
+      expect(fetchMock.mock.calls[1][0]).toContain('/api/render-stream')
+      expect(workers[0].postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'init' }))
+
+      // Same sequence as useRender.handleCancelGenerate, before init-done.
+      controller.abort()
+      await renderService.cancelRender()
+      await expectAbort(first)
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+      expect(workers[0].postMessage).toHaveBeenCalledTimes(1)
+
+      const { setPlacementPreference } = await import('./renderCapability')
+      setPlacementPreference('browser')
+      const retry = start(undefined, heavy)
+      await nextTurn()
+      workers[0].reply({ type: 'init-error', error: 'late' })
+      await finish(retry, workers[1])
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/render-'))).toHaveLength(1)
+    })
+
+    it.each(['init', 'render'])('settles a direct cancel during %s without a caller signal', async phase => {
+      const render = start()
+      await nextTurn()
+      if (phase === 'render') {
+        workers[0].reply({ type: 'init-done' })
+        await nextTurn()
+      }
+      expect(workers[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: phase }))
+      await renderService.cancelRender()
+      await expectAbort(render)
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+    })
+
+    it('stops a superseded init on abort alone, even with an immediate retry', async () => {
+      const controller = new AbortController()
+      const first = start(controller)
+      await nextTurn()
+      controller.abort()
+      const retry = start()
+      await expectAbort(first)
+      await nextTurn()
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+      await finish(retry, workers[1])
+    })
+
+    it.each([false, true])('keeps an independent caller alive when init-done already fired: %s', async ready => {
+      const controller = new AbortController()
+      const first = start(controller)
+      await nextTurn()
+      const other = renderService.renderParts('unit', {}, scad, { purpose: 'download' })
+      await nextTurn()
+      if (ready) workers.forEach(worker => worker.reply({ type: 'init-done' }))
+      controller.abort()
+      await expectAbort(first)
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+      await finish(other, workers[1], ready)
+    })
+
+    it('does not let an old part listener dispose a later startup', async () => {
+      const controller = new AbortController()
+      const first = start(controller)
+      await nextTurn()
+      await finish(first, workers[0])
+      const retry = start()
+      await nextTurn()
+      controller.abort()
+      await finish(retry, workers[1])
+    })
+
+    it('settles a worker script load failure before the first init reply', async () => {
+      pinBrowser()
+      const render = start()
+      await nextTurn()
+      workers[0].dispatchEvent(new ErrorEvent('error', { message: 'worker load failed' }))
+      await expect(byNextTurn(render)).rejects.toMatchObject({ kind: 'init-error' })
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+    })
+
+    it('releases the worker on a failed part before a pinned retry', async () => {
+      pinBrowser()
+      const render = start()
+      await nextTurn()
+      workers[0].reply({ type: 'init-done' })
+      await nextTurn()
+      workers[0].reply({ type: 'error', kind: 'scad-error', message: 'invalid input' })
+      await expect(render).rejects.toThrow('invalid input')
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+      const retry = start()
+      await nextTurn()
+      await finish(retry, workers[1])
+    })
+
+    it('stops waiting for the bundle without cancelling the download shared by a retry', async () => {
+      let release
+      fetchMock.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+      const controller = new AbortController()
+      const first = start(controller)
+      await nextTurn()
+      expect(fetchMock.mock.calls[1][0]).toContain('/wasm-bundle')
+      controller.abort()
+      await expectAbort(first)
+      const retry = start()
+      await nextTurn()
+      release(bundleResponse())
+      await nextTurn()
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(workers).toHaveLength(1)
+      await finish(retry, workers[0])
+    })
+
+    it('starts no work for a render already aborted before placement', async () => {
+      const controller = new AbortController()
+      controller.abort()
+      await expectAbort(start(controller))
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(workers).toHaveLength(0)
+    })
+
+    it('drops a cancelled placement probe before it can publish or start work', async () => {
+      let release
+      fetchMock.mockReset().mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+      const listener = vi.fn()
+      const unsubscribe = renderService.subscribeRenderPlacement(listener)
+      const controller = new AbortController()
+      const first = start(controller)
+      await nextTurn()
+      controller.abort()
+      await expectAbort(first)
+      release({ ok: true })
+      await nextTurn()
+      unsubscribe()
+      expect(listener).not.toHaveBeenCalled()
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(workers).toHaveLength(0)
+    })
+  })
+
   it('fetches the wasm bundle, initializes the worker, and resolves parts', async () => {
     const posted = []
     workerThatReplies((msg, send) => {

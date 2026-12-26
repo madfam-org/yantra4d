@@ -184,10 +184,14 @@ function notifyPlacementListeners(): void {
 function recordBrowserTakeover(slug: string, mode: string, reason: BrowserTakeover['reason']): void {
   _browserTakeover.set(slug, { mode, preference: getPlacementPreference(), reason })
 }
-/** Which slug's bundle the live worker currently has mounted. */
-let _workerSlug: string | null = null
-let _worker: Worker | null = null
-let _initPromise: Promise<void> | null = null
+interface BrowserWorker {
+  slug: string
+  worker: Worker
+  ready: Promise<void>
+  lifetime: AbortController
+}
+// Like the backend cancel target, this slot belongs only to the viewer.
+let _viewerWorker: BrowserWorker | null = null
 //: Wall-clock seconds of the last WASM render, compile INCLUDED. This is the
 //: quantity `estimateRenderTime` claims to predict, kept so the prediction can be
 //: checked against the outcome instead of being taken on faith. Read it with
@@ -266,6 +270,21 @@ function manifestSlug(manifest: Manifest | null, project?: string): string {
   return project || (manifest?.project?.slug as string | undefined) || '__default__'
 }
 
+function renderAborted(): DOMException {
+  return new DOMException('Aborted', 'AbortError')
+}
+
+/** Stop this caller waiting without aborting a shared probe or bundle fetch. */
+function waitForStartup<T>(signal: AbortSignal | undefined, start: () => Promise<T>): Promise<T> {
+  if (!signal) return start()
+  if (signal.aborted) return Promise.reject(renderAborted())
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(renderAborted())
+    signal.addEventListener('abort', onAbort, { once: true })
+    start().then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
 /**
  * Resolve where one render runs.
  *
@@ -291,7 +310,9 @@ async function resolvePlacement(
   params: Record<string, unknown>,
   project?: string,
   exportFormat?: string,
+  abortSignal?: AbortSignal,
 ): Promise<PlacementDecision> {
+  if (abortSignal?.aborted) throw renderAborted()
   const slug = manifestSlug(manifest, project)
   // Engine is resolved PER MODE. Reading `manifest.engine` alone would send
   // every mode of a dual-engine cartridge to the server, including the ones the
@@ -304,8 +325,9 @@ async function resolvePlacement(
   let backendAvailable = true
   if (canRenderInBrowser(engine)) {
     try {
-      backendAvailable = await isBackendAvailable()
+      backendAvailable = await waitForStartup(abortSignal, isBackendAvailable)
     } catch {
+      if (abortSignal?.aborted) throw renderAborted()
       backendAvailable = false
     }
     _serverReachable = backendAvailable
@@ -568,66 +590,84 @@ function wasmTimeoutMs(manifest: Manifest | null): number {
  * does not fail cleanly: the kernel either rejects the model as if its source
  * were wrong, or returns it with the missing piece left out and exit code 0.
  */
-async function isBundleComplete(slug: string, manifest: Manifest | null): Promise<boolean> {
+async function isBundleComplete(slug: string, manifest: Manifest | null, signal?: AbortSignal): Promise<boolean> {
   try {
-    const bundle = await fetchWasmBundle(slug, { manifest: manifest ?? undefined })
+    const bundle = await waitForStartup(signal, () => fetchWasmBundle(slug, { manifest: manifest ?? undefined }))
     return !bundle.unsupported?.length && !bundle.unresolved?.length
   } catch {
+    if (signal?.aborted) throw renderAborted()
     return true // renderWasm meets the same failure and reports it.
   }
 }
 
-/** Tear the worker down and forget what it had mounted. */
-function disposeWorker(): void {
-  if (_worker) {
-    _worker.terminate()
-    _worker = null
-  }
-  _initPromise = null
-  _workerSlug = null
+/**
+ * A terminated worker will never send init-done. Release its caller first.
+ * A late failure from a replaced worker must leave the next render alone.
+ */
+function disposeWorker(mount: BrowserWorker): void {
+  if (mount.lifetime.signal.aborted) return
+  if (_viewerWorker === mount) _viewerWorker = null
+  mount.lifetime.abort()
+  mount.worker.terminate()
+}
+
+function mountBundle(slug: string, bundle: WasmBundle): BrowserWorker {
+  const worker = new Worker(new URL('./openscad-worker.js', import.meta.url), { type: 'module' })
+  const lifetime = new AbortController()
+  const ready = new Promise<void>((resolve, reject) => {
+    const finish = (error?: Error) => {
+      worker.removeEventListener('message', handler)
+      worker.removeEventListener('error', onError)
+      lifetime.signal.removeEventListener('abort', onAbort)
+      if (error) reject(error)
+      else resolve()
+    }
+    const onAbort = () => finish(renderAborted())
+    const onError = (e: ErrorEvent) => finish(new BrowserRenderError(e.message || 'Worker failed to load', 'init-error'))
+    const handler = (e: MessageEvent) => {
+      if (e.data.type === 'init-done') finish()
+      if (e.data.type === 'init-error') finish(new BrowserRenderError(e.data.error, e.data.kind ?? 'init-error'))
+    }
+    lifetime.signal.addEventListener('abort', onAbort)
+    worker.addEventListener('message', handler)
+    worker.addEventListener('error', onError)
+    worker.postMessage({ type: 'init', bundle })
+  })
+  return { slug, worker, ready, lifetime }
 }
 
 /**
- * Initialize the WASM worker for a slug: fetch the render bundle and mount it.
+ * Fetch the render bundle and keep the worker mounted through the render.
  *
  * The bundle — not `/scad/<file>` — is the browser's source of truth. It
  * carries the entry files, every transitively included library file, and the
  * cartridge's fonts, so `include <../../libs/BOSL2/std.scad>` resolves and
  * `text()` renders. See `wasmBundle.ts` for why the old path could not.
  */
-function initWorker(manifest: Manifest | null, slug: string): Promise<void> {
-  // A worker holding a different cartridge's bundle is the wrong worker.
-  if (_initPromise && _workerSlug === slug) return _initPromise
-  if (_workerSlug !== slug) disposeWorker()
+async function renderWasm(
+  mode: string,
+  params: Record<string, unknown>,
+  manifest: Manifest,
+  onProgress?: OnProgress,
+  abortSignal?: AbortSignal,
+  project?: string,
+  purpose: RenderOptions['purpose'] = 'viewer'
+): Promise<RenderPart[]> {
+  const slug = manifestSlug(manifest, project)
+  const bundle = await waitForStartup(abortSignal, () => fetchWasmBundle(slug, { manifest }))
+  if (abortSignal?.aborted) throw renderAborted()
 
-  _workerSlug = slug
-  _initPromise = (async () => {
-    const bundle: WasmBundle = await fetchWasmBundle(slug, { manifest: manifest ?? undefined })
-
-    await new Promise<void>((resolve, reject) => {
-      _worker = new Worker(
-        new URL('./openscad-worker.js', import.meta.url),
-        { type: 'module' },
-      )
-
-      const handler = (e: MessageEvent) => {
-        if (e.data.type === 'init-done') {
-          _worker!.removeEventListener('message', handler)
-          resolve()
-        } else if (e.data.type === 'init-error') {
-          _worker!.removeEventListener('message', handler)
-          reject(new BrowserRenderError(e.data.error, e.data.kind ?? 'init-error'))
-        }
-      }
-      _worker.addEventListener('message', handler)
-      _worker.postMessage({ type: 'init', bundle })
-    })
-  })()
-
-  // A failed init must not be cached as the answer for every later render.
-  _initPromise.catch(() => { disposeWorker() })
-
-  return _initPromise
+  // The bundle can be shared. The worker's progress, error and STL messages
+  // carry no request id, so overlapping renders each need their own channel.
+  const mount = mountBundle(slug, bundle)
+  if (purpose === 'viewer') _viewerWorker = mount
+  try {
+    await waitForStartup(abortSignal, () => mount.ready)
+    if (mount.lifetime.signal.aborted || abortSignal?.aborted) throw renderAborted()
+    return await renderMountedParts(mount, mode, params, manifest, onProgress, abortSignal)
+  } finally {
+    disposeWorker(mount)
+  }
 }
 
 interface SSEData {
@@ -675,16 +715,15 @@ function parseSSEBuffer(buffer: string): { events: SSEData[], remainder: string 
 /**
  * Render parts via WASM worker.
  */
-async function renderWasm(
+async function renderMountedParts(
+  mount: BrowserWorker,
   mode: string,
   params: Record<string, unknown>,
   manifest: Manifest,
   onProgress?: OnProgress,
-  abortSignal?: AbortSignal,
-  project?: string
+  abortSignal?: AbortSignal
 ): Promise<RenderPart[]> {
-  const slug = manifestSlug(manifest, project)
-  await initWorker(manifest, slug)
+  const { worker, slug, lifetime } = mount
 
   const modeConfig = manifest.modes.find(m => m.id === mode)
   if (!modeConfig) throw new Error(`Unknown mode: ${mode}`)
@@ -700,7 +739,7 @@ async function renderWasm(
   const totalParts = modeConfig.parts.length
 
   for (let i = 0; i < totalParts; i++) {
-    if (abortSignal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    if (abortSignal?.aborted || lifetime.signal.aborted) throw renderAborted()
     const partId = modeConfig.parts[i]
     const partDef = manifest.parts.find(p => p.id === partId)
     if (!partDef) {
@@ -733,30 +772,32 @@ async function renderWasm(
       // `terminate()` from this thread can stop a runaway render — which is
       // also why the worker is discarded rather than reused afterwards.
       let settled = false
-      const timer = setTimeout(() => {
-        if (settled) return
-        settled = true
-        disposeWorker()
-        reject(new BrowserRenderError(
-          `Browser render exceeded ${Math.round(timeoutMs / 1000)}s`,
-          'timeout',
-        ))
-      }, timeoutMs)
-
       const finish = (fn: () => void) => {
         if (settled) return
         settled = true
         clearTimeout(timer)
+        worker.removeEventListener('message', handler)
+        abortSignal?.removeEventListener('abort', onAbort)
+        lifetime.signal.removeEventListener('abort', onAbort)
         fn()
       }
+      const timer = setTimeout(() => finish(() => {
+        disposeWorker(mount)
+        reject(new BrowserRenderError(
+          `Browser render exceeded ${Math.round(timeoutMs / 1000)}s`,
+          'timeout',
+        ))
+      }), timeoutMs)
+      const onAbort = () => finish(() => {
+        disposeWorker(mount)
+        reject(renderAborted())
+      })
 
       const handler = (e: MessageEvent) => {
         const msg = e.data
         if (msg.type === 'result') {
-          _worker?.removeEventListener('message', handler)
           finish(() => resolve(msg.stl))
         } else if (msg.type === 'error') {
-          _worker?.removeEventListener('message', handler)
           finish(() => reject(new BrowserRenderError(msg.message, msg.kind ?? 'init-error')))
         } else if (msg.type === 'progress') {
           const partPercent = basePercent + Math.round((1 / totalParts) * (msg.percent || 50))
@@ -768,16 +809,11 @@ async function renderWasm(
           })
         }
       }
-      if (abortSignal) {
-        const onAbort = () => {
-          _worker?.removeEventListener('message', handler)
-          disposeWorker()
-          finish(() => reject(new DOMException('Aborted', 'AbortError')))
-        }
-        abortSignal.addEventListener('abort', onAbort, { once: true })
-      }
-      _worker!.addEventListener('message', handler)
-      _worker!.postMessage({
+      if (abortSignal?.aborted || lifetime.signal.aborted) return onAbort()
+      abortSignal?.addEventListener('abort', onAbort)
+      lifetime.signal.addEventListener('abort', onAbort)
+      worker.addEventListener('message', handler)
+      worker.postMessage({
         type: 'render',
         entryPath,
         params: { ...params, mode },
@@ -836,8 +872,6 @@ async function renderWasm(
   onProgress?.({
     log: `[render] observed ${observedTotal.toFixed(2)}s wall-clock across ${partTimings.length} part(s)`
   })
-
-  disposeWorker()
 
   return parts
 }
@@ -1026,10 +1060,10 @@ export async function renderParts(
   { onProgress, abortSignal, project, ignoreCache, exportFormat, onJob, purpose }: RenderOptions = {}
 ): Promise<RenderPart[]> {
   const slug = manifestSlug(manifest, project)
-  let decision = await resolvePlacement(manifest, mode, params, project, exportFormat)
+  let decision = await resolvePlacement(manifest, mode, params, project, exportFormat, abortSignal)
   // Now that the bundle is known, rule 3 applies to this render too.
-  if (decision.placement === 'browser' && !(await isBundleComplete(slug, manifest))) {
-    decision = await resolvePlacement(manifest, mode, params, project, exportFormat)
+  if (decision.placement === 'browser' && !(await isBundleComplete(slug, manifest, abortSignal))) {
+    decision = await resolvePlacement(manifest, mode, params, project, exportFormat, abortSignal)
   }
 
   if (decision.placement === 'server') {
@@ -1052,7 +1086,7 @@ export async function renderParts(
         || isRateLimitError(err)
         || isRenderWorkerUnavailableError(err)
       )
-      if (canFallbackToBrowser && shouldFallback && await isBundleComplete(slug, manifest)) {
+      if (canFallbackToBrowser && shouldFallback && await isBundleComplete(slug, manifest, abortSignal)) {
         const isRL = isRateLimitError(err)
         const isWorkerUnavailable = isRenderWorkerUnavailableError(err)
         const reason = isRL ? 'rate limited' : isWorkerUnavailable ? 'worker unavailable' : 'network'
@@ -1071,7 +1105,7 @@ export async function renderParts(
             ? '[FALLBACK] Server render worker unavailable, rendering in your browser...'
             : '[FALLBACK] Server unavailable, rendering in your browser...'
         onProgress?.({ log: fallbackLog })
-        return renderWasm(mode, params, manifest, onProgress, abortSignal, project)
+        return renderWasm(mode, params, manifest, onProgress, abortSignal, project, purpose)
       }
       // A hard server pin plus an exhausted quota is a dead end; say so plainly
       // rather than letting a cryptic WASM failure stand in for it.
@@ -1088,7 +1122,7 @@ export async function renderParts(
   }
 
   try {
-    return await renderWasm(mode, params, manifest, onProgress, abortSignal, project)
+    return await renderWasm(mode, params, manifest, onProgress, abortSignal, project, purpose)
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
 
@@ -1202,7 +1236,7 @@ export async function cancelRender(): Promise<void> {
   // Release the worker now. A browser render started while the cancel
   // POST is in flight must not be disposed when that POST resolves.
   const target = takeActiveRenderTarget()
-  disposeWorker()
+  if (_viewerWorker) disposeWorker(_viewerWorker)
   await postCancel(target)
 }
 

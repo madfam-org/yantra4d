@@ -77,14 +77,19 @@ def queue_worker_part(
     output_path: str,
     export_format: str,
     source: dict | None = None,
+    cancel_epoch: str | None = None,
 ) -> QueuedPart:
     """Queue one part on the render worker and subscribe to its events.
 
     Subscribes BEFORE pushing, as `render_parts_sync` does, so a worker that
     finishes instantly cannot publish the terminal event into the void.
     The caller checks `render_orchestrator.is_render_worker_available()` first.
+    For a series of parts or frames pass the same server-side snapshot to
+    every call, so a drain between two parts stops the rest of the request.
     """
     r = render_orchestrator.r
+    if cancel_epoch is None:
+        cancel_epoch = render_orchestrator.snapshot_cancel_epoch()
     job_id = str(uuid.uuid4())
     pubsub = r.pubsub(ignore_subscribe_messages=True)
     pubsub.subscribe(render_channel_for_job(job_id))
@@ -95,6 +100,7 @@ def queue_worker_part(
         "mode": payload.get("mode"),
         "scad_filename": payload.get("scad_filename"),
         "job_id": job_id,
+        "cancel_epoch": cancel_epoch,
         "stream": False,
         "engine": engine,
         "part": part,

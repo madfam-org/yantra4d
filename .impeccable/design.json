@@ -125,41 +125,56 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Primary action in panels and dialogs; Signal Blue in dark mode.",
-      "html": "<button class=\"ds-btn-primary\">Generate</button>",
-      "css": ".ds-btn-primary { background: hsl(240 5.9% 10%); color: hsl(0 0% 98%); height: 40px; padding: 8px 16px; border: 0; border-radius: 6px; font: 500 14px/1 system-ui, sans-serif; transition: background-color .15s; } .ds-btn-primary:hover { background: hsl(240 5.9% 10% / .9); } .ds-btn-primary:focus-visible { outline: 2px solid hsl(240 10% 3.9%); outline-offset: 2px; }"
+      "description": "Primary action in panels and dialogs.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary { background: hsl(var(--primary, 240 5.9% 10%)); color: hsl(var(--primary-foreground, 0 0% 98%)); height: 40px; padding: 8px 16px; border: 0; border-radius: 6px; font: 500 14px/1 system-ui, sans-serif; transition: background-color .15s; } .ds-btn-primary:hover { background: hsl(var(--primary, 240 5.9% 10%) / .9); } .ds-btn-primary:focus-visible { outline: 2px solid hsl(var(--ring, 240 10% 3.9%)); outline-offset: 2px; } .ds-btn-primary:disabled { pointer-events: none; opacity: .5; } @media (prefers-reduced-motion: reduce) { .ds-btn-primary { transition-duration: .01ms; } } @media (max-width: 767px) { .ds-btn-primary { min-height: 44px; } }"
+    },
+    {
+      "name": "Generate",
+      "kind": "button",
+      "refersTo": "button-generate",
+      "description": "Full-width action in the Studio sidebar.",
+      "html": "<button type=\"button\" class=\"ds-generate\">Generate</button>",
+      "css": ".ds-generate { background: hsl(var(--primary, 240 5.9% 10%)); color: hsl(var(--primary-foreground, 0 0% 98%)); height: 44px; width: 100%; box-shadow: 0 1px 2px rgb(0 0 0 / .05); padding: 8px 16px; border: 0; border-radius: 6px; font: 500 14px/1 system-ui, sans-serif; transition: background-color .15s; } .ds-generate:hover { background: hsl(var(--primary, 240 5.9% 10%) / .9); } .ds-generate:focus-visible { outline: 2px solid hsl(var(--ring, 240 10% 3.9%)); outline-offset: 2px; } .ds-generate:disabled { pointer-events: none; opacity: .5; } @media (prefers-reduced-motion: reduce) { .ds-generate { transition-duration: .01ms; } }"
     },
     {
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "Secondary actions: Compare, Reset, Verify.",
-      "html": "<button class=\"ds-btn-outline\">Compare</button>",
-      "css": ".ds-btn-outline { background: hsl(0 0% 100%); color: hsl(240 10% 3.9%); height: 40px; padding: 8px 16px; border: 1px solid hsl(240 5.9% 90%); border-radius: 6px; font: 500 14px/1 system-ui, sans-serif; transition: background-color .15s; } .ds-btn-outline:hover { background: hsl(240 4.8% 95.9%); } .ds-btn-outline:focus-visible { outline: 2px solid hsl(240 10% 3.9%); outline-offset: 2px; }"
+      "description": "Compare, reset or verify the current model.",
+      "html": "<button type=\"button\" class=\"ds-btn-outline\">Compare</button>",
+      "css": ".ds-btn-outline { background: hsl(var(--background, 0 0% 100%)); color: hsl(var(--foreground, 240 10% 3.9%)); height: 40px; padding: 8px 16px; border: 1px solid hsl(var(--input, 240 5.9% 90%)); border-radius: 6px; font: 500 14px/1 system-ui, sans-serif; transition: background-color .15s; } .ds-btn-outline:hover { background: hsl(var(--muted, 240 4.8% 95.9%)); } .ds-btn-outline:focus-visible { outline: 2px solid hsl(var(--ring, 240 10% 3.9%)); outline-offset: 2px; } .ds-btn-outline:disabled { pointer-events: none; opacity: .5; } @media (prefers-reduced-motion: reduce) { .ds-btn-outline { transition-duration: .01ms; } } @media (max-width: 767px) { .ds-btn-outline { min-height: 44px; } }"
     },
     {
       "name": "Text Field",
       "kind": "input",
       "refersTo": "input-field",
-      "description": "Text and numeric entry; 16px on phones.",
+      "description": "Text and numeric entry with 16 px type on phones.",
       "html": "<input class=\"ds-input\" value=\"42\" aria-label=\"Pipe diameter\">",
-      "css": ".ds-input { background: hsl(0 0% 100%); color: hsl(240 10% 3.9%); height: 40px; padding: 8px 12px; border: 1px solid hsl(240 5.9% 90%); border-radius: 6px; font: 400 14px/1.4 ui-monospace, Menlo, monospace; } .ds-input:focus-visible { outline: 2px solid hsl(240 10% 3.9%); outline-offset: 2px; }"
+      "css": ".ds-input { box-sizing: border-box; max-width: 100%; background: hsl(var(--background, 0 0% 100%)); color: hsl(var(--foreground, 240 10% 3.9%)); height: 40px; padding: 8px 12px; border: 1px solid hsl(var(--input, 240 5.9% 90%)); border-radius: 6px; font: 400 14px/1.4 system-ui, sans-serif; } .ds-input:focus-visible { outline: 2px solid hsl(var(--ring, 240 10% 3.9%)); outline-offset: 2px; } @media (max-width: 767px) { .ds-input { font-size: 16px; height: 44px; } } .ds-input:disabled { pointer-events: none; opacity: .5; }"
     },
     {
       "name": "Tabs",
       "kind": "nav",
       "refersTo": "tab-trigger",
-      "description": "Sidebar section tabs on a Zinc Wash rail.",
-      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Parameters</button><button class=\"ds-tab\">Export</button></div>",
-      "css": ".ds-tabs { display: inline-flex; gap: 4px; padding: 4px; background: hsl(240 4.8% 95.9%); border-radius: 6px; } .ds-tab { border: 0; background: transparent; color: hsl(240 3.8% 40%); padding: 6px 12px; border-radius: 4px; font: 500 12px/1 system-ui, sans-serif; } .ds-tab-active { background: hsl(0 0% 100%); color: hsl(240 10% 3.9%); box-shadow: 0 1px 2px rgb(0 0 0 / .05); } .ds-tab:focus-visible { outline: 2px solid hsl(240 10% 3.9%); outline-offset: 2px; }"
+      "description": "Studio sidebar sections.",
+      "html": "<div class=\"ds-tabs\"><button type=\"button\" class=\"ds-tab ds-tab-active\" aria-current=\"page\">Design</button><button type=\"button\" class=\"ds-tab\">Export</button></div>",
+      "css": ".ds-tabs { display: inline-flex; gap: 4px; padding: 4px; background: hsl(var(--muted, 240 4.8% 95.9%)); border-radius: 6px; } .ds-tab { border: 0; background: transparent; color: hsl(var(--muted-foreground, 240 3.8% 40%)); padding: 6px 12px; border-radius: 4px; font: 500 12px/1 system-ui, sans-serif; } .ds-tab-active { background: hsl(var(--background, 0 0% 100%)); color: hsl(var(--foreground, 240 10% 3.9%)); box-shadow: 0 1px 2px rgb(0 0 0 / .05); } .ds-tab:focus-visible { outline: 2px solid hsl(var(--ring, 240 10% 3.9%)); outline-offset: 2px; } .ds-tab:hover { color: hsl(var(--foreground, 240 10% 3.9%)); } @media (max-width: 767px) { .ds-tab { min-height: 44px; } }"
     },
     {
       "name": "Parameter Slider",
       "kind": "custom",
-      "refersTo": "slider",
-      "description": "The signature control: label and mono value with unit, track below.",
+      "description": "The setting name and measured value sit above the slider.",
       "html": "<div class=\"ds-param\"><div class=\"ds-param-head\"><span>Pipe diameter</span><span class=\"ds-param-val\">42.0 mm</span></div><input class=\"ds-param-range\" type=\"range\" min=\"10\" max=\"120\" value=\"42\" aria-label=\"Pipe diameter\"></div>",
-      "css": ".ds-param { display: grid; gap: 6px; width: 260px; font: 500 12px/1.33 system-ui, sans-serif; color: hsl(240 10% 3.9%); } .ds-param-head { display: flex; justify-content: space-between; } .ds-param-val { font: 400 12px/1.33 ui-monospace, Menlo, monospace; color: hsl(240 3.8% 40%); } .ds-param-range { width: 100%; accent-color: hsl(240 5.9% 10%); } .ds-param-range:focus-visible { outline: 2px solid hsl(240 10% 3.9%); outline-offset: 2px; }"
+      "css": ".ds-param { display: grid; gap: 6px; width: min(260px, 100%); font: 500 12px/1.33 system-ui, sans-serif; color: hsl(var(--foreground, 240 10% 3.9%)); } .ds-param-head { display: flex; justify-content: space-between; } .ds-param-val { font: 400 12px/1.33 ui-monospace, Menlo, monospace; color: hsl(var(--muted-foreground, 240 3.8% 40%)); } .ds-param-range { width: 100%; height: 24px; margin: 0; accent-color: hsl(var(--primary, 240 5.9% 10%)); } .ds-param-range:focus-visible { outline: 2px solid hsl(var(--ring, 240 10% 3.9%)); outline-offset: 2px; } @media (max-width: 767px) { .ds-param-range { height: 44px; } }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A bordered surface with a 24 px content inset.",
+      "html": "<section class=\"ds-card\">Model Info</section>",
+      "css": ".ds-card { padding: 24px; border: 1px solid hsl(var(--border, 240 5.9% 87%)); border-radius: 8px; background: hsl(var(--card, 0 0% 100%)); color: hsl(var(--card-foreground, 240 10% 3.9%)); font: 400 14px/1.43 system-ui, sans-serif; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }"
     }
   ],
   "narrative": {

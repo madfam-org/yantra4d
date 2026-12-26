@@ -1,5 +1,6 @@
 import argparse
 import logging
+import math
 import os
 import re
 import sys
@@ -44,6 +45,9 @@ logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
 VERIFIED_PARITY_PROJECTS: set[str] = set()
 
 # Populated during a run so main() can print honest coverage numbers.
+COMPARED: list[str] = []
+INCOMPLETE: list[str] = []
+UNSAMPLED: list[str] = []
 DIVERGED: list[str] = []
 SKIPPED_CQ_ONLY: list[str] = []
 SKIPPED_NO_BREP: list[str] = []
@@ -63,10 +67,12 @@ def _extract_scad_params(scad_path: str) -> set[str]:
     return params
 
 
-def geometric_regression(project_slug: str, mode_id: str = "0", rtol: float = 0.05) -> bool:
-    """
-    Renders the default parameters of a mode using both CSG and B-Rep engines,
-    then compares their extents and volume. Returns True if they match within `rtol`.
+def geometric_regression(
+    project_slug: str, mode_id: str = "0", rtol: float = 0.05, *, all_parts: bool = True,
+) -> bool:
+    """Compare the selected mode's parts. Return the existing enforcement decision.
+
+    Advisory mismatches and missing renders are recorded separately from exit status.
     """
     manifest = get_manifest(project_slug)
     project_dir = Config.PROJECTS_DIR / project_slug
@@ -89,8 +95,6 @@ def geometric_regression(project_slug: str, mode_id: str = "0", rtol: float = 0.
         mode = next((m for m in manifest.modes if _comparable(m)), None)
     if not mode:
         mode = manifest.modes[0] if manifest.modes else {"id": "0", "scad_file": manifest.get_allowed_files()[0] if manifest.get_allowed_files() else None}
-    mode_id = str(mode.get("id", mode_id))
-
     scad_file = mode.get("scad_file") or project_slug + ".scad"
     scad_path = str(project_dir / scad_file)
 
@@ -101,9 +105,11 @@ def geometric_regression(project_slug: str, mode_id: str = "0", rtol: float = 0.
         return True
 
     # Some manifests specify cq_file, some might implicitly map it.
-    cq_file = mode.get("cq_file") or manifest.get_cq_file() if hasattr(manifest, "get_cq_file") else None
+    cq_file = mode.get("cq_file")
+    if not cq_file and hasattr(manifest, "get_cq_file"):
+        cq_file = manifest.get_cq_file()
     if not cq_file:
-         cq_file = scad_file.replace(".scad", ".py")
+        cq_file = scad_file.replace(".scad", ".py")
 
     cq_path = str(project_dir / cq_file)
     if not os.path.exists(cq_path):
@@ -125,36 +131,63 @@ def geometric_regression(project_slug: str, mode_id: str = "0", rtol: float = 0.
     declared_scad_params = _extract_scad_params(scad_path)
     scad_params = {k: v for k, v in params.items() if k in declared_scad_params or k == "scad_file"}
 
+    # Match worker dispatch. Quantities reuse one part geometry. Legacy
+    # modes without an explicit part list still get one default comparison.
+    parts = list(dict.fromkeys(mode.get("parts") or [None]))
+    if not all_parts:
+        UNSAMPLED.extend(f"{project_slug}/{part}" for part in parts[1:])
+        parts = parts[:1]
+    selectors = manifest.get_mode_map()
+    verified = project_slug in VERIFIED_PARITY_PROJECTS
+    passed = True
+    for part in parts:
+        sample = f"{project_slug}/{part}" if part is not None else project_slug
+        selector = selectors.get(part, 0)
+        logger.info("Parity sample mode=%s part=%s render_mode=%s", mode.get("id"), part, selector)
+        cq_params = dict(params)
+        if part is not None:
+            cq_params["target_part"] = part
+        try:
+            match = _compare_part(sample, scad_path, scad_params, selector,
+                                  cq_path, cq_params, verified, rtol)
+        except Exception:
+            # Preserve a hard failure for unexpected exceptions, but collect
+            # evidence for remaining siblings while their inputs are available.
+            logger.exception("Exception while comparing %s", sample)
+            INCOMPLETE.append(sample)
+            passed = False
+            continue
+        if match is None:
+            INCOMPLETE.append(sample)
+        else:
+            COMPARED.append(sample)
+            if not match:
+                DIVERGED.append(sample)
+        if verified and not match:
+            passed = False
+    return passed
+
+
+def _compare_part(
+    sample: str, scad_path: str, scad_params: dict, selector: int,
+    cq_path: str, params: dict, verified: bool, rtol: float,
+) -> bool | None:
+    """True or False for a measured pair, None for an incomplete pair."""
     with tempfile.TemporaryDirectory() as tmpdir:
         csg_stl = os.path.join(tmpdir, "csg_output.stl")
         brep_stl = os.path.join(tmpdir, "brep_output.stl")
 
-        verified = project_slug in VERIFIED_PARITY_PROJECTS
-
-        logger.info(f"Rendering CSG (OpenSCAD) for {project_slug}...")
-        scad_cmd = build_openscad_command(csg_stl, scad_path, scad_params, mode_id)
+        scad_cmd = build_openscad_command(csg_stl, scad_path, scad_params, selector)
         scad_success, scad_err = run_scad_render(scad_cmd, scad_path)
         if not scad_success:
-            # A render failure on a verified-parity project is a real defect: we
-            # claim that cartridge renders. Downgrading it to a warning is how a
-            # broken flagship ships green.
-            if verified:
-                logger.error(f"❌ OpenSCAD render FAILED for verified-parity project "
-                             f"'{project_slug}':\n{scad_err}")
-                return False
-            logger.warning(f"OpenSCAD render failed for '{project_slug}' (non-blocking):\n{scad_err}")
-            return True
+            logger.warning("OpenSCAD render failed for %s: %s", sample, scad_err)
+            return None
 
-        logger.info(f"Rendering B-Rep (CadQuery) for {project_slug}...")
         cq_cmd = build_cadquery_command(brep_stl, cq_path, params, "stl")
         cq_success, cq_err = run_cq_render(cq_cmd, cq_path)
         if not cq_success:
-            if verified:
-                logger.error(f"❌ CadQuery render FAILED for verified-parity project "
-                             f"'{project_slug}':\n{cq_err}")
-                return False
-            logger.warning(f"CadQuery render failed for '{project_slug}' (non-blocking):\n{cq_err}")
-            return True
+            logger.warning("CadQuery render failed for %s: %s", sample, cq_err)
+            return None
 
         # Load both and compare
         mesh_csg = trimesh.load(csg_stl)
@@ -170,14 +203,18 @@ def geometric_regression(project_slug: str, mode_id: str = "0", rtol: float = 0.
         # holed. assess() merges at a tolerance scaled to the model first, and
         # reports boundary-edge counts when a mesh really is open.
         for label, mesh in (("CSG", mesh_csg), ("B-Rep", mesh_brep)):
+            if (not isinstance(mesh, trimesh.Trimesh) or mesh.is_empty
+                    or not all(math.isfinite(n) for n in (*mesh.extents, mesh.volume))):
+                logger.warning("No usable %s mesh for %s", label, sample)
+                return None
             integrity = assess(mesh)
             logger.info(f"{label} {integrity.summary}")
             for note in integrity.notes:
                 logger.info(f"  {label}: {note}")
             if not integrity.watertight and verified:
                 logger.error(f"❌ {label} mesh for verified-parity project "
-                             f"'{project_slug}' is not watertight: {integrity.summary}")
-                return False
+                             f"'{sample}' is not watertight: {integrity.summary}")
+                return None
 
         # Check volume
         vol_csg = mesh_csg.volume
@@ -207,23 +244,20 @@ def geometric_regression(project_slug: str, mode_id: str = "0", rtol: float = 0.
                 passed = False
 
         if passed:
-            logger.info("✅ Geometric regression passed.")
+            logger.info("Geometric metrics within tolerance for %s", sample)
         else:
-            if verified:
-                logger.error(f"❌ Geometric regression FAILED for verified-parity project '{project_slug}'.")
-            else:
-                logger.warning(f"⚠️  Geometric divergence for '{project_slug}' (not in verified-parity allowlist — non-blocking).")
-                DIVERGED.append(project_slug)
-                passed = True  # Downgrade to warning for non-verified projects
-
+            logger.warning("Geometric divergence for %s (enforced=%s)", sample, verified)
         return passed
+
 
 def main():
     parser = argparse.ArgumentParser(description="Geometric Regression Testing")
-    parser.add_argument("--project", "-p", type=str, help="Specific project slug to test")
+    parser.add_argument("--project", "-p", type=str, help="Test every part in the selected mode of one project. Catalog runs sample the first part.")
     parser.add_argument("--tolerance", "-t", type=float, default=0.05, help="Relative tolerance (default 5%)")
     args = parser.parse_args()
 
+    for outcomes in (COMPARED, INCOMPLETE, UNSAMPLED, DIVERGED, SKIPPED_CQ_ONLY, SKIPPED_NO_BREP):
+        outcomes.clear()
     overall_pass = True
 
     if args.project:
@@ -237,21 +271,27 @@ def main():
     for proj in projects:
         logger.info(f"--- Testing {proj} ---")
         try:
-            passed = geometric_regression(proj, rtol=args.tolerance)
+            passed = geometric_regression(proj, rtol=args.tolerance, all_parts=bool(args.project))
             if not passed:
                 overall_pass = False
         except Exception:
+            INCOMPLETE.append(proj)
             logger.exception(f"Exception during testing {proj}")
             overall_pass = False
 
     # Print what this gate actually covered. Without this, a green run reads as
     # "the Commons is verified" when most cartridges were skipped outright.
-    skipped = len(SKIPPED_CQ_ONLY) + len(SKIPPED_NO_BREP)
-    compared = len(projects) - skipped
+    incomplete = sorted(INCOMPLETE)
     logger.info("")
     logger.info("=== Geometric parity coverage ===")
     logger.info(f"  cartridges considered : {len(projects)}")
-    logger.info(f"  compared              : {compared}")
+    logger.info(f"  unsampled parts       : {len(UNSAMPLED)}")
+    logger.info("  Part outcomes")
+    logger.info(f"  compared              : {len(COMPARED)}")
+    if incomplete:
+        logger.warning("  incomplete            : %d -> %s", len(incomplete), ", ".join(incomplete))
+    else:
+        logger.info("  incomplete            : 0")
     logger.info(f"  skipped (CQ-only)     : {len(SKIPPED_CQ_ONLY)}")
     logger.info(f"  skipped (no B-Rep)    : {len(SKIPPED_NO_BREP)}")
     if VERIFIED_PARITY_PROJECTS:
@@ -264,9 +304,9 @@ def main():
                        "below is advisory until a measured-parity cartridge is "
                        "added back.")
     if DIVERGED:
-        logger.warning(f"  diverged (non-blocking): {len(DIVERGED)} -> {', '.join(sorted(DIVERGED))}")
+        logger.warning(f"  diverged parts        : {len(DIVERGED)} -> {', '.join(sorted(DIVERGED))}")
     else:
-        logger.info("  diverged (non-blocking): 0")
+        logger.info("  diverged parts        : 0")
 
     if not overall_pass:
         sys.exit(1)

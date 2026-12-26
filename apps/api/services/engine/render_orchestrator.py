@@ -815,6 +815,7 @@ def render_parts_sync(data: dict, payload: dict, engine: str, scad_path: str, ac
     combined_log = ""
     cache_hits, cache_total = 0, 0
 
+    cancel_epoch = snapshot_cancel_epoch()
     clear_request_cancel(request_id)
 
     timed_out = False
@@ -865,6 +866,7 @@ def render_parts_sync(data: dict, payload: dict, engine: str, scad_path: str, ac
         part_sub.subscribe(final_channel)
 
         task = {
+            "cancel_epoch": cancel_epoch,
             "request_id": payload.get("request_id"),
             "mode": payload.get("mode"),
             "scad_filename": payload.get("scad_filename"),
@@ -961,6 +963,7 @@ def render_parts_stream(data: dict, payload: dict, engine: str, scad_path: str, 
     # A fresh render supersedes any cancel still flagged against a reused
     # request_id, so a client that supplies a fixed one is not stuck cancelled
     # for the rest of CANCEL_TTL_SECONDS.
+    cancel_epoch = snapshot_cancel_epoch()
     clear_request_cancel(request_id)
 
     # Hand the client its cancellation identity before any work starts. The
@@ -1068,6 +1071,7 @@ def render_parts_stream(data: dict, payload: dict, engine: str, scad_path: str, 
         pubsub.subscribe(final_channel)
 
         task = {
+            "cancel_epoch": cancel_epoch,
             "request_id": payload.get("request_id"),
             "mode": payload.get("mode"),
             "scad_filename": payload.get("scad_filename"),
@@ -1525,6 +1529,19 @@ def cancel_request(request_id: str) -> list[str]:
     return cancelled
 
 
+def snapshot_cancel_epoch() -> str:
+    """Capture one boundary for every part of this request, including later frames.
+
+    An empty string records admission before any live drain. It must remain
+    distinct from an omitted snapshot when dispatching a later part.
+    """
+    try:
+        return r.get(CANCEL_ALL_KEY) or ""
+    except Exception:
+        logger.debug("Failed to read cancel epoch", exc_info=True)
+        return ""
+
+
 def cancel_all_renders() -> bool:
     """Cancel every render on the box, queued and active, for every caller.
 
@@ -1532,13 +1549,21 @@ def cancel_all_renders() -> bool:
     requires the platform-admin claim — the single backend replica means "every render"
     is literal, so this is an operator tool, not a client one.
     """
+    # The TTL bounds the signal for in-flight tasks. It is not a cooldown.
+    # Distinct tokens also distinguish back-to-back drains in the same second.
+    epoch = uuid.uuid4().hex
     try:
-        r.set(CANCEL_ALL_KEY, str(int(time.time())), ex=CANCEL_EVENT_TTL_SECONDS)
+        r.set(CANCEL_ALL_KEY, epoch, ex=CANCEL_EVENT_TTL_SECONDS)
     except Exception as e:
         logger.warning("Render cancel requested but Redis is unavailable: %s", e)
         return False
 
-    cancelled = _cancel_matching(lambda _task: True)
+    def predates_drain(task):
+        admitted = task.get("cancel_epoch")
+        # A newer concurrent drain owns its own sweep.
+        return admitted != epoch and (not admitted or snapshot_cancel_epoch() == epoch)
+
+    cancelled = _cancel_matching(predates_drain)
     if cancelled:
         logger.info("Render cancel-all requested; marked %d jobs", len(cancelled))
     return bool(cancelled)

@@ -129,7 +129,7 @@ def worker_bridge(layout, monkeypatch):
     monkeypatch.setattr(render_worker, "render_cache", RenderCache(store=store))
     monkeypatch.setattr(render_worker, "_set_active_job", lambda *a, **k: None)
     monkeypatch.setattr(render_worker, "_clear_active_job", lambda *a: None)
-    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id: False)
+    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id, cancel_epoch: False)
     monkeypatch.setattr(render_worker, "stl_to_glb", lambda src, dst: False)
     monkeypatch.setattr(render_worker, "convert_mesh", lambda *a, **k: False)
 

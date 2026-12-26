@@ -357,6 +357,22 @@ describe('cancelRender', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('a viewer refresh cannot cancel an independent download', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    fetchMock.mockResolvedValueOnce({ ok: true })
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      body: createSSEStream(['data: {"event":"job","request_id":"download-1"}', ''])
+    })
+    let superseded = null
+    const onJob = vi.fn(() => { superseded = renderService.cancelSupersededRender() })
+    await renderService.renderParts('unit', {}, manifest, {
+      purpose: 'download', onJob
+    }).catch(() => {})
+    expect(onJob).toHaveBeenCalledWith({ request_id: 'download-1' })
+    expect(superseded).toBe(false)
+  })
+
   it('cancels the in-flight render with the ids from its job event', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
     fetchMock.mockResolvedValueOnce({ ok: true }) // health → backend
@@ -1680,6 +1696,7 @@ describe('renderParts (browser mode)', () => {
         return Promise.resolve({
           ok: true,
           body: createSSEStream([
+            'data: {"event":"job","request_id":"retry","job_ids":["server"]}',
             'data: {"event":"complete","parts":[{"type":"main","url":"http://x/a.stl"}],"progress":100}',
             ''
           ]),
@@ -1689,9 +1706,12 @@ describe('renderParts (browser mode)', () => {
     })
 
     const logs = []
+    const onJob = vi.fn()
     const result = await renderService.renderParts('unit', {}, scad, {
+      onJob,
       onProgress: p => p.log && logs.push(p.log),
     })
+    expect(onJob).toHaveBeenCalledWith({ request_id: 'retry', job_ids: ['server'] })
     expect(result).toHaveLength(1)
     expect(logs.some(l => l.includes('[FALLBACK] Browser render failed (init-error)'))).toBe(true)
     expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/api/render-stream'))).toBe(true)

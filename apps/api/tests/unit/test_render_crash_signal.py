@@ -150,7 +150,7 @@ def events(monkeypatch):
                         lambda job_id, payload, emit_final=False: published.append((payload, emit_final)))
     monkeypatch.setattr(render_worker, "_set_active_job", lambda *a, **k: None)
     monkeypatch.setattr(render_worker, "_clear_active_job", lambda *a: None)
-    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id: False)
+    monkeypatch.setattr(render_worker, "_is_cancelled", lambda job_id, cancel_epoch: False)
     monkeypatch.setattr(render_worker, "get_manifest", lambda slug: object())
     monkeypatch.setattr(render_worker, "invalidate_cache", lambda slug: None)
     monkeypatch.setattr(render_worker, "prepare_graph_script", lambda scad, manifest: scad)

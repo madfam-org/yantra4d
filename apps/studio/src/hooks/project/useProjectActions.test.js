@@ -21,7 +21,7 @@ import { downloadFile, downloadZip } from '../../lib/downloadUtils'
 import { verify } from '../../services/engine/verifyService'
 import { renderParts } from '../../services/engine/renderService'
 
-const t = (key) => key
+const t = (key, values) => values?.format ? `${key} ${values.format}` : key
 
 function renderActions(overrides = {}) {
   const defaults = {
@@ -268,6 +268,28 @@ describe('useProjectActions', () => {
       expect(updater('')).toContain('zip fail')
     })
 
+    it.each([
+      ['STL only', [{ type: 'body', url: 'http://x/part.stl' }]],
+      ['a declared STL blob', [{ type: 'body', url: 'blob:abc', format: 'stl' }]],
+      ['a mixed archive', [{ type: 'a', url: 'a.step' }, { type: 'b', url: 'b.stl' }]],
+      ['no files', []],
+    ])('fails a STEP download closed when the rerender returns %s', async (_, response) => {
+      renderParts.mockResolvedValue(response)
+      const { result } = renderActions({ parts: [{ type: 'body', url: 'a.glb' }], exportFormat: 'step' })
+      await act(async () => { await result.current.handleDownloadStl() })
+      expect(downloadFile).not.toHaveBeenCalled()
+      expect(downloadZip).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('STEP'))
+    })
+
+    it('selects a matching upper-case extension even when the other URL comes first', async () => {
+      const parts = [{ type: 'body', url: 'http://x/a.GLB?t=1', download_url: 'http://x/a.stl' }]
+      const { result } = renderActions({ parts, exportFormat: 'glb' })
+      await act(async () => { await result.current.handleDownloadStl() })
+      expect(downloadFile).toHaveBeenCalledWith(parts[0].url, 'test-project_basic_body.glb')
+      expect(renderParts).not.toHaveBeenCalled()
+    })
+
     it('renders in STEP format for export', async () => {
       const parts = [{ url: 'http://file.glb', type: 'body' }]
       renderParts.mockResolvedValue([{ url: 'http://file.step', type: 'body' }])
@@ -279,7 +301,7 @@ describe('useProjectActions', () => {
         'basic',
         { x: 1 },
         expect.any(Object),
-        expect.objectContaining({ exportFormat: 'step' })
+        expect.objectContaining({ exportFormat: 'step', purpose: 'download' })
       )
       expect(downloadFile).toHaveBeenCalledWith(
         'http://file.step',
@@ -474,7 +496,7 @@ describe('useProjectActions', () => {
         'basic',
         { x: 1 },
         expect.any(Object),
-        expect.objectContaining({ exportFormat: 'step' })
+        expect.objectContaining({ exportFormat: 'step', purpose: 'download' })
       )
       expect(downloadFile).toHaveBeenCalledWith(
         'http://backend/rack.step',

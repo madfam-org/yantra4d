@@ -78,9 +78,23 @@ class TestGraphValidationOnSave:
         }
         assert "cycle" in self._reject(tmp_path, doc)
 
+    def test_loft_over_a_profile_stack_is_accepted(self, tmp_path):
+        doc = {
+            "version": "1.1.0",
+            "nodes": [
+                {"id": "wide", "type": "profile_circle", "params": {"r": 6}},
+                {"id": "narrow", "type": "profile_circle", "params": {"r": 3}},
+                {"id": "sections", "type": "profile_stack", "params": {"height": 10},
+                 "inputs": {"lower": "wide", "upper": "narrow"}},
+                {"id": "body", "type": "loft", "inputs": {"profile": "sections"}},
+            ],
+            "outputs": {"part": "body"},
+        }
+        assert self._reject(tmp_path, doc) is None
+
     def test_unknown_node_type_is_reported(self, tmp_path):
         doc = valid_graph()
-        doc["nodes"][0]["type"] = "loft"
+        doc["nodes"][0]["type"] = "no_such_node"
         assert "unknown node type" in self._reject(tmp_path, doc).lower()
 
     def test_profile_output_is_reported(self, tmp_path):

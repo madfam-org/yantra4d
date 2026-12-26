@@ -537,6 +537,103 @@ describe('useRender', () => {
     expect(cancelRenderOnUnload).not.toHaveBeenCalled()
   })
 
+  it('ignores a late completion and progress after the replacement has finished', async () => {
+    const { renderParts } = await import('../../services/engine/renderService')
+    let finish, progress
+    renderParts.mockImplementationOnce((_, __, ___, opts) => {
+      progress = opts.onProgress
+      return new Promise(resolve => { finish = resolve })
+    }).mockResolvedValueOnce([{ type: 'new', url: '/new.glb' }])
+    const { result } = renderUseRender()
+    let old
+    act(() => { old = result.current.handleGenerate(true) })
+    await act(async () => { await result.current.handleGenerate(true) })
+    await act(async () => {
+      progress({ percent: 7, log: 'old-progress' })
+      finish([{ type: 'old', url: '/old.glb' }])
+      await old
+    })
+    expect(result.current.parts[0].type).toBe('new')
+    expect(result.current.checkCache(mockGetCacheKey('unit', { size: 20 }))[0].type).toBe('new')
+    expect(result.current.logs).not.toContain('old-progress')
+  })
+
+  it('drops a late persistent cache miss instead of cancelling a newer render', async () => {
+    const cache = await import('../../services/cache/renderCache')
+    const { renderParts } = await import('../../services/engine/renderService')
+    const { estimateRenderTime } = await import('../../services/engine/renderService')
+    estimateRenderTime.mockReturnValue(10)
+    let finish, old
+    cache.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const { result } = renderUseRender({ renderRevision: 'rev' })
+    await act(async () => { old = result.current.handleGenerate() })
+    await act(async () => { await result.current.handleGenerate(true) })
+    await act(async () => { finish(null); await old })
+    expect(renderParts).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the active cancellation target after a superseded stream settles', async () => {
+    const { cancelRenderOnUnload } = await import('../../services/engine/renderService')
+    const { result } = renderUseRender()
+    const first = await startRenderAndPublishJob(result)
+    const second = await startRenderAndPublishJob(result, { request_id: 'req-2' })
+    await act(async () => { first() })
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(cancelRenderOnUnload).toHaveBeenCalledTimes(1)
+    await act(async () => { second() })
+  })
+
+  it.each(['hit', 'miss', 'error'])('drops a late cache %s after an input change before Generate', async outcome => {
+    const cache = await import('../../services/cache/renderCache')
+    const { renderParts } = await import('../../services/engine/renderService')
+    let finish, old
+    cache.get.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      finish = () => {
+        if (outcome === 'error') reject(new Error('IndexedDB unavailable'))
+        else resolve(outcome === 'miss' ? null : [{ type: 'old', blob: new Blob(['old']) }])
+      }
+    }))
+    const { result, rerender } = renderHook(size => useRender({
+      mode: 'unit', params: { size }, manifest: mockManifest, t: mockT, getCacheKey: mockGetCacheKey,
+      renderRevision: 'rev',
+    }), { initialProps: 20 })
+    await act(async () => { old = result.current.handleGenerate() })
+    act(() => { rerender(30) })
+    await act(async () => { finish(); await old })
+    expect(renderParts).not.toHaveBeenCalled()
+    expect(result.current.parts).toEqual([])
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('an automatic request cannot displace a caller waiting on the cache', async () => {
+    const cache = await import('../../services/cache/renderCache')
+    const { renderParts } = await import('../../services/engine/renderService')
+    let finish, asked
+    cache.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const { result } = renderUseRender({ renderRevision: 'rev' })
+    await act(async () => { asked = result.current.handleGenerate(false, null, { confirmed: true, join: true }) })
+    await act(async () => { await result.current.handleGenerate(false, null, { automatic: true }) })
+    expect(cache.get).toHaveBeenCalledTimes(1)
+    await act(async () => { finish(null); await asked })
+    expect(renderParts).toHaveBeenCalledTimes(1)
+    expect((await asked).parts).toHaveLength(1)
+  })
+
+  it('does not reset the new progress from an older completion timer', async () => {
+    vi.useFakeTimers()
+    try {
+      const { result } = renderUseRender()
+      await act(async () => { await result.current.handleGenerate(true) })
+      const finish = await startRenderAndPublishJob(result)
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(result.current.loading).toBe(true)
+      expect(result.current.progress).toBeGreaterThan(0)
+      await act(async () => { finish() })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   // --- Superseding renders --------------------------------------------------
 
   it('a new render cancels the one it supersedes, server-side as well as locally', async () => {

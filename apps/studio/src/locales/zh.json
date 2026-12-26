@@ -8,6 +8,8 @@
   "log.ready": "就绪。",
   "log.generating": "生成中",
   "log.gen_stl": "STL 已生成。",
+  "log.preparing_download": "正在准备下载 {format} 文件…",
+  "log.format_unavailable": "部分文件没有 {format} 格式。请重试或选择其他格式。",
   "log.error": "错误：",
   "log.verify": "正在验证设计...",
   "log.pass": "[通过] 设计已验证。",

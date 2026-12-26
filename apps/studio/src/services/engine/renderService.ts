@@ -116,6 +116,8 @@ interface RenderPart {
 }
 
 interface RenderOptions {
+  /** Downloads are independent of the viewer's supersession slot. */
+  purpose?: 'viewer' | 'download'
   onProgress?: OnProgress
   abortSignal?: AbortSignal
   project?: string
@@ -852,7 +854,8 @@ async function renderBackend(
   project?: string,
   ignoreCache?: boolean,
   exportFormat?: string,
-  onJob?: (target: RenderCancelTarget) => void
+  onJob?: (target: RenderCancelTarget) => void,
+  purpose: RenderOptions['purpose'] = 'viewer'
 ): Promise<RenderPart[]> {
   // Documented /api/render-stream contract:
   // {mode, parameters, parts, export_format?, project?} — parameters NESTED.
@@ -900,14 +903,16 @@ async function renderBackend(
     }
 
     if (data.event === 'job') {
+      // An already-buffered event must not take over a newer stream's target.
+      if (abortSignal?.aborted) return
       // The server re-sends this as each part is queued, carrying every id
       // issued so far, so the last one wins rather than accumulating here.
       myIdentity = {
         requestId: data.request_id ?? null,
         jobIds: data.job_ids ?? []
       }
-      _activeRender = myIdentity
-      const target = getActiveRenderTarget()
+      if (purpose === 'viewer') _activeRender = myIdentity
+      const target = cancelTargetFor(myIdentity)
       if (target) onJob?.(target)
     } else if (data.event === 'part_start') {
       onProgress?.({
@@ -1018,7 +1023,7 @@ export async function renderParts(
   mode: string,
   params: Record<string, unknown>,
   manifest: Manifest,
-  { onProgress, abortSignal, project, ignoreCache, exportFormat, onJob }: RenderOptions = {}
+  { onProgress, abortSignal, project, ignoreCache, exportFormat, onJob, purpose }: RenderOptions = {}
 ): Promise<RenderPart[]> {
   const slug = manifestSlug(manifest, project)
   let decision = await resolvePlacement(manifest, mode, params, project, exportFormat)
@@ -1029,7 +1034,7 @@ export async function renderParts(
 
   if (decision.placement === 'server') {
     try {
-      return await renderBackend(mode, params, manifest, onProgress, abortSignal, project, ignoreCache, exportFormat, onJob)
+      return await renderBackend(mode, params, manifest, onProgress, abortSignal, project, ignoreCache, exportFormat, onJob, purpose)
     } catch (err) {
       // `?render=backend` is a deliberate "keep me off WASM" instruction —
       // usually because WASM is exactly what broke for this user. Falling back
@@ -1111,7 +1116,7 @@ export async function renderParts(
 
     console.warn(`[Fallback] Browser render failed (${kind}), retrying on the server:`, (err as Error).message)
     onProgress?.({ log: `[FALLBACK] Browser render failed (${kind}), rendering on our server...` })
-    return renderBackend(mode, params, manifest, onProgress, abortSignal, project, ignoreCache, exportFormat)
+    return renderBackend(mode, params, manifest, onProgress, abortSignal, project, ignoreCache, exportFormat, onJob, purpose)
   }
 }
 
@@ -1152,7 +1157,10 @@ export interface RenderCancelTarget {
  * `cancelRenderOnUnload`.
  */
 export function getActiveRenderTarget(): RenderCancelTarget | null {
-  const active = _activeRender
+  return cancelTargetFor(_activeRender)
+}
+
+function cancelTargetFor(active: typeof _activeRender): RenderCancelTarget | null {
   if (!active) return null
   const target: RenderCancelTarget = {}
   if (active.requestId) target.request_id = active.requestId
@@ -1191,9 +1199,11 @@ async function postCancel(target: RenderCancelTarget | null): Promise<void> {
  * a 400, and the cancel-everything behaviour it used to have was the bug.
  */
 export async function cancelRender(): Promise<void> {
-  await postCancel(takeActiveRenderTarget())
-
+  // Release the worker now. A browser render started while the cancel
+  // POST is in flight must not be disposed when that POST resolves.
+  const target = takeActiveRenderTarget()
   disposeWorker()
+  await postCancel(target)
 }
 
 /**

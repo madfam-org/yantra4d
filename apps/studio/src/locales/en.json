@@ -8,6 +8,8 @@
   "log.ready": "Ready.",
   "log.generating": "Generating",
   "log.gen_stl": "Generated STL.",
+  "log.preparing_download": "Preparing the {format} download…",
+  "log.format_unavailable": "Some files are unavailable in {format}. Try again or choose a different format.",
   "log.error": "Error: ",
   "log.verify": "Verifying design...",
   "log.pass": "[PASS] Design Verified.",

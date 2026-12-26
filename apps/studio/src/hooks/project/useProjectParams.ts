@@ -358,7 +358,9 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   useLocalStoragePersistence(`${projectSlug}-mode`, mode, { debounce: 0 })
   useLocalStoragePersistence(`${projectSlug}-preset`, activePresetId, { debounce: 0 })
 
-  // Render cache key
+  // The viewer consumes STL (or its GLB derivative). Changing a file
+  // selector must not enqueue a second job or feed STEP bytes to the viewer.
+  const previewFormat = 'stl'
   const getCacheKey = useCallback((m: string, p: Record<string, unknown>): string => {
     const keyObj: Record<string, unknown> = {}
     for (const param of manifest.parameters) {
@@ -369,8 +371,8 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     if (p.target_material) keyObj.target_material = p.target_material
     // `source` is read at call time: a saved source edit (sourceRevision.ts)
     // must miss this cache without re-running the auto-render effect below.
-    return JSON.stringify({ project: projectSlug, revision: renderRevision, source: sourceRevision(projectSlug), format: exportFormat, mode: m, params: keyObj })
-  }, [manifest, projectSlug, renderRevision, exportFormat])
+    return JSON.stringify({ project: projectSlug, revision: renderRevision, source: sourceRevision(projectSlug), format: previewFormat, mode: m, params: keyObj })
+  }, [manifest, projectSlug, renderRevision, previewFormat])
 
   // Render hook
   const {
@@ -390,7 +392,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     handleConfirmRender,
     handleCancelRender,
     automaticRenderHeld,
-  } = useRender({ mode, params, manifest: manifest as Parameters<typeof useRender>[0]['manifest'], t, getCacheKey, project: projectSlug, exportFormat, renderRevision })
+  } = useRender({ mode, params, manifest: manifest as Parameters<typeof useRender>[0]['manifest'], t, getCacheKey, project: projectSlug, exportFormat: previewFormat, renderRevision })
 
   // Auto-scroll console
   useEffect(() => {
@@ -402,13 +404,14 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   // Revoke old blob URLs and evict those entries from the L1 render cache.
   useEffect(() => {
     return () => {
-      parts.forEach((p: RenderPart) => {
-        if (p.url?.startsWith('blob:')) {
-          URL.revokeObjectURL(p.url)
-          const key = getCacheKey(mode, params)
-          evictCache(key)
+      const blobs = new Set<string>()
+      for (const part of parts) {
+        for (const url of [part.url, part.download_url]) {
+          if (url?.startsWith('blob:')) blobs.add(url)
         }
-      })
+      }
+      for (const url of blobs) URL.revokeObjectURL(url)
+      if (blobs.size) evictCache(getCacheKey(mode, params))
     }
   }, [parts]) // eslint-disable-line react-hooks/exhaustive-deps
 

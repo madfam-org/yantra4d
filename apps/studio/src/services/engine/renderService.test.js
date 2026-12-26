@@ -1656,6 +1656,95 @@ describe('renderParts (browser mode)', () => {
       await expect(byNextTurn(render)).resolves.toHaveLength(1)
     }
 
+    it('routes concurrent same-project downloads and viewer results to the right caller', async () => {
+      const dual = { ...scad, modes: [...scad.modes,
+        { id: 'detail', parts: ['bottom'], scad_file: 'main.scad', estimate: { base_units: 1 } },
+      ] }
+      const viewerLog = vi.fn()
+      const downloadLog = vi.fn()
+      const viewer = renderService.renderParts('unit', { size: 7 }, dual, { onProgress: viewerLog })
+      await nextTurn()
+      const download = renderService.renderParts('detail', { size: 42 }, dual, {
+        purpose: 'download', onProgress: downloadLog,
+      })
+      await nextTurn()
+      workers.forEach(worker => worker.reply({ type: 'init-done' }))
+      await nextTurn()
+      // Both requests have reached postMessage before either worker replies.
+      const workerFor = (mode, size) => workers.find(worker => worker.postMessage.mock.calls.some(
+        ([msg]) => msg.type === 'render' && msg.params.mode === mode && msg.params.size === size,
+      ))
+      const first = workerFor('unit', 7)
+      const second = workerFor('detail', 42)
+      expect(first).toBeDefined()
+      expect(second).toBeDefined()
+      second.reply({ type: 'progress', line: 'detail only' })
+      second.reply({ type: 'result', stl: new Uint8Array([4, 2]).buffer })
+      await nextTurn()
+      first.reply({ type: 'result', stl: new Uint8Array([7]).buffer })
+      const [shown, saved] = await byNextTurn(Promise.all([viewer, download]))
+      expect(shown[0].blob.size).toBe(1)
+      expect(saved[0].blob.size).toBe(2)
+      expect(viewerLog).not.toHaveBeenCalledWith(expect.objectContaining({ log: 'detail only' }))
+      expect(downloadLog).toHaveBeenCalledWith(expect.objectContaining({ log: 'detail only' }))
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/wasm-bundle'))).toHaveLength(1)
+    })
+
+    it.each([
+      ['init', 'same'], ['render', 'same'], ['init', 'other'], ['render', 'other'],
+    ])('keeps a download alive after viewer cancel during %s for the %s project', async (phase, project) => {
+      const controller = new AbortController()
+      const viewer = start(controller).catch(error => error)
+      await nextTurn()
+      if (project === 'other') fetchMock.mockResolvedValueOnce(bundleResponse('other'))
+      const download = renderService.renderParts('unit', { size: 42 }, scad, {
+        purpose: 'download', project: project === 'other' ? 'other' : undefined,
+      }).catch(error => error)
+      await nextTurn()
+      if (phase === 'render') {
+        workers.forEach(worker => worker.reply({ type: 'init-done' }))
+        await nextTurn()
+      }
+      expect(workers[0].terminate).not.toHaveBeenCalled()
+      controller.abort()
+      await renderService.cancelRender()
+      expect(await byNextTurn(viewer)).toMatchObject({ name: 'AbortError' })
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+      const other = workers.at(-1)
+      expect(other.terminate).not.toHaveBeenCalled()
+      expect(other.postMessage.mock.calls[0][0].bundle.slug).toBe(project === 'other' ? 'other' : '__default__')
+      workers[0].reply({ type: 'result', stl: new Uint8Array([7]).buffer })
+      expect(await byNextTurn(download)).toBeUndefined()
+      await finish(download, other, phase === 'render')
+    })
+
+    it('does not target a download when it falls back from the server alone', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const heavy = { ...scad, estimate_constants: { ...scad.estimate_constants, base_time: 60 } }
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const download = renderService.renderParts('unit', {}, heavy, { purpose: 'download' }).catch(error => error)
+      await nextTurn()
+      expect(fetchMock.mock.calls[1][0]).toContain('/api/render-stream')
+      await renderService.cancelRender()
+      expect(workers[0].terminate).not.toHaveBeenCalled()
+      await finish(download, workers[0])
+    })
+
+    it('ignores a superseded viewer result after a newer render starts', async () => {
+      const controller = new AbortController()
+      const stale = start(controller)
+      await nextTurn()
+      const current = renderService.renderParts('unit', { size: 42 }, scad).catch(error => error)
+      await nextTurn()
+      workers.forEach(worker => worker.reply({ type: 'init-done' }))
+      await nextTurn()
+      controller.abort()
+      await expectAbort(stale)
+      workers[0].reply({ type: 'result', stl: new Uint8Array([7]).buffer })
+      expect(await byNextTurn(current)).toBeUndefined()
+      await finish(current, workers[1], true)
+    })
+
     it('cancels a cold server-to-browser fallback and lets the next render finish', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       const heavy = { ...scad, estimate_constants: { ...scad.estimate_constants, base_time: 60 } }
@@ -1713,11 +1802,11 @@ describe('renderParts (browser mode)', () => {
       await nextTurn()
       const other = renderService.renderParts('unit', {}, scad, { purpose: 'download' })
       await nextTurn()
-      if (ready) workers[0].reply({ type: 'init-done' })
+      if (ready) workers.forEach(worker => worker.reply({ type: 'init-done' }))
       controller.abort()
       await expectAbort(first)
-      expect(workers).toHaveLength(1)
-      await finish(other, workers[0], ready)
+      expect(workers[0].terminate).toHaveBeenCalledOnce()
+      await finish(other, workers[1], ready)
     })
 
     it('does not let an old part listener dispose a later startup', async () => {

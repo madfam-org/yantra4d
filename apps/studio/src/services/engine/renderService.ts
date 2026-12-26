@@ -189,9 +189,9 @@ interface BrowserWorker {
   worker: Worker
   ready: Promise<void>
   lifetime: AbortController
-  consumers: number
 }
-let _mount: BrowserWorker | null = null
+// Like the backend cancel target, this slot belongs only to the viewer.
+let _viewerWorker: BrowserWorker | null = null
 //: Wall-clock seconds of the last WASM render, compile INCLUDED. This is the
 //: quantity `estimateRenderTime` claims to predict, kept so the prediction can be
 //: checked against the outcome instead of being taken on faith. Read it with
@@ -601,12 +601,12 @@ async function isBundleComplete(slug: string, manifest: Manifest | null, signal?
 }
 
 /**
- * A terminated worker will never send init-done. Release its waiters first.
+ * A terminated worker will never send init-done. Release its caller first.
  * A late failure from a replaced worker must leave the next render alone.
  */
-function disposeWorker(mount = _mount): void {
-  if (!mount || _mount !== mount) return
-  _mount = null
+function disposeWorker(mount: BrowserWorker): void {
+  if (mount.lifetime.signal.aborted) return
+  if (_viewerWorker === mount) _viewerWorker = null
   mount.lifetime.abort()
   mount.worker.terminate()
 }
@@ -633,7 +633,7 @@ function mountBundle(slug: string, bundle: WasmBundle): BrowserWorker {
     worker.addEventListener('error', onError)
     worker.postMessage({ type: 'init', bundle })
   })
-  return { slug, worker, ready, lifetime, consumers: 0 }
+  return { slug, worker, ready, lifetime }
 }
 
 /**
@@ -650,27 +650,23 @@ async function renderWasm(
   manifest: Manifest,
   onProgress?: OnProgress,
   abortSignal?: AbortSignal,
-  project?: string
+  project?: string,
+  purpose: RenderOptions['purpose'] = 'viewer'
 ): Promise<RenderPart[]> {
   const slug = manifestSlug(manifest, project)
   const bundle = await waitForStartup(abortSignal, () => fetchWasmBundle(slug, { manifest }))
   if (abortSignal?.aborted) throw renderAborted()
-  if (_mount?.slug !== slug) {
-    disposeWorker()
-    _mount = mountBundle(slug, bundle)
-  }
 
-  const mount = _mount
-  mount.consumers++
+  // The bundle can be shared. The worker's progress, error and STL messages
+  // carry no request id, so overlapping renders each need their own channel.
+  const mount = mountBundle(slug, bundle)
+  if (purpose === 'viewer') _viewerWorker = mount
   try {
     await waitForStartup(abortSignal, () => mount.ready)
-    if (_mount !== mount || abortSignal?.aborted) throw renderAborted()
+    if (mount.lifetime.signal.aborted || abortSignal?.aborted) throw renderAborted()
     return await renderMountedParts(mount, mode, params, manifest, onProgress, abortSignal)
   } finally {
-    // A successful waiter owns the mount through its render. Even if it left
-    // this await in the same turn, another request's abort must not kill it.
-    mount.consumers--
-    if (!mount.consumers) disposeWorker(mount)
+    disposeWorker(mount)
   }
 }
 
@@ -1109,7 +1105,7 @@ export async function renderParts(
             ? '[FALLBACK] Server render worker unavailable, rendering in your browser...'
             : '[FALLBACK] Server unavailable, rendering in your browser...'
         onProgress?.({ log: fallbackLog })
-        return renderWasm(mode, params, manifest, onProgress, abortSignal, project)
+        return renderWasm(mode, params, manifest, onProgress, abortSignal, project, purpose)
       }
       // A hard server pin plus an exhausted quota is a dead end; say so plainly
       // rather than letting a cryptic WASM failure stand in for it.
@@ -1126,7 +1122,7 @@ export async function renderParts(
   }
 
   try {
-    return await renderWasm(mode, params, manifest, onProgress, abortSignal, project)
+    return await renderWasm(mode, params, manifest, onProgress, abortSignal, project, purpose)
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
 
@@ -1240,7 +1236,7 @@ export async function cancelRender(): Promise<void> {
   // Release the worker now. A browser render started while the cancel
   // POST is in flight must not be disposed when that POST resolves.
   const target = takeActiveRenderTarget()
-  disposeWorker()
+  if (_viewerWorker) disposeWorker(_viewerWorker)
   await postCancel(target)
 }
 

@@ -10,10 +10,11 @@
  * three.js only on the lite/full tiers.
  */
 import type { Translations } from '../lib/i18n';
-import { PROJECTS, CATEGORIES } from '../data/projects';
+import { CATEGORIES } from '../data/projects';
 import modelManifest from '../../public/models/manifest.json';
 import { modelledSlugs } from '../lib/models-manifest';
-import { PAGE_SIZE, domainsOf, fillTemplate, partitionGallery, type GalleryItem } from '../lib/gallery';
+import { PAGE_SIZE, domainsOf, fillTemplate, partitionGallery } from '../lib/gallery';
+import { commonsItems } from '../lib/commons-items.server';
 import { STUDIO_URL } from '../lib/env';
 import CommonsGallery, { type GalleryLabels } from './CommonsGallery';
 import ProjectCard from './ProjectCard.astro';
@@ -27,15 +28,7 @@ interface Props {
 const { lang = 'es', t } = Astro.props;
 const locale: 'es' | 'en' = lang === 'en' ? 'en' : 'es';
 
-const items: GalleryItem[] = PROJECTS.map((p) => ({
-  slug: p.slug,
-  name: p.name,
-  description: locale === 'es' ? p.descriptionEs : p.description,
-  category: p.category,
-  thumbnail: p.thumbnail,
-  isHyperobject: Boolean(p.isHyperobject),
-  domain: p.domain ?? '',
-}));
+const items = commonsItems(locale);
 
 // The same partition the island reproduces client-side (same pure function,
 // same modelled set), so "show more" pages continue exactly where the

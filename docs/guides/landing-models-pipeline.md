@@ -182,6 +182,13 @@ Missing or malformed timestamps leave the original URL alone. The manifest
 can stay cached for an hour. When publishing changed meshes, give the release
 a fresh timestamp. Reserve `--generated` for repeatable local checks.
 
+The gallery also versions its still images at build time. The initial HTML
+and both localized lists append `?v=` and the first 12 hexadecimal digits
+of each file’s SHA-256 digest. Only a changed image gets a new URL. Keep
+the source paths in `src/data/projects.ts` free of query strings. The build
+reads the files under `apps/landing/public/projects/` and fails if one is
+missing.
+
 ### Who reads it
 
 - The landing gallery and 3D carousel, same-origin

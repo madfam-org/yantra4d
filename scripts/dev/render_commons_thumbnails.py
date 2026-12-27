@@ -12,6 +12,8 @@ cartridge's default mode, using the same engine contracts as production:
   ``apps/api/services/engine/openscad._openscad_env``.
 - Implicit cartridges call ``apps/api/services/core/implicit_engine.run_render``
   imported as a library.
+- Graph primaries need the graph render pipeline and are reported as failed.
+  A public script with a graph twin still uses the primary script.
 
 Meshes are rasterized offscreen with matplotlib (Agg) using flat lambert
 shading, the manifest's ``iso`` camera view, per-part manifest colors, and a
@@ -29,6 +31,11 @@ Usage:
   render_commons_thumbnails.py recount
 
 The worklist JSON is ``{"missing": [slug...], "svg_only": [slug...]}``.
+
+For a release, use a new staging directory. Review the log for complete
+coverage of the requested parts before publishing. Reusing a directory
+resumes earlier work. A failed forced refresh leaves the prior image in
+place, and publish copies every staged raster.
 ``render`` is resumable: existing staged images are skipped unless --force.
 """
 
@@ -40,6 +47,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -79,7 +87,7 @@ def project_engine(manifest: dict) -> str:
         return "implicit"
     if "implicit_field" in proj.get("hyperobject", {}):
         return "implicit"
-    if explicit in ("openscad", "cadquery"):
+    if explicit in ("openscad", "cadquery", "graph"):
         return explicit
     return "openscad"
 
@@ -89,9 +97,11 @@ def mode_engine(manifest: dict, mode: dict) -> str:
     if proj_eng == "implicit":
         return "implicit"
     explicit = mode.get("engine")
-    if explicit in ("openscad", "cadquery", "implicit"):
+    if explicit in ("openscad", "cadquery", "implicit", "graph"):
         return explicit
     primary = mode.get("scad_file") or ""
+    if primary.endswith(".graph.json"):
+        return "graph"
     if primary.endswith((".py", ".cq")):
         return "cadquery"
     return proj_eng
@@ -232,6 +242,36 @@ def _openscad_env(project_dir: Path) -> dict:
     return env
 
 
+# OpenSCAD exits zero and writes geometry even when a missing library
+# removed an entire component. Its diagnostic precedes the render statistics.
+_INCOMPLETE_SCAD = "incomplete OpenSCAD geometry: "
+_GEOMETRY_LOSS = (
+    "ERROR:",
+    "WARNING: Can't find include file",
+    "WARNING: Can't open include file",
+    "WARNING: Can't open import file",
+    "WARNING: Can't open library",
+    "WARNING: Can't find library",
+    "WARNING: Ignoring unknown module",
+    "WARNING: Ignoring unknown function",
+    "WARNING: Ignoring unknown variable",
+    "WARNING: Unable to convert ",
+)
+
+
+def _openscad_output(result: subprocess.CompletedProcess, target: Path) -> tuple[bool, str]:
+    """OpenSCAD can exit zero and emit only the parts it could resolve."""
+    for line in result.stderr.splitlines():
+        diagnostic = line.strip()
+        missing_surface = (diagnostic.startswith("WARNING: The file ")
+                           and "couldn't be opened" in diagnostic)
+        if missing_surface or diagnostic.startswith(_GEOMETRY_LOSS):
+            return False, _INCOMPLETE_SCAD + diagnostic
+    if result.returncode != 0 or not target.is_file() or target.stat().st_size == 0:
+        return False, f"openscad {target.suffix[1:]} rc={result.returncode}: {_tail(result.stderr)}"
+    return True, ""
+
+
 def run_openscad_stl(openscad: str, scad_path: Path, out_stl: Path, params: dict,
                      render_mode: int) -> tuple[bool, str]:
     cmd = [openscad, "-o", str(out_stl)] + openscad_d_args(params)
@@ -244,9 +284,7 @@ def run_openscad_stl(openscad: str, scad_path: Path, out_stl: Path, params: dict
                              cwd=scad_path.parent)
     except subprocess.TimeoutExpired:
         return False, f"openscad timeout after {RENDER_TIMEOUT_S}s"
-    if res.returncode != 0 or not out_stl.is_file() or out_stl.stat().st_size == 0:
-        return False, f"openscad rc={res.returncode}: {_tail(res.stderr)}"
-    return True, ""
+    return _openscad_output(res, out_stl)
 
 
 def run_openscad_png(openscad: str, scad_path: Path, out_png: Path, params: dict,
@@ -264,9 +302,7 @@ def run_openscad_png(openscad: str, scad_path: Path, out_png: Path, params: dict
                              env=_openscad_env(scad_path.parent), cwd=scad_path.parent)
     except subprocess.TimeoutExpired:
         return False, "openscad png timeout after 180s"
-    if res.returncode != 0 or not out_png.is_file() or out_png.stat().st_size == 0:
-        return False, f"openscad png rc={res.returncode}: {_tail(res.stderr)}"
-    return True, ""
+    return _openscad_output(res, out_png)
 
 
 _implicit_module = None
@@ -433,7 +469,6 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
     t0 = time.monotonic()
     entry = {"slug": slug, "status": "failed", "engine": None, "parts": [],
              "failed_parts": [], "method": "mesh", "error": None, "seconds": 0.0}
-    work = work_root / slug
     try:
         manifest = load_manifest(slug)
     except Exception as e:  # noqa: BLE001
@@ -449,6 +484,11 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
     mode = modes[0]  # default mode, same as render_orchestrator.resolve_render_context
     engine = mode_engine(manifest, mode)
     entry["engine"] = engine
+    # A graph document is never an OpenSCAD or CadQuery script, even if
+    # the mode mistakenly labels it as one.
+    if engine == "graph" or (engine != "implicit" and str(mode.get("scad_file")).endswith(".graph.json")):
+        entry["error"] = "graph primary requires the graph render pipeline"
+        return entry
     try:
         params = default_params(manifest, mode.get("id", ""))
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
@@ -459,14 +499,17 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
     cam = iso_camera(manifest)
     project_dir = PROJECTS_DIR / slug
 
-    work.mkdir(parents=True, exist_ok=True)
+    # Keep old --keep-work files and concurrent runs out of this attempt.
+    work_root.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"{slug}-", dir=work_root))
     meshes = []
     seen_render_modes = {}
     try:
         for i, part in enumerate(parts[:8]):
             pdef = defs.get(part, {"render_mode": 0, "color": None, "static_stl": None})
             rgb = hex_to_rgb(pdef["color"], i)
-            stl = work / f"{part}.stl"
+            stl = work / f"part-{i}.stl"
+            primary_error = ""
             ok, err = False, "unknown engine"
 
             if pdef["static_stl"]:
@@ -483,20 +526,26 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
                     # Sandbox-blocked builtin (globals/getattr/eval/...) — a
                     # cartridge defect to fix at the source; never bypassed.
                     err = f"sandbox-blocked (fix the cartridge): {err}"
-                if not ok and openscad:
-                    # Reverse dual-engine fallback: a sibling .scad with the same
-                    # stem is the cartridge's own legacy-kernel source (e.g.
-                    # rail.py -> rail.scad). Real geometry, shipped by the
-                    # cartridge itself.
-                    sibling = (project_dir / script).with_suffix(".scad")
-                    if sibling.is_file():
+                # Use only the manifest's explicit alternate. A same-stem
+                # neighbor may model a completely different object.
+                alternate = mode.get("scad_file")
+                if (not ok and alternate and alternate != script
+                        and Path(alternate).suffix.lower() == ".scad"):
+                    primary_error = err
+                    stl = work / f"alternate-{i}.stl"
+                    source = project_dir / alternate
+                    if not openscad:
+                        sc_ok, sc_err = False, "no OpenSCAD binary found"
+                    elif not source.is_file():
+                        sc_ok, sc_err = False, f"missing source: {alternate}"
+                    else:
                         sc_ok, sc_err = run_openscad_stl(
-                            openscad, sibling, stl, params, pdef["render_mode"])
-                        if sc_ok:
-                            ok, err = True, ""
-                            entry["method"] = "mesh+scad-fallback"
-                        else:
-                            err = f"{err}; scad fallback: {sc_err}"
+                            openscad, source, stl, params, pdef["render_mode"])
+                    if sc_ok:
+                        ok, err = True, ""
+                        entry["method"] = "mesh+scad-fallback"
+                    else:
+                        err = f"{err}; scad fallback: {sc_err}"
             elif engine == "implicit":
                 ok, err = run_implicit_part(manifest, stl, params)
             elif engine == "openscad":
@@ -510,8 +559,9 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
                                            stl, params, rm) if openscad else \
                     (False, "no OpenSCAD binary found")
                 if not ok and mode.get("cq_file") and mode["cq_file"] != mode.get("scad_file"):
-                    # Dual-engine cartridge: fall back to the mode's CadQuery file,
-                    # like render_orchestrator.resolve_engine_config does.
+                    # The declared CadQuery alternate must produce its own mesh.
+                    primary_error = err
+                    stl = work / f"alternate-{i}.stl"
                     cq_ok, cq_err = run_cadquery_part(
                         project_dir / mode["cq_file"], stl, params, part)
                     if cq_ok:
@@ -522,19 +572,31 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
 
             if not ok:
                 entry["failed_parts"].append({"part": part, "error": err})
+                # Rendering only the other parts would hide a geometry loss.
+                if primary_error or _INCOMPLETE_SCAD in err:
+                    entry["error"] = f"{part}: {err}"
+                    return entry
                 if engine == "openscad":
                     seen_render_modes[pdef["render_mode"]] = None
                 continue
             try:
                 mesh = load_mesh(stl)
             except Exception as e:  # noqa: BLE001
-                entry["failed_parts"].append({"part": part, "error": f"mesh load: {e}"})
+                reason = f"mesh load: {e}"
+                if primary_error:
+                    reason = f"{primary_error}; alternate {reason}"
+                entry["failed_parts"].append({"part": part, "error": reason})
+                if primary_error:
+                    entry["error"] = f"{part}: {reason}"
+                    return entry
                 if engine == "openscad":
                     seen_render_modes[pdef["render_mode"]] = None
                 continue
             meshes.append((mesh, rgb))
             entry["parts"].append(part)
-            if engine == "openscad":
+            # A CadQuery fallback is specific to target_part, even if two
+            # OpenSCAD parts have the same numeric render mode.
+            if engine == "openscad" and not primary_error:
                 seen_render_modes[pdef["render_mode"]] = mesh
 
         if meshes:
@@ -554,8 +616,8 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
                 entry["method"] = "openscad-png"
                 entry["parts"] = parts[:1]
             else:
-                entry["error"] = "; ".join(
-                    f"{f['part']}: {f['error']}" for f in entry["failed_parts"]) or err
+                reasons = [f"{f['part']}: {f['error']}" for f in entry["failed_parts"]]
+                entry["error"] = "; ".join([*reasons, err])
         else:
             entry["error"] = "; ".join(
                 f"{f['part']}: {f['error']}" for f in entry["failed_parts"]) or "no parts"

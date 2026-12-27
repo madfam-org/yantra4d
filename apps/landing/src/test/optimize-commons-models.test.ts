@@ -93,8 +93,8 @@ function cubeArrays(size = 1) {
 }
 
 type MeshSpec = {
-  positions: Float32Array
-  indices: Uint32Array
+  positions: Float32Array<ArrayBuffer>
+  indices: Uint32Array<ArrayBuffer>
   translation?: [number, number, number]
   scale?: [number, number, number]
   material?: boolean
@@ -704,7 +704,11 @@ describe('buildManifest', () => {
     const manifest = buildManifest({ generated: 'g', sourceKind: 'render-api', commonsPin: null, budgets: BUDGETS, entries })
     expect(manifest.models.map((m: { slug: string }) => m.slug)).toEqual(['alpha', 'zeta'])
     expect(manifest.models[0].size).toBe(7)
-    expect(manifest.models[0].frames.map((f: { file: string }) => f.file)).toEqual(['alpha.a.2.glb', 'alpha.a.10.glb', 'alpha.b.1.glb'])
+    expect(manifest.models[0]).toHaveProperty('frames', [
+      { file: 'alpha.a.2.glb', bytes: 7, triangles: 1, animation: 'a', index: 2 },
+      { file: 'alpha.a.10.glb', bytes: 9, triangles: 1, animation: 'a', index: 10 },
+      { file: 'alpha.b.1.glb', bytes: 8, triangles: 1, animation: 'b', index: 1 },
+    ])
     expect(manifest.models[1]).toEqual({ slug: 'zeta', size: 10, lod1: { file: 'zeta.lod1.glb', bytes: 10, triangles: 5 } })
     expect(manifest.source).toEqual({ kind: 'render-api', commons_pin: null })
   })
@@ -761,7 +765,7 @@ describe('budget exceptions (meshes.exceptions)', () => {
     ])
     const manifest = buildManifest({ generated: 'g', sourceKind: 'render-api', commonsPin: null, budgets, entries })
     const [latticeModel, plainModel] = manifest.models
-    expect(latticeModel.budget).toEqual({ lod1Bytes: 32768, reason: lattice.reason })
+    expect(latticeModel).toHaveProperty('budget', { lod1Bytes: 32768, reason: lattice.reason })
     expect(plainModel).not.toHaveProperty('budget')
     expect(manifest.budgets).not.toHaveProperty('exceptions')
   })

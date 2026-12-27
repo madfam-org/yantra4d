@@ -62,7 +62,13 @@ export function modelUrl(
   const entry = manifest?.models?.find((m) => m && m.slug === slug);
   if (!entry) return null;
   const preferred = lod === 'lod0' ? entry.lod0 ?? entry.lod1 : entry.lod1 ?? entry.lod0;
-  if (preferred?.file) return `${MODELS_BASE}${preferred.file}`;
+  // Stable filenames have a one-year immutable cache. A refreshed manifest
+  // must identify its own meshes in the gallery and the Studio.
+  const generated = manifest?.generated;
+  const version = typeof generated === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(generated)
+    ? '?v=' + generated.replace(/\D/g, '')
+    : '';
+  if (preferred?.file) return `${MODELS_BASE}${preferred.file}${version}`;
   return `${MODELS_BASE}${slug}.glb`;
 }
 

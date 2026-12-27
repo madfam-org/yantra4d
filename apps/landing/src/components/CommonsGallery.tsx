@@ -13,7 +13,7 @@ import {
   type GalleryFilter,
   type GalleryItem,
 } from '../lib/gallery';
-import type { ModelsManifest } from '../lib/models-manifest';
+import { modelledSlugs, type ModelsManifest } from '../lib/models-manifest';
 
 /**
  * The gallery island.
@@ -81,6 +81,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<GalleryFilter>(EMPTY_FILTER);
   const [pages, setPages] = useState(1);
+  const [keepCards, setKeepCards] = useState(false);
   const loadPromise = useRef<Promise<GalleryItem[]> | null>(null);
   const modelledSet = useMemo(() => new Set(modelled), [modelled]);
 
@@ -114,7 +115,9 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
     let cancelled = false;
     fetch(manifestUrl)
       .then((r) => (r.ok ? r.json() : { models: [] }))
-      .then((m: ModelsManifest) => { if (!cancelled) setManifest(m); })
+      .then((m: ModelsManifest | null) => {
+        if (!cancelled) setManifest(m && Array.isArray(m.models) ? m : { models: [] });
+      })
       .catch(() => { if (!cancelled) setManifest({ models: [] }); });
     return () => { cancelled = true; };
   }, [tier, manifestUrl]);
@@ -153,6 +156,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
   const update = (patch: Partial<GalleryFilter>) => {
     setFilter((f) => ({ ...f, ...patch }));
     setPages(1);
+    setKeepCards(false);
     void ensureData();
   };
 
@@ -161,14 +165,29 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
     if (early && isFilterActive(early)) update(early);
   }, []); // once, after hydration
 
+  const liveTier = tier === 'lite' || tier === 'full';
+  const available = useMemo(() => new Set(modelledSlugs(manifest)), [manifest]);
+
   // The partition the server made, reproduced when the data is here; before
   // that, the server's stage stands in.
   const view = useMemo(() => {
     if (!all) return { carousel: stage, grid: [] as GalleryItem[], count: total, ready: false };
     const source = active ? filterItems(all, filter) : all;
-    const { carousel, grid } = partitionGallery(source, modelledSet, CAROUSEL_LIMIT);
+    // Only a filtered view owns every card. Keep its image-only results
+    // in the grid even when there are spare places on the 3D stage.
+    const liveSearch = active && liveTier;
+    const models = liveSearch ? available : modelledSet;
+    const slots = liveSearch ? source.filter((p) => models.has(p.slug)).length : CAROUSEL_LIMIT;
+    const limit = liveSearch && keepCards ? 0 : Math.min(CAROUSEL_LIMIT, slots);
+    const { carousel, grid } = partitionGallery(source, models, limit);
     return { carousel, grid, count: source.length, ready: true };
-  }, [all, active, filter, stage, total, modelledSet]);
+  }, [all, active, filter, stage, total, modelledSet, liveTier, available, keepCards]);
+
+  // A stale or unavailable model manifest must not lose the server's picks
+  // or move the boundary of the already-rendered first page.
+  const meshes = useMemo(() => view.carousel.filter((p) => available.has(p.slug)), [view.carousel, available]);
+  const posters = tier === 'still' ? view.carousel : view.carousel.filter((p) => !available.has(p.slug));
+  const stagePending = tier === null || (liveTier && !manifest && !active);
 
   // Which grid cards this island draws. Unfiltered: pages AFTER the server's
   // first one (the SSR grid stays on the page). Filtered: everything, paged.
@@ -191,8 +210,8 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
     }
   }, [active, view, pages]);
 
-  const note = view.ready && view.grid.length > 0
-    ? fillTemplate(labels.inThreeD, { shown: view.carousel.length, total: view.count })
+  const note = view.ready && meshes.length > 0 && view.count > meshes.length
+    ? fillTemplate(labels.inThreeD, { shown: meshes.length, total: view.count })
     : undefined;
 
   return (
@@ -239,22 +258,23 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
       </div>
 
       {/* The stage — or its still-tier stand-in. */}
-      {tier === null && <div data-testid="commons-loading" className="h-[60vh] rounded-xl border border-border bg-zinc-950" aria-busy="true" />}
-      {tier === 'still' && !(view.ready && view.count === 0) && (
+      {stagePending && <div data-testid="commons-loading" className="h-[60vh] rounded-xl border border-border bg-zinc-950" aria-busy="true" />}
+      {!stagePending && posters.length > 0 && (
         <StillStrip
-          items={view.carousel}
+          items={posters}
           studioUrl={studioUrl}
           caption={labels.stillStrip}
           openLabel={labels.openStudio}
         />
       )}
-      {(tier === 'lite' || tier === 'full') && !(view.ready && view.count === 0) && (
+      {liveTier && meshes.length > 0 && (
         <Suspense fallback={<div data-testid="commons-loading" className="h-[60vh] rounded-xl border border-border bg-zinc-950 flex items-center justify-center text-sm text-zinc-400" aria-busy="true">{labels.loading}</div>}>
           <ProjectCarousel3D
             lang={lang}
             tier={tier}
             labels={labels}
-            projects={view.carousel}
+            key={meshes.map((p) => p.slug).join(',')}
+            projects={meshes}
             manifest={manifest}
             note={note}
             studioUrl={studioUrl}
@@ -268,7 +288,14 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
 
       {/* Results the island owns: filtered sets, or pages after the first. */}
       {dynamicGrid.length > 0 && (
-        <div data-testid="commons-grid-more">
+        <div
+          data-testid="commons-grid-more"
+          onFocusCapture={() => {
+            // A late list must not replace a focused link with the 3D stage.
+            // Keep this search as cards until the visitor changes the filter.
+            if (active && liveTier && !manifest) setKeepCards(true);
+          }}
+        >
           <ProjectGalleryGrid
             lang={lang}
             projects={dynamicGrid}

@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import type { OrbitControls } from 'three-stdlib'
 import { boxOfPartsOnScreen } from '../../lib/partsOnScreen'
 
 interface CameraView {
@@ -85,8 +86,48 @@ const SceneController = forwardRef<SceneControllerHandle, SceneControllerProps>(
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
 
-  // Grab OrbitControls from the default controls
-  const { controls } = useThree() as { controls: { target: THREE.Vector3; update: () => void } | null }
+  const { controls } = useThree() as { controls: OrbitControls | null }
+  const surface = controls?.domElement
+
+  // OrbitControls shares its direction with touch and pen. Choose it at press,
+  // just as the controls choose between orbit and modified-button pan.
+  useLayoutEffect(() => {
+    if (!controls || !surface) return
+    const doc = surface.ownerDocument
+    const original = controls.reverseOrbit
+    let mouse: number | null = null
+    const reset = () => {
+      mouse = null
+      controls.reverseOrbit = original
+    }
+    const press = (event: PointerEvent) => {
+      reset()
+      if (event.pointerType !== 'mouse' || event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return
+      if (!controls.enabled || !controls.enableRotate) return
+      mouse = event.pointerId
+      controls.reverseOrbit = !original
+    }
+    const release = (event: PointerEvent) => {
+      if (event.pointerId !== mouse) return
+      reset()
+      // three-stdlib listens for up on the document but cancel only on its
+      // surface. Forward a missed cancellation to stop its document drag.
+      if (event.type === 'pointerup') return
+      if (event.type === 'pointercancel' && event.composedPath().includes(surface)) return
+      surface.dispatchEvent(new PointerEvent('pointercancel', { pointerId: event.pointerId, pointerType: 'mouse' }))
+    }
+    surface.addEventListener('pointerdown', press, true)
+    doc.addEventListener('pointerup', release, true)
+    doc.addEventListener('pointercancel', release, true)
+    doc.addEventListener('lostpointercapture', release, true)
+    return () => {
+      reset()
+      surface.removeEventListener('pointerdown', press, true)
+      doc.removeEventListener('pointerup', release, true)
+      doc.removeEventListener('pointercancel', release, true)
+      doc.removeEventListener('lostpointercapture', release, true)
+    }
+  }, [controls, surface])
 
   useFrame((_, delta) => {
     const anim = animationRef.current

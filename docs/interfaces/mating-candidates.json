@@ -4,8 +4,8 @@
   "generated_by": "scripts/qa/derive_mating_candidates.py",
   "status": "proposed",
   "inputs": {
-    "cartridges_scanned": 690,
-    "cartridges_public_total": 690,
+    "cartridges_scanned": 691,
+    "cartridges_public_total": 691,
     "cartridges_out_of_scope": 0,
     "scope_note": "every projects/*/project.json is read; only the client-private slugs named in PRIVATE_EXCLUDED are skipped, and since RFC 0038 P2 those are not under projects/ at all (they mount at private-projects/). The commons is one submodule, so projects/ is either fully checked out or empty; validate_manifests.py's ratchet is what refuses the empty case",
     "interfaces_declared": 1481,
@@ -22,7 +22,7 @@
     "edges": 454,
     "isolated_graph_nodes": 66,
     "density_pct_over_graph_nodes": 1.6512,
-    "density_pct_over_catalog": 0.191,
+    "density_pct_over_catalog": 0.1904,
     "author_declared_pairs_reproduced": 176,
     "author_declared_pairs_missing": 264,
     "author_declared_pairs_without_shared_family": 241
@@ -43,7 +43,7 @@
       "graph_nodes": 235,
       "isolated_graph_nodes_after": 62,
       "density_pct_over_graph_nodes": 2.1822,
-      "density_pct_over_catalog": 0.2524
+      "density_pct_over_catalog": 0.2517
     },
     {
       "tranche": "plausible",
@@ -55,7 +55,7 @@
       "graph_nodes": 235,
       "isolated_graph_nodes_after": 51,
       "density_pct_over_graph_nodes": 2.2368,
-      "density_pct_over_catalog": 0.2587
+      "density_pct_over_catalog": 0.258
     },
     {
       "tranche": "speculative",
@@ -67,7 +67,7 @@
       "graph_nodes": 235,
       "isolated_graph_nodes_after": 39,
       "density_pct_over_graph_nodes": 2.6659,
-      "density_pct_over_catalog": 0.3084
+      "density_pct_over_catalog": 0.3075
     }
   ],
   "rejected_interfaces": {

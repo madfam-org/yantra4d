@@ -25,11 +25,10 @@ import type { Tier } from '../lib/tier';
  * at should cost nothing.
  */
 
-const MoveHorizontalIcon = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <polyline points="18 8 22 12 18 16"></polyline>
-    <polyline points="6 8 2 12 6 16"></polyline>
-    <line x1="2" y1="12" x2="22" y2="12"></line>
+const DragIcon = ({ browse, tilt }: { browse: boolean; tilt: boolean }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+    {browse && <path d="M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4" />}
+    {tilt && <path d="M12 2v20M8 6l4-4 4 4m-8 12 4 4 4-4" />}
   </svg>
 );
 const ChevronLeftIcon = ({ className }: { className?: string }) => (
@@ -93,14 +92,16 @@ function LoadedModel({ url, onReady }: { url: string; onReady: ModelReady }) {
   );
 }
 
-function CarouselItem({ url, index, total, radius, onReady }: {
+function CarouselItem({ url, index, total, radius, tilt, onReady }: {
   url: string | null;
   index: number;
   total: number;
   radius: number;
+  tilt?: React.RefObject<number>;
   onReady: ModelReady;
 }) {
-  const groupRef = useRef<THREE.Group>(null as any);
+  const groupRef = useRef<THREE.Group>(null);
+  const modelRef = useRef<THREE.Group>(null);
   const angle = (index / total) * Math.PI * 2;
   const x = Math.sin(angle) * radius;
   const z = Math.cos(angle) * radius;
@@ -108,35 +109,42 @@ function CarouselItem({ url, index, total, radius, onReady }: {
   const targetScale = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(() => {
-    if (!groupRef.current) return;
+    if (!groupRef.current || !modelRef.current) return;
     groupRef.current.getWorldPosition(worldPos);
     const dist = Math.sqrt(worldPos.x * worldPos.x + worldPos.z * worldPos.z);
     const active = dist < radius * 0.5;
     // Through-holes must show the background, never the opposite model.
     groupRef.current.visible = worldPos.z > -radius;
-    if (active) groupRef.current.rotation.y += 0.005;
-    else groupRef.current.rotation.y += (angle - groupRef.current.rotation.y) * 0.1;
+    // The outer group's fixed yaw cancels the ring's turn at the front.
+    // Apply pitch inside that frame so every selection tilts the same way.
+    const rotation = modelRef.current.rotation;
+    const pitch = active && tilt ? tilt.current : 0;
+    rotation.set(pitch, active ? rotation.y + 0.005 : rotation.y * 0.9, 0);
     const s = active ? 1.2 : 0.6;
     groupRef.current.scale.lerp(targetScale.set(s, s, s), 0.1);
   });
 
   return (
-    <group ref={groupRef as any} position={[x, 0, z]} rotation={[0, angle, 0]}>
-      {url && (
-        <GLBErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <LoadedModel url={url} onReady={onReady} />
-          </Suspense>
-        </GLBErrorBoundary>
-      )}
+    <group ref={groupRef} position={[x, 0, z]} rotation={[0, angle, 0]}>
+      <group ref={modelRef}>
+        {url && (
+          <GLBErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <LoadedModel url={url} onReady={onReady} />
+            </Suspense>
+          </GLBErrorBoundary>
+        )}
+      </group>
     </group>
   );
 }
 
-function CarouselTrack({ urls, steps, offset, onReady }: {
+function CarouselTrack({ urls, steps, offset, activeIndex, tilt, onReady }: {
   urls: Array<string | null>;
   steps: number;
   offset: React.RefObject<number>;
+  activeIndex: number;
+  tilt: React.RefObject<number>;
   onReady: ModelReady;
 }) {
   const numItems = urls.length;
@@ -154,21 +162,21 @@ function CarouselTrack({ urls, steps, offset, onReady }: {
   return (
     <group ref={trackRef as any} position={[0, 0, -radius]}>
       {urls.map((url, i) => (
-        <CarouselItem key={`${i}:${url ?? 'none'}`} url={url} index={i} total={numItems} radius={radius} onReady={onReady} />
+        <CarouselItem key={`${i}:${url ?? 'none'}`} url={url} index={i} total={numItems} radius={radius} tilt={i === activeIndex ? tilt : undefined} onReady={onReady} />
       ))}
     </group>
   );
 }
 
 function CarouselDetails({
-  project, index, total, labels, studioUrl, isMobile, live, step,
+  project, index, total, labels, studioUrl, mouse, live, step,
 }: {
   project: GalleryItem;
   index: number;
   total: number;
   labels: GalleryLabels;
   studioUrl: string;
-  isMobile: boolean;
+  mouse: boolean;
   live: boolean;
   step: (by: number) => void;
 }) {
@@ -191,10 +199,10 @@ function CarouselDetails({
             </button>
           )}
         </div>
-        {total > 1 && (
+        {(total > 1 || (mouse && live)) && (
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <MoveHorizontalIcon className="h-4 w-4" />
-            {isMobile ? labels.swipe : labels.drag}
+            <DragIcon browse={total > 1} tilt={mouse && live} />
+            {mouse ? labels.drag : labels.swipe}
           </span>
         )}
       </div>
@@ -257,7 +265,7 @@ export interface ProjectCarousel3DProps {
 
 export default function ProjectCarousel3D({ tier, labels, projects, manifest, note, studioUrl }: ProjectCarousel3DProps) {
   const count = projects.length;
-  const { index: activeIndex, steps, offset, step, handlers } = useCarouselNavigation(count);
+  const { index: activeIndex, steps, offset, tilt, step, handlers } = useCarouselNavigation(count);
   const [ready, setReady] = useState<Set<string>>(() => new Set());
   const onReady = React.useCallback((url: string) => {
     setReady((current) => current.has(url) ? current : new Set(current).add(url));
@@ -273,6 +281,12 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
     mql.addEventListener('change', handler as (e: MediaQueryListEvent) => void);
     return () => mql.removeEventListener('change', handler as (e: MediaQueryListEvent) => void);
   }, []);
+
+  // A touchscreen laptop can alternate between a swipe and a mouse.
+  const [mouse, setMouse] = useState<boolean | null>(null);
+  function notePointer(event: React.PointerEvent<HTMLDivElement>) {
+    setMouse(event.pointerType === 'mouse');
+  }
 
   const urls = useMemo(() => projects.map((p) => modelUrl(manifest, p.slug, 'lod1')), [projects, manifest]);
   const activeProject = projects[activeIndex];
@@ -295,8 +309,10 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
       <div className="grid min-w-0 sm:grid-cols-[minmax(0,1fr)_minmax(18rem,39%)]">
         <div
           data-testid="stage-viewport"
-          className={`relative min-h-[clamp(13rem,40svh,22rem)] min-w-0 bg-zinc-950 sm:min-h-[clamp(16rem,48svh,32rem)] ${count > 1 ? 'touch-pan-y touch-pinch-zoom select-none cursor-grab active:cursor-grabbing' : ''}`}
-          {...handlers}
+          className={`relative min-h-[clamp(13rem,40svh,22rem)] min-w-0 bg-zinc-950 sm:min-h-[clamp(16rem,48svh,32rem)] ${count > 1 ? 'touch-pan-y touch-pinch-zoom' : ''} ${count > 1 || live ? 'select-none cursor-grab active:cursor-grabbing' : ''}`}
+          onPointerEnter={notePointer}
+          onPointerDownCapture={notePointer}
+          {...(count > 1 || live ? handlers : {})}
         >
           <div className="pointer-events-none absolute inset-0">
             <Canvas
@@ -312,7 +328,7 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
               <pointLight position={[0, 5, -5]} intensity={0.5} />
               <Suspense fallback={null}>
                 {projects.length > 0 && (
-                  <CarouselTrack urls={urls} steps={steps} offset={offset} onReady={onReady} />
+                  <CarouselTrack urls={urls} steps={steps} offset={offset} activeIndex={activeIndex} tilt={tilt} onReady={onReady} />
                 )}
                 {!lite && !isMobile && <ContactShadows position={[0, -2, 0]} opacity={0.4} scale={20} blur={2} far={4.5} />}
               </Suspense>
@@ -333,7 +349,7 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
             total={count}
             labels={labels}
             studioUrl={studioUrl}
-            isMobile={isMobile}
+            mouse={mouse ?? !isMobile}
             live={live}
             step={step}
           />

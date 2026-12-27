@@ -25,7 +25,7 @@ describe('usePrerenderedPreview', () => {
     const { result } = renderHook(() => usePrerenderedPreview('torus-knot'))
     await waitFor(() => expect(result.current.current).not.toBeNull())
     expect(result.current.current).toMatchObject({
-      url: `${BASE}torus-knot.lod0.glb`, lod: 'lod0', slug: 'torus-knot',
+      url: `${BASE}torus-knot.lod0.glb?v=20260919184649`, lod: 'lod0', slug: 'torus-knot',
       commonsPin: 'f2c578f78037c37f0f29fe0571b946aeeb45bc0f',
     })
   })
@@ -33,9 +33,9 @@ describe('usePrerenderedPreview', () => {
   it('falls back from lod0 to lod1 when lod0 fails to load, then to nothing', async () => {
     const { result } = renderHook(() => usePrerenderedPreview('torus-knot'))
     await waitFor(() => expect(result.current.current?.lod).toBe('lod0'))
-    act(() => result.current.reportFailure(`${BASE}torus-knot.lod0.glb`))
-    expect(result.current.current?.url).toBe(`${BASE}torus-knot.lod1.glb`)
-    act(() => result.current.reportFailure(`${BASE}torus-knot.lod1.glb`))
+    act(() => result.current.reportFailure(`${BASE}torus-knot.lod0.glb?v=20260919184649`))
+    expect(result.current.current?.url).toBe(`${BASE}torus-knot.lod1.glb?v=20260919184649`)
+    act(() => result.current.reportFailure(`${BASE}torus-knot.lod1.glb?v=20260919184649`))
     expect(result.current.current).toBeNull()
   })
 

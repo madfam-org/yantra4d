@@ -64,8 +64,8 @@ describe('previewFromManifest', () => {
     expect(previewFromManifest(manifest, 'torus-knot', '/models/')).toEqual({
       slug: 'torus-knot',
       candidates: [
-        { url: '/models/torus-knot.lod0.glb', lod: 'lod0' },
-        { url: '/models/torus-knot.lod1.glb', lod: 'lod1' },
+        { url: '/models/torus-knot.lod0.glb?v=20260919184649', lod: 'lod0' },
+        { url: '/models/torus-knot.lod1.glb?v=20260919184649', lod: 'lod1' },
       ],
       commonsPin: 'f2c578f78037c37f0f29fe0571b946aeeb45bc0f',
       generated: '2026-09-19T18:46:49Z',
@@ -74,13 +74,24 @@ describe('previewFromManifest', () => {
 
   it('falls back to lod1 when the manifest has no lod0', () => {
     expect(previewFromManifest(manifest, 'gridfinity', REMOTE_MODELS_BASE)?.candidates)
-      .toEqual([{ url: 'https://yantra4d.com/models/gridfinity.lod1.glb', lod: 'lod1' }])
+      .toEqual([{ url: 'https://yantra4d.com/models/gridfinity.lod1.glb?v=20260919184649', lod: 'lod1' }])
   })
 
   it('a miss is null', () => {
     expect(previewFromManifest(manifest, 'ab-drive', '/models/')).toBeNull()
     expect(previewFromManifest(manifest, '', '/models/')).toBeNull()
     expect(previewFromManifest(null, 'gridfinity', '/models/')).toBeNull()
+  })
+
+  it('refreshes both mesh levels on the next generation without accepting extra query fields', () => {
+    const urls = (generated?: string) =>
+      previewFromManifest({ ...manifest, generated }, 'torus-knot', '/models/')?.candidates.map(c => c.url)
+    expect(urls('2026-09-19T18:46:50Z')).toEqual([
+      '/models/torus-knot.lod0.glb?v=20260919184650',
+      '/models/torus-knot.lod1.glb?v=20260919184650',
+    ])
+    expect(urls()).toEqual(['/models/torus-knot.lod0.glb', '/models/torus-knot.lod1.glb'])
+    expect(urls('2026-09-19T18:46:49Z&extra=true')).toEqual(urls())
   })
 
   it('never builds a URL from a file name that is not a bare .glb', () => {

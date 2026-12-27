@@ -112,16 +112,22 @@ export function previewFromManifest(
   if (!manifest || !slug) return null
   const entry = manifest.models.find(m => m && m.slug === slug)
   if (!entry) return null
+  // Stable filenames have a one-year immutable cache. A refreshed manifest
+  // must identify its own meshes in the gallery and the Studio.
+  const generated = manifest.generated
+  const version = typeof generated === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(generated)
+    ? '?v=' + generated.replace(/\D/g, '')
+    : ''
   const candidates: PrerenderCandidate[] = []
-  if (isFile(entry.lod0)) candidates.push({ url: `${base}${entry.lod0.file}`, lod: 'lod0' })
-  if (isFile(entry.lod1)) candidates.push({ url: `${base}${entry.lod1.file}`, lod: 'lod1' })
+  if (isFile(entry.lod0)) candidates.push({ url: `${base}${entry.lod0.file}${version}`, lod: 'lod0' })
+  if (isFile(entry.lod1)) candidates.push({ url: `${base}${entry.lod1.file}${version}`, lod: 'lod1' })
   if (candidates.length === 0) return null
   const pin = manifest.source?.commons_pin
   return {
     slug,
     candidates,
     commonsPin: typeof pin === 'string' && pin ? pin : null,
-    generated: typeof manifest.generated === 'string' ? manifest.generated : null,
+    generated: typeof generated === 'string' ? generated : null,
   }
 }
 

@@ -98,28 +98,34 @@ def mode_engine(manifest: dict, mode: dict) -> str:
 
 
 def default_params(manifest: dict, mode_id: str) -> dict:
-    """Manifest defaults for a mode, typed like openscad.validate_params."""
-    params = {}
-    for p in manifest.get("parameters", []):
-        modes = p.get("modes")
-        if modes and mode_id not in modes:
-            continue
-        if "default" not in p:
-            continue
-        d = p["default"]
-        ptype = p.get("type", "slider")
-        try:
-            if ptype == "slider":
-                v = float(d)
-                # Keep integral sliders as ints: cartridge scripts often do
-                # int(str(param)) and int("13.0") raises.
-                params[p["id"]] = int(v) if v.is_integer() else v
-            elif ptype == "checkbox":
-                params[p["id"]] = 1 if str(d).lower() in ("1", "true", "1.0") else 0
-            else:
-                params[p["id"]] = str(d)
-        except (TypeError, ValueError):
-            continue
+    """Use the live API's types and bounds for defaults visible in this mode."""
+    api = str(REPO / "apps/api")
+    if api not in sys.path:
+        sys.path.insert(0, api)
+    from services.engine.parameter_validation import validate_parameters
+
+    definitions = [
+        p for p in manifest.get("parameters", [])
+        if not p.get("modes") or mode_id in p["modes"]
+    ]
+    # These are request fields that the API never forwards to the kernel.
+    reserved = {"mode", "scad_file", "parameters"}
+    defaults = {p["id"]: p["default"] for p in definitions
+                if "default" in p and p["id"] not in reserved}
+    params = validate_parameters(defaults, definitions)
+    for key in defaults:
+        if key not in params:
+            raise ValueError(f"rejected default for {key}")
+        value = params[key]
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"non-finite default for {key}")
+
+    # Some cartridge scripts call int(str(param)). Keep integral sliders as
+    # integers without changing a select's declared type (including strings).
+    for p in definitions:
+        value = params.get(p["id"])
+        if p.get("type", "slider") == "slider" and isinstance(value, float) and value.is_integer():
+            params[p["id"]] = int(value)
     return params
 
 
@@ -210,7 +216,7 @@ def openscad_d_args(params: dict) -> list:
         elif isinstance(value, (int, float)):
             val = str(value)
         else:
-            val = f'"{value}"'
+            val = json.dumps(value, ensure_ascii=False)
         args.extend(["-D", f"{key}={val}"])
     return args
 
@@ -443,7 +449,11 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
     mode = modes[0]  # default mode, same as render_orchestrator.resolve_render_context
     engine = mode_engine(manifest, mode)
     entry["engine"] = engine
-    params = default_params(manifest, mode.get("id", ""))
+    try:
+        params = default_params(manifest, mode.get("id", ""))
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        entry["error"] = f"manifest defaults: {exc}"
+        return entry
     defs = part_defs(manifest)
     parts = list(mode.get("parts") or list(defs)[:1])
     cam = iso_camera(manifest)

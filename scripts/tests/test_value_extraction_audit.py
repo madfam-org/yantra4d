@@ -337,6 +337,16 @@ def test_text_table_has_one_row_per_metric(computed):
         assert m.label.replace("`", "") in text
 
 
+def test_hinge_material_declarations_match_the_published_design(commons):
+    # Also exercise this change on the depth-one CI checkout, where Git
+    # cannot identify the historical cohort.
+    hinge = vea._hyper(commons.manifests["hinge-hyperobject"])
+    material = hinge["material_awareness"]
+    assert material["tolerance_by_material"] is False
+    assert material["shrinkage_compensation"] is False
+    assert material["recycled_material_toggle"] is False
+
+
 def test_cohort_split_is_optional_and_never_gates_the_check(commons):
     """--check must not need git history: manifest-validation checks out at depth 1."""
     cohorts = vea.cohort_report(commons)
@@ -399,10 +409,18 @@ def test_cohort_split_is_optional_and_never_gates_the_check(commons):
     # that a named authoring wave moved the figure and the extraction logic did
     # not drift. Constraint coverage is now saturated in this cohort, so a
     # future move can only come from a removal.
+    #
+    # 2026-12-26, solid-hyperobjects #396 (0d2e6c7). The hinge keeps
+    # its material block but explicitly declines material tolerances and
+    # shrinkage correction. Across the same 324 slugs at 1bcaa1f1 and
+    # b0a7b623 these are the only changes in the six metrics below.
+    #   - tolerance_by_material 298 -> 297
+    #   - shrinkage_compensation 30 -> 29
+    assert cohorts["audit_era"]["cartridges"] == 324
     era = cohorts["audit_era"]["metrics"]
     assert era["cadquery_first"]["numerator"] == 304
     assert era["constraint_coverage"]["numerator"] == 324
     assert era["material_awareness"]["numerator"] == 314
-    assert era["tolerance_by_material"]["numerator"] == 298
-    assert era["shrinkage_compensation"]["numerator"] == 30
+    assert era["tolerance_by_material"]["numerator"] == 297
+    assert era["shrinkage_compensation"]["numerator"] == 29
     assert era["recycled_material_toggle"]["numerator"] == 16

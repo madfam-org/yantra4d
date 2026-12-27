@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "generated": "2026-12-27T08:42:51Z",
+  "generated": "2026-12-27T10:38:40Z",
   "generator": "scripts/dev/optimize-commons-models.mjs",
   "source": {
     "kind": "render-api",
-    "commons_pin": "37f1c285d5dbd2fe166a2801196ba36b58b86ecc"
+    "commons_pin": "e1b34543f1c9f5fadfb4d8d7af70cf1d95805147"
   },
   "budgets": {
     "lod1Bytes": 12288,

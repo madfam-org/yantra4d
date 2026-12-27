@@ -12,6 +12,14 @@ import {
   parseArgs,
 } from "../../../../scripts/ci/landing-lighthouse-cpu.mjs";
 
+// JS infers the frozen defaults as literal types. Overrides use the same keys
+// with the numeric values accepted by the calibration calculation.
+type OverrideKey = keyof NonNullable<Parameters<typeof multiplierFor>[1]>;
+const withOverrides = multiplierFor as (
+  benchmarkIndex: number,
+  options: Partial<Record<OverrideKey, number>>,
+) => number;
+
 describe("multiplierFor", () => {
   it("gives Lighthouse's own 4× to the host its default is documented for", () => {
     expect(multiplierFor(1750)).toBe(4);
@@ -49,8 +57,8 @@ describe("multiplierFor", () => {
 
   it("clamps: a floor of 1, a ceiling of the default, both overridable", () => {
     expect(multiplierFor(100)).toBe(1);
-    expect(multiplierFor(3000, { max: 6 })).toBe(6);
-    expect(multiplierFor(3000, { max: 10 })).toBe(6.9);
+    expect(withOverrides(3000, { max: 6 })).toBe(6);
+    expect(withOverrides(3000, { max: 10 })).toBe(6.9);
   });
 
   it("falls back to the default on anything that is not a positive number", () => {
@@ -59,8 +67,8 @@ describe("multiplierFor", () => {
   });
 
   it("honours a different base and anchor", () => {
-    expect(multiplierFor(1000, { base: 2, anchor: 1000 })).toBe(2);
-    expect(multiplierFor(500, { base: 4, anchor: 1000, min: 1 })).toBe(2);
+    expect(withOverrides(1000, { base: 2, anchor: 1000 })).toBe(2);
+    expect(withOverrides(500, { base: 4, anchor: 1000, min: 1 })).toBe(2);
   });
 });
 

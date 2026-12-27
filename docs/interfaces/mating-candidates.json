@@ -4,28 +4,28 @@
   "generated_by": "scripts/qa/derive_mating_candidates.py",
   "status": "proposed",
   "inputs": {
-    "cartridges_scanned": 626,
-    "cartridges_public_total": 626,
+    "cartridges_scanned": 690,
+    "cartridges_public_total": 690,
     "cartridges_out_of_scope": 0,
     "scope_note": "every projects/*/project.json is read; only the client-private slugs named in PRIVATE_EXCLUDED are skipped, and since RFC 0038 P2 those are not under projects/ at all (they mount at private-projects/). The commons is one submodule, so projects/ is either fully checked out or empty; validate_manifests.py's ratchet is what refuses the empty case",
-    "interfaces_declared": 1258,
-    "interfaces_with_resolved_family": 371,
-    "objects_with_resolved_family": 231,
-    "author_declared_pairs_in_scope": 367,
-    "author_declared_links_out_of_scope": 6,
+    "interfaces_declared": 1481,
+    "interfaces_with_resolved_family": 382,
+    "objects_with_resolved_family": 235,
+    "author_declared_pairs_in_scope": 440,
+    "author_declared_links_out_of_scope": 8,
     "bridge_snapshot_available": true,
     "bridge_targets": 89
   },
   "graph_baseline": {
     "note": "the live graph's own rule replayed over the in-scope manifests; see baseline_graph_pairs() for why get_graph() is not called directly",
-    "graph_nodes": 231,
-    "edges": 411,
+    "graph_nodes": 235,
+    "edges": 454,
     "isolated_graph_nodes": 66,
-    "density_pct_over_graph_nodes": 1.5471,
-    "density_pct_over_catalog": 0.2101,
-    "author_declared_pairs_reproduced": 173,
-    "author_declared_pairs_missing": 194,
-    "author_declared_pairs_without_shared_family": 171
+    "density_pct_over_graph_nodes": 1.6512,
+    "density_pct_over_catalog": 0.191,
+    "author_declared_pairs_reproduced": 176,
+    "author_declared_pairs_missing": 264,
+    "author_declared_pairs_without_shared_family": 241
   },
   "tier_summary": {
     "corroborated": 27,
@@ -37,44 +37,44 @@
       "tranche": "corroborated",
       "rules": 27,
       "new_edges_in_tranche": 146,
-      "edges_after": 557,
-      "author_declared_pairs_explained": 186,
-      "author_declared_pairs_explained_pct": 50.68,
-      "graph_nodes": 231,
+      "edges_after": 600,
+      "author_declared_pairs_explained": 189,
+      "author_declared_pairs_explained_pct": 42.95,
+      "graph_nodes": 235,
       "isolated_graph_nodes_after": 62,
-      "density_pct_over_graph_nodes": 2.0967,
-      "density_pct_over_catalog": 0.2847
+      "density_pct_over_graph_nodes": 2.1822,
+      "density_pct_over_catalog": 0.2524
     },
     {
       "tranche": "plausible",
       "rules": 53,
       "new_edges_in_tranche": 15,
-      "edges_after": 572,
-      "author_declared_pairs_explained": 196,
-      "author_declared_pairs_explained_pct": 53.41,
-      "graph_nodes": 231,
+      "edges_after": 615,
+      "author_declared_pairs_explained": 199,
+      "author_declared_pairs_explained_pct": 45.23,
+      "graph_nodes": 235,
       "isolated_graph_nodes_after": 51,
-      "density_pct_over_graph_nodes": 2.1532,
-      "density_pct_over_catalog": 0.2924
+      "density_pct_over_graph_nodes": 2.2368,
+      "density_pct_over_catalog": 0.2587
     },
     {
       "tranche": "speculative",
       "rules": 30,
-      "new_edges_in_tranche": 111,
-      "edges_after": 683,
-      "author_declared_pairs_explained": 196,
-      "author_declared_pairs_explained_pct": 53.41,
-      "graph_nodes": 231,
+      "new_edges_in_tranche": 118,
+      "edges_after": 733,
+      "author_declared_pairs_explained": 199,
+      "author_declared_pairs_explained_pct": 45.23,
+      "graph_nodes": 235,
       "isolated_graph_nodes_after": 39,
-      "density_pct_over_graph_nodes": 2.5711,
-      "density_pct_over_catalog": 0.3491
+      "density_pct_over_graph_nodes": 2.6659,
+      "density_pct_over_catalog": 0.3084
     }
   ],
   "rejected_interfaces": {
     "counts": {
       "standard_absent": 26,
-      "standard_internal": 664,
-      "standard_unrecognized": 197
+      "standard_internal": 859,
+      "standard_unrecognized": 214
     },
     "unrecognized_standards": [
       {
@@ -126,7 +126,27 @@
         "interfaces": 2
       },
       {
-        "standard": "plain pin bore; 8 mm ground shaft (shaft-8mm) at pin_d 8",
+        "standard": "plain hole of arm_lock_d, or of lock_d when arm_lock_d is 0; 10 mm cylindrical pin (pin-10mm) at arm_lock_d 10",
+        "interfaces": 2
+      },
+      {
+        "standard": "plain hole; 10 mm cylindrical pin (pin-10mm) at lock_d 10",
+        "interfaces": 2
+      },
+      {
+        "standard": "plain pin bore; 8 mm ground shaft (shaft-8mm) at pin_d 8, 10 mm cylindrical pin (pin-10mm) at pin_d 10",
+        "interfaces": 2
+      },
+      {
+        "standard": "plain pin bore; 8 mm ground shaft (shaft-8mm) at pin_d 8, 10 mm cylindrical pin (pin-10mm) at pin_d 10; the frame lies in the plane of the block's own side face, side_gap inside the notch wall",
+        "interfaces": 2
+      },
+      {
+        "standard": "plain pin bore; 8 mm ground shaft (shaft-8mm) at pivot_d 8, 10 mm cylindrical pin (pin-10mm) at pivot_d 10",
+        "interfaces": 2
+      },
+      {
+        "standard": "plain pin in a round bore; 10 mm plain pin (pin-10mm) at pin_d 10",
         "interfaces": 2
       },
       {
@@ -176,29 +196,9 @@
       {
         "standard": "130-size / RF-300 small DC motor can",
         "interfaces": 1
-      },
-      {
-        "standard": "19.05 mm key pitch",
-        "interfaces": 1
-      },
-      {
-        "standard": "2 mm small DC motor shaft",
-        "interfaces": 1
-      },
-      {
-        "standard": "20 x 20 mm VTX pattern; the foot's two bolts use one 20 mm row (bolt_span 20, across the lean)",
-        "interfaces": 1
-      },
-      {
-        "standard": "3-30 mm stem Ø series; mouth declared as a fraction of bore Ø, capped at 2r-0.8 mm",
-        "interfaces": 1
-      },
-      {
-        "standard": "3/4-1in mobility tube",
-        "interfaces": 1
       }
     ],
-    "unrecognized_standards_distinct": 140
+    "unrecognized_standards_distinct": 152
   },
   "rules": [
     {
@@ -1052,6 +1052,301 @@
       ]
     },
     {
+      "rule_id": "iso-m5:bolt_pattern+bolt_pattern",
+      "claim": "objects declaring standard family 'iso-m5' in role 'bolt_pattern' mate with objects declaring it in role 'bolt_pattern'",
+      "family": "iso-m5",
+      "role_a": "bolt_pattern",
+      "role_b": "bolt_pattern",
+      "symmetric": true,
+      "confidence": "corroborated",
+      "reason": "6 author-declared compatible_with links already assert bolt_pattern<->bolt_pattern within this family, and both roles have 2+ objects",
+      "one_sided": false,
+      "members": {
+        "objects_role_a": 13,
+        "objects_role_b": 13,
+        "objects_total": 13,
+        "objects_both_roles": 13
+      },
+      "claimed_pairs": 78,
+      "pairs_already_in_graph": 78,
+      "new_edges": 0,
+      "evidence": {
+        "author_declared_pairs": 6,
+        "author_declared_examples": [
+          [
+            "hinge-lock-plate",
+            "hinged-platform"
+          ],
+          [
+            "hinge-lock-plate",
+            "pin-keeper"
+          ],
+          [
+            "hinged-platform",
+            "twin-post-frame"
+          ],
+          [
+            "load-cell-mount",
+            "twin-post-frame"
+          ],
+          [
+            "twin-post-frame",
+            "vesa-arm-extender"
+          ]
+        ],
+        "graph_rule_admits": "mates_with",
+        "graph_agrees": true,
+        "bridge_objects": 0,
+        "bridge_consumers": 0,
+        "standards_observed": [
+          "M5 (5.3 mm clearance, 8.1 mm AF nut)",
+          "M5 screw through the arm into an M5 T-nut in the rear (E) beam's top slot, at the slot station 10 from its end; E's end e_end inboard of the C centre, its top face flush with the C's",
+          "M5 screw through the back wall into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in D's back slot, 10 from D's end; framed on D's back face",
+          "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
+          "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
+          "M5 screw through z-belt-clamp into a Ø4.2 pilot (the hole MISUMI taps M5); framed on the backer's face the clamp bears on",
+          "a row of blind tapped holes in the side edge; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm, M6 at 5 mm, M10 at 8.5 mm",
+          "bar load cell, one hole or two in line; M5 screw joint at a 5.5 mm hole",
+          "clearance holes in one row; M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm",
+          "four tapped holes in the top of the rear member; M8 screw joint at a 6.8 mm tap drill, M6 at 5 mm, M5 at 4.2 mm, M10 at 8.5 mm",
+          "four tapped holes through the base, two rows along the shaft; M5 screw joint at a 4.2 mm tap drill, M6 at 5 mm, M8 at 6.8 mm",
+          "two bolts in a line along the finger; M5 screw joint at a 5.5 mm hole",
+          "two bolts in a line; M8 screw joint at an 8.5 mm hole, M5 at 5.5 mm",
+          "two clearance holes at bolt_r from the pin axis, 60° to either side of the frame's x axis; M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm",
+          "two clearance holes at keeper_bolt_r from the lock hole, 60° to either side of the frame's x axis, which points to the hinge pin; none when keeper_bolt_d is 0. M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm",
+          "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
+          "two tapped holes in the top of the ledge; M6 screw joint at a 5 mm tap drill, M5 at 4.2 mm, M8 at 6.8 mm"
+        ]
+      },
+      "falsification_handles": {
+        "role_a_parameters": [
+          "arm_bolt_span",
+          "arm_gap",
+          "arm_hole_d",
+          "arm_len",
+          "arm_mount",
+          "arm_mount_drop",
+          "arm_t",
+          "arm_thick",
+          "bar_h",
+          "bar_margin",
+          "base_depth",
+          "base_t"
+        ],
+        "role_b_parameters": [
+          "arm_bolt_span",
+          "arm_gap",
+          "arm_hole_d",
+          "arm_len",
+          "arm_mount",
+          "arm_mount_drop",
+          "arm_t",
+          "arm_thick",
+          "bar_h",
+          "bar_margin",
+          "base_depth",
+          "base_t"
+        ]
+      },
+      "examples": [
+        {
+          "a": "hinge-lock-plate",
+          "a_interface": "arm_row",
+          "a_standard": "clearance holes in one row; M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm",
+          "b": "hinged-platform",
+          "b_interface": "side_row_a",
+          "b_standard": "a row of blind tapped holes in the side edge; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm, M6 at 5 mm, M10 at 8.5 mm",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "hinge-lock-plate",
+          "a_interface": "arm_row",
+          "a_standard": "clearance holes in one row; M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm",
+          "b": "pin-keeper",
+          "b_interface": "cup_seat",
+          "b_standard": "two clearance holes at bolt_r from the pin axis, 60° to either side of the frame's x axis; M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "hinged-platform",
+          "a_interface": "side_row_a",
+          "a_standard": "a row of blind tapped holes in the side edge; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm, M6 at 5 mm, M10 at 8.5 mm",
+          "b": "twin-post-frame",
+          "b_interface": "arm_mount",
+          "b_standard": "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "load-cell-mount",
+          "a_interface": "fixed_seat",
+          "a_standard": "bar load cell, one hole or two in line; M5 screw joint at a 5.5 mm hole",
+          "b": "twin-post-frame",
+          "b_interface": "arm_mount",
+          "b_standard": "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "twin-post-frame",
+          "a_interface": "arm_mount",
+          "a_standard": "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
+          "b": "vesa-arm-extender",
+          "b_interface": "drop_beam_mount",
+          "b_standard": "two bolts in a line; M8 screw joint at an 8.5 mm hole, M5 at 5.5 mm",
+          "author_declared": true,
+          "already_in_graph": true
+        }
+      ]
+    },
+    {
+      "rule_id": "iso-m3:bolt_pattern+bolt_pattern",
+      "claim": "objects declaring standard family 'iso-m3' in role 'bolt_pattern' mate with objects declaring it in role 'bolt_pattern'",
+      "family": "iso-m3",
+      "role_a": "bolt_pattern",
+      "role_b": "bolt_pattern",
+      "symmetric": true,
+      "confidence": "corroborated",
+      "reason": "8 author-declared compatible_with links already assert bolt_pattern<->bolt_pattern within this family, and both roles have 2+ objects",
+      "one_sided": false,
+      "members": {
+        "objects_role_a": 11,
+        "objects_role_b": 11,
+        "objects_total": 11,
+        "objects_both_roles": 11
+      },
+      "claimed_pairs": 55,
+      "pairs_already_in_graph": 55,
+      "new_edges": 0,
+      "evidence": {
+        "author_declared_pairs": 8,
+        "author_declared_examples": [
+          [
+            "din-rail-clip",
+            "enclosure-vent"
+          ],
+          [
+            "din-rail-clip",
+            "ferro-handle"
+          ],
+          [
+            "din-rail-clip",
+            "flexure-mount"
+          ],
+          [
+            "din-rail-clip",
+            "matrix-frame"
+          ],
+          [
+            "enclosure-vent",
+            "ferro-handle"
+          ]
+        ],
+        "graph_rule_admits": "mates_with",
+        "graph_agrees": true,
+        "bridge_objects": 0,
+        "bridge_consumers": 0,
+        "standards_observed": [
+          "4 × M3 heat-set inserts on a 20 mm square (the MGN12H's pattern, HIWIN); the plate's front face, framed at the pattern's centre",
+          "4 × M3 on a 20 mm square (HIWIN MGN12H B 20 × C 20); the proxy's back face, framed at the pattern's centre; M3 screws through the proxy into the carriage's threads",
+          "Flight-controller stack 30.5x30.5 M3 / 20x20 M3 / 20x20 M2",
+          "HIWIN MGN12H top: 4 × M3 on 20 × 20; the plate's back face, M3x8 SHCS through it into the block",
+          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along), M3x3 threads; the joint's underside, M3x8 screws through it",
+          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along); the plate's face, M3 screws through it",
+          "ISO 261 M3",
+          "ISO 261 M3/M4/M5",
+          "ISO 4026 M3 set screw",
+          "ISO 7045 M3",
+          "one row of clearance holes; M3 screw joint at a 3.4 mm hole, M5 at 5.5 mm, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm",
+          "rectangle of four clearance holes; M3 screw joint at a 3.4 mm hole, M5 at 5.5 mm, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm; a nut or a rivet nut under the panel takes the screw"
+        ]
+      },
+      "falsification_handles": {
+        "role_a_parameters": [
+          "bolt_size",
+          "bolt_spacing",
+          "dev_a_d",
+          "dev_a_px",
+          "dev_a_py",
+          "dev_a_x",
+          "dev_a_y",
+          "dev_b_d",
+          "dev_b_px",
+          "dev_b_py",
+          "dev_b_x",
+          "dev_b_y"
+        ],
+        "role_b_parameters": [
+          "bolt_size",
+          "bolt_spacing",
+          "dev_a_d",
+          "dev_a_px",
+          "dev_a_py",
+          "dev_a_x",
+          "dev_a_y",
+          "dev_b_d",
+          "dev_b_px",
+          "dev_b_py",
+          "dev_b_x",
+          "dev_b_y"
+        ]
+      },
+      "examples": [
+        {
+          "a": "din-rail-clip",
+          "a_interface": "device_bolt_pattern",
+          "a_standard": "ISO 261 M3/M4/M5",
+          "b": "enclosure-vent",
+          "b_interface": "corner_screw_mount",
+          "b_standard": "ISO 7045 M3",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "din-rail-clip",
+          "a_interface": "device_bolt_pattern",
+          "a_standard": "ISO 261 M3/M4/M5",
+          "b": "ferro-handle",
+          "b_interface": "grub_lock",
+          "b_standard": "ISO 4026 M3 set screw",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "din-rail-clip",
+          "a_interface": "device_bolt_pattern",
+          "a_standard": "ISO 261 M3/M4/M5",
+          "b": "flexure-mount",
+          "b_interface": "m3_mount",
+          "b_standard": "ISO 261 M3",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "din-rail-clip",
+          "a_interface": "device_bolt_pattern",
+          "a_standard": "ISO 261 M3/M4/M5",
+          "b": "matrix-frame",
+          "b_interface": "corner_screw_mount",
+          "b_standard": "ISO 7045 M3",
+          "author_declared": true,
+          "already_in_graph": true
+        },
+        {
+          "a": "enclosure-vent",
+          "a_interface": "corner_screw_mount",
+          "a_standard": "ISO 7045 M3",
+          "b": "ferro-handle",
+          "b_interface": "grub_lock",
+          "b_standard": "ISO 4026 M3 set screw",
+          "author_declared": true,
+          "already_in_graph": true
+        }
+      ]
+    },
+    {
       "rule_id": "unc-1/4-20:bolt_pattern+bolt_pattern",
       "claim": "objects declaring standard family 'unc-1/4-20' in role 'bolt_pattern' mate with objects declaring it in role 'bolt_pattern'",
       "family": "unc-1/4-20",
@@ -1183,283 +1478,6 @@
           "b_interface": "sensor_base_pattern",
           "b_standard": "ASME 1/4-20",
           "author_declared": true,
-          "already_in_graph": true
-        }
-      ]
-    },
-    {
-      "rule_id": "iso-m3:bolt_pattern+bolt_pattern",
-      "claim": "objects declaring standard family 'iso-m3' in role 'bolt_pattern' mate with objects declaring it in role 'bolt_pattern'",
-      "family": "iso-m3",
-      "role_a": "bolt_pattern",
-      "role_b": "bolt_pattern",
-      "symmetric": true,
-      "confidence": "corroborated",
-      "reason": "8 author-declared compatible_with links already assert bolt_pattern<->bolt_pattern within this family, and both roles have 2+ objects",
-      "one_sided": false,
-      "members": {
-        "objects_role_a": 10,
-        "objects_role_b": 10,
-        "objects_total": 10,
-        "objects_both_roles": 10
-      },
-      "claimed_pairs": 45,
-      "pairs_already_in_graph": 45,
-      "new_edges": 0,
-      "evidence": {
-        "author_declared_pairs": 8,
-        "author_declared_examples": [
-          [
-            "din-rail-clip",
-            "enclosure-vent"
-          ],
-          [
-            "din-rail-clip",
-            "ferro-handle"
-          ],
-          [
-            "din-rail-clip",
-            "flexure-mount"
-          ],
-          [
-            "din-rail-clip",
-            "matrix-frame"
-          ],
-          [
-            "enclosure-vent",
-            "ferro-handle"
-          ]
-        ],
-        "graph_rule_admits": "mates_with",
-        "graph_agrees": true,
-        "bridge_objects": 0,
-        "bridge_consumers": 0,
-        "standards_observed": [
-          "4 × M3 heat-set inserts on a 20 mm square (the MGN12H's pattern, HIWIN); the plate's front face, framed at the pattern's centre",
-          "4 × M3 on a 20 mm square (HIWIN MGN12H B 20 × C 20); the proxy's back face, framed at the pattern's centre; M3 screws through the proxy into the carriage's threads",
-          "Flight-controller stack 30.5x30.5 M3 / 20x20 M3 / 20x20 M2",
-          "HIWIN MGN12H top: 4 × M3 on 20 × 20; the plate's back face, M3x8 SHCS through it into the block",
-          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along), M3x3 threads; the joint's underside, M3x8 screws through it",
-          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along); the plate's face, M3 screws through it",
-          "ISO 261 M3",
-          "ISO 261 M3/M4/M5",
-          "ISO 4026 M3 set screw",
-          "ISO 7045 M3"
-        ]
-      },
-      "falsification_handles": {
-        "role_a_parameters": [
-          "bolt_size",
-          "bolt_spacing",
-          "grub_d",
-          "m3_d",
-          "mirrored",
-          "plate_t",
-          "screw_d",
-          "stack_pattern",
-          "standoff_h",
-          "toolhead_y"
-        ],
-        "role_b_parameters": [
-          "bolt_size",
-          "bolt_spacing",
-          "grub_d",
-          "m3_d",
-          "mirrored",
-          "plate_t",
-          "screw_d",
-          "stack_pattern",
-          "standoff_h",
-          "toolhead_y"
-        ]
-      },
-      "examples": [
-        {
-          "a": "din-rail-clip",
-          "a_interface": "device_bolt_pattern",
-          "a_standard": "ISO 261 M3/M4/M5",
-          "b": "enclosure-vent",
-          "b_interface": "corner_screw_mount",
-          "b_standard": "ISO 7045 M3",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "din-rail-clip",
-          "a_interface": "device_bolt_pattern",
-          "a_standard": "ISO 261 M3/M4/M5",
-          "b": "ferro-handle",
-          "b_interface": "grub_lock",
-          "b_standard": "ISO 4026 M3 set screw",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "din-rail-clip",
-          "a_interface": "device_bolt_pattern",
-          "a_standard": "ISO 261 M3/M4/M5",
-          "b": "flexure-mount",
-          "b_interface": "m3_mount",
-          "b_standard": "ISO 261 M3",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "din-rail-clip",
-          "a_interface": "device_bolt_pattern",
-          "a_standard": "ISO 261 M3/M4/M5",
-          "b": "matrix-frame",
-          "b_interface": "corner_screw_mount",
-          "b_standard": "ISO 7045 M3",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "enclosure-vent",
-          "a_interface": "corner_screw_mount",
-          "a_standard": "ISO 7045 M3",
-          "b": "ferro-handle",
-          "b_interface": "grub_lock",
-          "b_standard": "ISO 4026 M3 set screw",
-          "author_declared": true,
-          "already_in_graph": true
-        }
-      ]
-    },
-    {
-      "rule_id": "iso-m5:bolt_pattern+bolt_pattern",
-      "claim": "objects declaring standard family 'iso-m5' in role 'bolt_pattern' mate with objects declaring it in role 'bolt_pattern'",
-      "family": "iso-m5",
-      "role_a": "bolt_pattern",
-      "role_b": "bolt_pattern",
-      "symmetric": true,
-      "confidence": "corroborated",
-      "reason": "3 author-declared compatible_with links already assert bolt_pattern<->bolt_pattern within this family, and both roles have 2+ objects",
-      "one_sided": false,
-      "members": {
-        "objects_role_a": 10,
-        "objects_role_b": 10,
-        "objects_total": 10,
-        "objects_both_roles": 10
-      },
-      "claimed_pairs": 45,
-      "pairs_already_in_graph": 45,
-      "new_edges": 0,
-      "evidence": {
-        "author_declared_pairs": 3,
-        "author_declared_examples": [
-          [
-            "load-cell-mount",
-            "twin-post-frame"
-          ],
-          [
-            "twin-post-frame",
-            "vesa-arm-extender"
-          ],
-          [
-            "twin-post-frame",
-            "winch-cradle"
-          ]
-        ],
-        "graph_rule_admits": "mates_with",
-        "graph_agrees": true,
-        "bridge_objects": 0,
-        "bridge_consumers": 0,
-        "standards_observed": [
-          "M5 (5.3 mm clearance, 8.1 mm AF nut)",
-          "M5 screw through the arm into an M5 T-nut in the rear (E) beam's top slot, at the slot station 10 from its end; E's end e_end inboard of the C centre, its top face flush with the C's",
-          "M5 screw through the back wall into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in D's back slot, 10 from D's end; framed on D's back face",
-          "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
-          "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
-          "M5 screw through z-belt-clamp into a Ø4.2 pilot (the hole MISUMI taps M5); framed on the backer's face the clamp bears on",
-          "bar load cell, two holes in line; M5 screw joint at a 5.5 mm hole",
-          "four tapped holes in the top of the rear member; M8 screw joint at a 6.8 mm tap drill, M6 at 5 mm, M5 at 4.2 mm, M10 at 8.5 mm",
-          "four tapped holes through the base, two rows along the shaft; M5 screw joint at a 4.2 mm tap drill, M6 at 5 mm, M8 at 6.8 mm",
-          "two bolts in a line along the finger; M5 screw joint at a 5.5 mm hole",
-          "two bolts in a line; M8 screw joint at an 8.5 mm hole, M5 at 5.5 mm",
-          "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
-          "two tapped holes in the top of the ledge; M6 screw joint at a 5 mm tap drill, M5 at 4.2 mm, M8 at 6.8 mm"
-        ]
-      },
-      "falsification_handles": {
-        "role_a_parameters": [
-          "arm_bolt_span",
-          "arm_hole_d",
-          "arm_len",
-          "arm_mount",
-          "arm_mount_drop",
-          "arm_thick",
-          "bar_h",
-          "bar_margin",
-          "base_depth",
-          "base_t",
-          "beam_bolt_d",
-          "beam_bolt_span"
-        ],
-        "role_b_parameters": [
-          "arm_bolt_span",
-          "arm_hole_d",
-          "arm_len",
-          "arm_mount",
-          "arm_mount_drop",
-          "arm_thick",
-          "bar_h",
-          "bar_margin",
-          "base_depth",
-          "base_t",
-          "beam_bolt_d",
-          "beam_bolt_span"
-        ]
-      },
-      "examples": [
-        {
-          "a": "load-cell-mount",
-          "a_interface": "fixed_seat",
-          "a_standard": "bar load cell, two holes in line; M5 screw joint at a 5.5 mm hole",
-          "b": "twin-post-frame",
-          "b_interface": "arm_mount",
-          "b_standard": "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "twin-post-frame",
-          "a_interface": "arm_mount",
-          "a_standard": "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
-          "b": "vesa-arm-extender",
-          "b_interface": "drop_beam_mount",
-          "b_standard": "two bolts in a line; M8 screw joint at an 8.5 mm hole, M5 at 5.5 mm",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "twin-post-frame",
-          "a_interface": "arm_mount",
-          "a_standard": "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
-          "b": "winch-cradle",
-          "b_interface": "hood_seat",
-          "b_standard": "four tapped holes through the base, two rows along the shaft; M5 screw joint at a 4.2 mm tap drill, M6 at 5 mm, M8 at 6.8 mm",
-          "author_declared": true,
-          "already_in_graph": true
-        },
-        {
-          "a": "ab-drive",
-          "a_interface": "ab_drive_c_mount",
-          "a_standard": "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
-          "b": "ab-front-idler",
-          "b_interface": "front_idler_top_mount",
-          "b_standard": "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
-          "author_declared": false,
-          "already_in_graph": true
-        },
-        {
-          "a": "ab-drive",
-          "a_interface": "ab_drive_c_mount",
-          "a_standard": "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
-          "b": "gripper-finger",
-          "b_interface": "jaw_mount",
-          "b_standard": "two bolts in a line along the finger; M5 screw joint at a 5.5 mm hole",
-          "author_declared": false,
           "already_in_graph": true
         }
       ]
@@ -2311,7 +2329,8 @@
         "standards_observed": [
           "VESA 75/100",
           "VESA MIS-D",
-          "VESA MIS-D/E/F (FDMI)"
+          "VESA MIS-D/E/F (FDMI)",
+          "VESA MIS-D; four M4 screws on a 100 mm square at vesa 100, on a 75 mm square at vesa 75"
         ]
       },
       "falsification_handles": {
@@ -2351,7 +2370,7 @@
           "a_standard": "VESA 75/100",
           "b": "vesa-arm-extender",
           "b_interface": "drop_display_face",
-          "b_standard": "VESA MIS-D",
+          "b_standard": "VESA MIS-D; four M4 screws on a 100 mm square at vesa 100, on a 75 mm square at vesa 75",
           "author_declared": true,
           "already_in_graph": true
         },
@@ -2388,7 +2407,7 @@
         {
           "a": "vesa-arm-extender",
           "a_interface": "drop_display_face",
-          "a_standard": "VESA MIS-D",
+          "a_standard": "VESA MIS-D; four M4 screws on a 100 mm square at vesa 100, on a 75 mm square at vesa 75",
           "b": "vesa-mount",
           "b_interface": "vesa_fdmi_destination",
           "b_standard": "VESA MIS-D/E/F (FDMI)",
@@ -7447,6 +7466,130 @@
       ]
     },
     {
+      "rule_id": "iso-m5:bolt_pattern+thread",
+      "claim": "objects declaring standard family 'iso-m5' in role 'bolt_pattern' mate with objects declaring it in role 'thread'",
+      "family": "iso-m5",
+      "role_a": "bolt_pattern",
+      "role_b": "thread",
+      "symmetric": false,
+      "confidence": "speculative",
+      "reason": "co-declaration only: objects share the standard family in roles bolt_pattern<->thread, with no author-declared link and no geometry rule admitting the pairing",
+      "one_sided": false,
+      "members": {
+        "objects_role_a": 13,
+        "objects_role_b": 2,
+        "objects_total": 15,
+        "objects_both_roles": 0
+      },
+      "claimed_pairs": 26,
+      "pairs_already_in_graph": 0,
+      "new_edges": 26,
+      "evidence": {
+        "author_declared_pairs": 0,
+        "author_declared_examples": [],
+        "graph_rule_admits": null,
+        "graph_agrees": false,
+        "bridge_objects": 0,
+        "bridge_consumers": 0,
+        "standards_observed": [
+          "12-24 UNC (5.49 mm, 24 TPI) / M5",
+          "M5 (5.3 mm clearance, 8.1 mm AF nut)",
+          "M5 screw through the arm into an M5 T-nut in the rear (E) beam's top slot, at the slot station 10 from its end; E's end e_end inboard of the C centre, its top face flush with the C's",
+          "M5 screw through the back wall into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in D's back slot, 10 from D's end; framed on D's back face",
+          "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
+          "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
+          "M5 screw through z-belt-clamp into a Ø4.2 pilot (the hole MISUMI taps M5); framed on the backer's face the clamp bears on",
+          "M5/M6",
+          "a row of blind tapped holes in the side edge; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm, M6 at 5 mm, M10 at 8.5 mm",
+          "bar load cell, one hole or two in line; M5 screw joint at a 5.5 mm hole",
+          "clearance holes in one row; M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm",
+          "four tapped holes in the top of the rear member; M8 screw joint at a 6.8 mm tap drill, M6 at 5 mm, M5 at 4.2 mm, M10 at 8.5 mm",
+          "four tapped holes through the base, two rows along the shaft; M5 screw joint at a 4.2 mm tap drill, M6 at 5 mm, M8 at 6.8 mm",
+          "two bolts in a line along the finger; M5 screw joint at a 5.5 mm hole",
+          "two bolts in a line; M8 screw joint at an 8.5 mm hole, M5 at 5.5 mm",
+          "two clearance holes at bolt_r from the pin axis, 60° to either side of the frame's x axis; M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm",
+          "two clearance holes at keeper_bolt_r from the lock hole, 60° to either side of the frame's x axis, which points to the hinge pin; none when keeper_bolt_d is 0. M5 screw joint at a 5.5 mm hole, M6 at 6.5 mm",
+          "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
+          "two tapped holes in the top of the ledge; M6 screw joint at a 5 mm tap drill, M5 at 4.2 mm, M8 at 6.8 mm"
+        ]
+      },
+      "falsification_handles": {
+        "role_a_parameters": [
+          "arm_bolt_span",
+          "arm_gap",
+          "arm_hole_d",
+          "arm_len",
+          "arm_mount",
+          "arm_mount_drop",
+          "arm_t",
+          "arm_thick",
+          "bar_h",
+          "bar_margin",
+          "base_depth",
+          "base_t"
+        ],
+        "role_b_parameters": [
+          "clearance",
+          "engage_turns",
+          "rod_len",
+          "thread_size",
+          "thread_std"
+        ]
+      },
+      "examples": [
+        {
+          "a": "ab-drive",
+          "a_interface": "ab_drive_c_mount",
+          "a_standard": "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
+          "b": "drum-hardware",
+          "b_interface": "tension_rod_thread",
+          "b_standard": "12-24 UNC (5.49 mm, 24 TPI) / M5",
+          "author_declared": false,
+          "already_in_graph": false
+        },
+        {
+          "a": "ab-drive",
+          "a_interface": "ab_drive_c_mount",
+          "a_standard": "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
+          "b": "thumb-screw",
+          "b_interface": "iso_metric_thread",
+          "b_standard": "M5/M6",
+          "author_declared": false,
+          "already_in_graph": false
+        },
+        {
+          "a": "ab-front-idler",
+          "a_interface": "front_idler_top_mount",
+          "a_standard": "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
+          "b": "drum-hardware",
+          "b_interface": "tension_rod_thread",
+          "b_standard": "12-24 UNC (5.49 mm, 24 TPI) / M5",
+          "author_declared": false,
+          "already_in_graph": false
+        },
+        {
+          "a": "ab-front-idler",
+          "a_interface": "front_idler_top_mount",
+          "a_standard": "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
+          "b": "thumb-screw",
+          "b_interface": "iso_metric_thread",
+          "b_standard": "M5/M6",
+          "author_declared": false,
+          "already_in_graph": false
+        },
+        {
+          "a": "gripper-finger",
+          "a_interface": "jaw_mount",
+          "a_standard": "two bolts in a line along the finger; M5 screw joint at a 5.5 mm hole",
+          "b": "drum-hardware",
+          "b_interface": "tension_rod_thread",
+          "b_standard": "12-24 UNC (5.49 mm, 24 TPI) / M5",
+          "author_declared": false,
+          "already_in_graph": false
+        }
+      ]
+    },
+    {
       "rule_id": "unc-1/4-20:bolt_pattern+rail",
       "claim": "objects declaring standard family 'unc-1/4-20' in role 'bolt_pattern' mate with objects declaring it in role 'rail'",
       "family": "unc-1/4-20",
@@ -7549,126 +7692,6 @@
           "b": "drill-fence",
           "b_interface": "ttrack_mount_rail",
           "b_standard": "3/4in T-track (19.05 mm slot; 1/4-20 stud)",
-          "author_declared": false,
-          "already_in_graph": false
-        }
-      ]
-    },
-    {
-      "rule_id": "iso-m5:bolt_pattern+thread",
-      "claim": "objects declaring standard family 'iso-m5' in role 'bolt_pattern' mate with objects declaring it in role 'thread'",
-      "family": "iso-m5",
-      "role_a": "bolt_pattern",
-      "role_b": "thread",
-      "symmetric": false,
-      "confidence": "speculative",
-      "reason": "co-declaration only: objects share the standard family in roles bolt_pattern<->thread, with no author-declared link and no geometry rule admitting the pairing",
-      "one_sided": false,
-      "members": {
-        "objects_role_a": 10,
-        "objects_role_b": 2,
-        "objects_total": 12,
-        "objects_both_roles": 0
-      },
-      "claimed_pairs": 20,
-      "pairs_already_in_graph": 0,
-      "new_edges": 20,
-      "evidence": {
-        "author_declared_pairs": 0,
-        "author_declared_examples": [],
-        "graph_rule_admits": null,
-        "graph_agrees": false,
-        "bridge_objects": 0,
-        "bridge_consumers": 0,
-        "standards_observed": [
-          "12-24 UNC (5.49 mm, 24 TPI) / M5",
-          "M5 (5.3 mm clearance, 8.1 mm AF nut)",
-          "M5 screw through the arm into an M5 T-nut in the rear (E) beam's top slot, at the slot station 10 from its end; E's end e_end inboard of the C centre, its top face flush with the C's",
-          "M5 screw through the back wall into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in D's back slot, 10 from D's end; framed on D's back face",
-          "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
-          "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
-          "M5 screw through z-belt-clamp into a Ø4.2 pilot (the hole MISUMI taps M5); framed on the backer's face the clamp bears on",
-          "M5/M6",
-          "bar load cell, two holes in line; M5 screw joint at a 5.5 mm hole",
-          "four tapped holes in the top of the rear member; M8 screw joint at a 6.8 mm tap drill, M6 at 5 mm, M5 at 4.2 mm, M10 at 8.5 mm",
-          "four tapped holes through the base, two rows along the shaft; M5 screw joint at a 4.2 mm tap drill, M6 at 5 mm, M8 at 6.8 mm",
-          "two bolts in a line along the finger; M5 screw joint at a 5.5 mm hole",
-          "two bolts in a line; M8 screw joint at an 8.5 mm hole, M5 at 5.5 mm",
-          "two tapped holes in the front face; M8 screw joint at a 6.8 mm tap drill, M5 at 4.2 mm",
-          "two tapped holes in the top of the ledge; M6 screw joint at a 5 mm tap drill, M5 at 4.2 mm, M8 at 6.8 mm"
-        ]
-      },
-      "falsification_handles": {
-        "role_a_parameters": [
-          "arm_bolt_span",
-          "arm_hole_d",
-          "arm_len",
-          "arm_mount",
-          "arm_mount_drop",
-          "arm_thick",
-          "bar_h",
-          "bar_margin",
-          "base_depth",
-          "base_t",
-          "beam_bolt_d",
-          "beam_bolt_span"
-        ],
-        "role_b_parameters": [
-          "clearance",
-          "engage_turns",
-          "rod_len",
-          "thread_size",
-          "thread_std"
-        ]
-      },
-      "examples": [
-        {
-          "a": "ab-drive",
-          "a_interface": "ab_drive_c_mount",
-          "a_standard": "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
-          "b": "drum-hardware",
-          "b_interface": "tension_rod_thread",
-          "b_standard": "12-24 UNC (5.49 mm, 24 TPI) / M5",
-          "author_declared": false,
-          "already_in_graph": false
-        },
-        {
-          "a": "ab-drive",
-          "a_interface": "ab_drive_c_mount",
-          "a_standard": "M5 screw through the base into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its rear end",
-          "b": "thumb-screw",
-          "b_interface": "iso_metric_thread",
-          "b_standard": "M5/M6",
-          "author_declared": false,
-          "already_in_graph": false
-        },
-        {
-          "a": "ab-front-idler",
-          "a_interface": "front_idler_top_mount",
-          "a_standard": "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
-          "b": "drum-hardware",
-          "b_interface": "tension_rod_thread",
-          "b_standard": "12-24 UNC (5.49 mm, 24 TPI) / M5",
-          "author_declared": false,
-          "already_in_graph": false
-        },
-        {
-          "a": "ab-front-idler",
-          "a_interface": "front_idler_top_mount",
-          "a_standard": "M5 screw through the block into an M5 post-assembly T-nut (MISUMI HNTAP5-5) in the C's top slot, at the slot station 10 from its front end; framed on the C's top face",
-          "b": "thumb-screw",
-          "b_interface": "iso_metric_thread",
-          "b_standard": "M5/M6",
-          "author_declared": false,
-          "already_in_graph": false
-        },
-        {
-          "a": "gripper-finger",
-          "a_interface": "jaw_mount",
-          "a_standard": "two bolts in a line along the finger; M5 screw joint at a 5.5 mm hole",
-          "b": "drum-hardware",
-          "b_interface": "tension_rod_thread",
-          "b_standard": "12-24 UNC (5.49 mm, 24 TPI) / M5",
           "author_declared": false,
           "already_in_graph": false
         }
@@ -7782,6 +7805,125 @@
       ]
     },
     {
+      "rule_id": "iso-m3:bolt_pattern+socket",
+      "claim": "objects declaring standard family 'iso-m3' in role 'bolt_pattern' mate with objects declaring it in role 'socket'",
+      "family": "iso-m3",
+      "role_a": "bolt_pattern",
+      "role_b": "socket",
+      "symmetric": false,
+      "confidence": "speculative",
+      "reason": "co-declaration only: objects share the standard family in roles bolt_pattern<->socket, with no author-declared link and no geometry rule admitting the pairing",
+      "one_sided": false,
+      "members": {
+        "objects_role_a": 11,
+        "objects_role_b": 2,
+        "objects_total": 12,
+        "objects_both_roles": 1
+      },
+      "claimed_pairs": 21,
+      "pairs_already_in_graph": 11,
+      "new_edges": 10,
+      "evidence": {
+        "author_declared_pairs": 0,
+        "author_declared_examples": [],
+        "graph_rule_admits": null,
+        "graph_agrees": true,
+        "bridge_objects": 0,
+        "bridge_consumers": 0,
+        "standards_observed": [
+          "4 × M3 heat-set inserts on a 20 mm square (the MGN12H's pattern, HIWIN); the plate's front face, framed at the pattern's centre",
+          "4 × M3 on a 20 mm square (HIWIN MGN12H B 20 × C 20); the proxy's back face, framed at the pattern's centre; M3 screws through the proxy into the carriage's threads",
+          "Flight-controller stack 30.5x30.5 M3 / 20x20 M3 / 20x20 M2",
+          "HIWIN MGN12H top: 4 × M3 on 20 × 20; the plate's back face, M3x8 SHCS through it into the block",
+          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along), M3x3 threads; the joint's underside, M3x8 screws through it",
+          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along); the plate's face, M3 screws through it",
+          "ISO 261 M3",
+          "ISO 261 M3/M4/M5",
+          "ISO 4026 M3 set screw",
+          "ISO 7045 M3",
+          "ISO metric (M2/M2.5/M3)",
+          "M3-M8 insert",
+          "one row of clearance holes; M3 screw joint at a 3.4 mm hole, M5 at 5.5 mm, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm",
+          "rectangle of four clearance holes; M3 screw joint at a 3.4 mm hole, M5 at 5.5 mm, M6 at 6.5 mm, M8 at 8.5 mm, M10 at 10.5 mm; a nut or a rivet nut under the panel takes the screw"
+        ]
+      },
+      "falsification_handles": {
+        "role_a_parameters": [
+          "bolt_size",
+          "bolt_spacing",
+          "dev_a_d",
+          "dev_a_px",
+          "dev_a_py",
+          "dev_a_x",
+          "dev_a_y",
+          "dev_b_d",
+          "dev_b_px",
+          "dev_b_py",
+          "dev_b_x",
+          "dev_b_y"
+        ],
+        "role_b_parameters": [
+          "insert_size",
+          "melt_fit",
+          "screw_size",
+          "standoff_h",
+          "wall"
+        ]
+      },
+      "examples": [
+        {
+          "a": "din-rail-clip",
+          "a_interface": "device_bolt_pattern",
+          "a_standard": "ISO 261 M3/M4/M5",
+          "b": "insert-jig",
+          "b_interface": "insert_boss_socket",
+          "b_standard": "M3-M8 insert",
+          "author_declared": false,
+          "already_in_graph": false
+        },
+        {
+          "a": "din-rail-clip",
+          "a_interface": "device_bolt_pattern",
+          "a_standard": "ISO 261 M3/M4/M5",
+          "b": "pcb-standoff",
+          "b_interface": "standoff_bore",
+          "b_standard": "ISO metric (M2/M2.5/M3)",
+          "author_declared": false,
+          "already_in_graph": true
+        },
+        {
+          "a": "enclosure-vent",
+          "a_interface": "corner_screw_mount",
+          "a_standard": "ISO 7045 M3",
+          "b": "insert-jig",
+          "b_interface": "insert_boss_socket",
+          "b_standard": "M3-M8 insert",
+          "author_declared": false,
+          "already_in_graph": false
+        },
+        {
+          "a": "enclosure-vent",
+          "a_interface": "corner_screw_mount",
+          "a_standard": "ISO 7045 M3",
+          "b": "pcb-standoff",
+          "b_interface": "standoff_bore",
+          "b_standard": "ISO metric (M2/M2.5/M3)",
+          "author_declared": false,
+          "already_in_graph": true
+        },
+        {
+          "a": "ferro-handle",
+          "a_interface": "grub_lock",
+          "a_standard": "ISO 4026 M3 set screw",
+          "b": "insert-jig",
+          "b_interface": "insert_boss_socket",
+          "b_standard": "M3-M8 insert",
+          "author_declared": false,
+          "already_in_graph": false
+        }
+      ]
+    },
+    {
       "rule_id": "unc-1/4-20:rail+thread",
       "claim": "objects declaring standard family 'unc-1/4-20' in role 'rail' mate with objects declaring it in role 'thread'",
       "family": "unc-1/4-20",
@@ -7881,121 +8023,6 @@
           "b": "spigot-adapter",
           "b_interface": "unc_screw_thread",
           "b_standard": "ASME B1.1 1/4-20 & 3/8-16 UNC",
-          "author_declared": false,
-          "already_in_graph": false
-        }
-      ]
-    },
-    {
-      "rule_id": "iso-m3:bolt_pattern+socket",
-      "claim": "objects declaring standard family 'iso-m3' in role 'bolt_pattern' mate with objects declaring it in role 'socket'",
-      "family": "iso-m3",
-      "role_a": "bolt_pattern",
-      "role_b": "socket",
-      "symmetric": false,
-      "confidence": "speculative",
-      "reason": "co-declaration only: objects share the standard family in roles bolt_pattern<->socket, with no author-declared link and no geometry rule admitting the pairing",
-      "one_sided": false,
-      "members": {
-        "objects_role_a": 10,
-        "objects_role_b": 2,
-        "objects_total": 11,
-        "objects_both_roles": 1
-      },
-      "claimed_pairs": 19,
-      "pairs_already_in_graph": 10,
-      "new_edges": 9,
-      "evidence": {
-        "author_declared_pairs": 0,
-        "author_declared_examples": [],
-        "graph_rule_admits": null,
-        "graph_agrees": true,
-        "bridge_objects": 0,
-        "bridge_consumers": 0,
-        "standards_observed": [
-          "4 × M3 heat-set inserts on a 20 mm square (the MGN12H's pattern, HIWIN); the plate's front face, framed at the pattern's centre",
-          "4 × M3 on a 20 mm square (HIWIN MGN12H B 20 × C 20); the proxy's back face, framed at the pattern's centre; M3 screws through the proxy into the carriage's threads",
-          "Flight-controller stack 30.5x30.5 M3 / 20x20 M3 / 20x20 M2",
-          "HIWIN MGN12H top: 4 × M3 on 20 × 20; the plate's back face, M3x8 SHCS through it into the block",
-          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along), M3x3 threads; the joint's underside, M3x8 screws through it",
-          "HIWIN MGN9H top: 4 × M3 on 15 (across) × 16 (along); the plate's face, M3 screws through it",
-          "ISO 261 M3",
-          "ISO 261 M3/M4/M5",
-          "ISO 4026 M3 set screw",
-          "ISO 7045 M3",
-          "ISO metric (M2/M2.5/M3)",
-          "M3-M8 insert"
-        ]
-      },
-      "falsification_handles": {
-        "role_a_parameters": [
-          "bolt_size",
-          "bolt_spacing",
-          "grub_d",
-          "m3_d",
-          "mirrored",
-          "plate_t",
-          "screw_d",
-          "stack_pattern",
-          "standoff_h",
-          "toolhead_y"
-        ],
-        "role_b_parameters": [
-          "insert_size",
-          "melt_fit",
-          "screw_size",
-          "standoff_h",
-          "wall"
-        ]
-      },
-      "examples": [
-        {
-          "a": "din-rail-clip",
-          "a_interface": "device_bolt_pattern",
-          "a_standard": "ISO 261 M3/M4/M5",
-          "b": "insert-jig",
-          "b_interface": "insert_boss_socket",
-          "b_standard": "M3-M8 insert",
-          "author_declared": false,
-          "already_in_graph": false
-        },
-        {
-          "a": "din-rail-clip",
-          "a_interface": "device_bolt_pattern",
-          "a_standard": "ISO 261 M3/M4/M5",
-          "b": "pcb-standoff",
-          "b_interface": "standoff_bore",
-          "b_standard": "ISO metric (M2/M2.5/M3)",
-          "author_declared": false,
-          "already_in_graph": true
-        },
-        {
-          "a": "enclosure-vent",
-          "a_interface": "corner_screw_mount",
-          "a_standard": "ISO 7045 M3",
-          "b": "insert-jig",
-          "b_interface": "insert_boss_socket",
-          "b_standard": "M3-M8 insert",
-          "author_declared": false,
-          "already_in_graph": false
-        },
-        {
-          "a": "enclosure-vent",
-          "a_interface": "corner_screw_mount",
-          "a_standard": "ISO 7045 M3",
-          "b": "pcb-standoff",
-          "b_interface": "standoff_bore",
-          "b_standard": "ISO metric (M2/M2.5/M3)",
-          "author_declared": false,
-          "already_in_graph": true
-        },
-        {
-          "a": "ferro-handle",
-          "a_interface": "grub_lock",
-          "a_standard": "ISO 4026 M3 set screw",
-          "b": "insert-jig",
-          "b_interface": "insert_boss_socket",
-          "b_standard": "M3-M8 insert",
           "author_declared": false,
           "already_in_graph": false
         }

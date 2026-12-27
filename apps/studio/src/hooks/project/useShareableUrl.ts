@@ -5,7 +5,7 @@ import { buildHash } from '../system/useHashNavigation'
  * Encode parameter state into a compact URL-safe string.
  * Format: base64url-encoded JSON of non-default params.
  */
-function encodeParams(params: Record<string, unknown>, defaultParams: Record<string, unknown>): string | null {
+export function encodeParams(params: Record<string, unknown>, defaultParams: Record<string, unknown>): string | null {
   const diff: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(params)) {
     const def = defaultParams[key]

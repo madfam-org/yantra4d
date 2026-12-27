@@ -1,0 +1,83 @@
+{
+  "slug": "nesting-vessel",
+  "pin": "de46e171a0055a668219439850c7eaa035a2f288",
+  "license": "CERN-OHL-W-2.0",
+  "source": "387ea029787964ddc2d04527c18b88976fe70c10510e9ab12a6230f8246702b2",
+  "figures": [
+    {
+      "id": "mouse",
+      "palette": [
+        "#a49c94",
+        "#302c32",
+        "#e39893",
+        "#fff6e5"
+      ],
+      "diameter": 32,
+      "clearance": 0.3,
+      "glb": "3a0f2a24b5de734ca2daef70e4816945711a649f007249ae50129743aa0a1721",
+      "svg": "ea059397c611a8a810e1e0b157d35beb23fadda2c484bf213448e7ab0c3a371b",
+      "webp": "91aa296c87cf2b79a0c0077b54ec35adcea39838c42463fc1759209660b8204a",
+      "entry": "6194d57e14d943d6ee14a19a32ad29cd9598a5cd197bfd259ce29d71947725d0"
+    },
+    {
+      "id": "fox",
+      "palette": [
+        "#d96329",
+        "#191918",
+        "#fffcf4",
+        "#84331f"
+      ],
+      "diameter": 44,
+      "clearance": 0.3,
+      "glb": "ee8ae7be528c4220742dd26fd7254bca7ce703bd70fef4478893fe8f9e839517",
+      "svg": "c067f003a5261d28912f02adb4d93b203c0805e8ecf58912ecc7dfea6ec6ee15",
+      "webp": "4eba07644b2f0840a4799787df85e69f5158517bf2beb0303ded4bfbc9ab2e0d",
+      "entry": "5cb859bd7c65a6f4a8fe01640222801e65bc318d36f262493f896d9717b209a6"
+    },
+    {
+      "id": "jaguar",
+      "palette": [
+        "#e9a23b",
+        "#191918",
+        "#a14b1d",
+        "#fffcf4"
+      ],
+      "diameter": 56,
+      "clearance": 0.3,
+      "glb": "e73d2fea7cb8f8139d99cb262f14e7ea178b19b96a324440e02fa16ebb2189ba",
+      "svg": "0e402d7065d66d03970431d8f8d11bd27027ea05e8ddb25bd1b73034d80cf574",
+      "webp": "3938f4df6f553135517054be75d43168638726b80ce91aa81837e39d7e6aa9be",
+      "entry": "bd525f7ded35065259fcb260a8787149abbddd9d20afcdded6ef61e88bd071d0"
+    },
+    {
+      "id": "zebra",
+      "palette": [
+        "#fcf7ea",
+        "#191918",
+        "#e3cca0",
+        "#b28236"
+      ],
+      "diameter": 68,
+      "clearance": 0.3,
+      "glb": "b8ba2dfdd7cc7825960cc5dba74e974934f3a016afc8d4f8c7e2741a4eed4c55",
+      "svg": "9dc65765f0738af05bf34c731693570aa30d015f0caf119095a0b1f67e9e7bfa",
+      "webp": "b444656bb75d4c5d529d871b8dbe916c39c07d682f36ff28ba62d3f484608867",
+      "entry": "8fea787491269b12541818be9357b109fe1780d566587cd841ab9675c8dfb58d"
+    },
+    {
+      "id": "elephant",
+      "palette": [
+        "#fffcf4",
+        "#b6a891",
+        "#ae7c32",
+        "#191918"
+      ],
+      "diameter": 80,
+      "clearance": 0.3,
+      "glb": "de9d49d6d88dcfc504f82abd9ce59e4a24a9dd32d86e1b6ac9ff8848e0f0b63f",
+      "svg": "0c15ec1a6d58904eb273ccd44fb79160e67d8a315c70eaf6c6d2b1c6efecec7c",
+      "webp": "df171e504036ac9d9bccc702623171a07cdb392daa18eddfd0b88288aea90741",
+      "entry": "70e0cbc0f89bcbb6cc6f9d9f1fc6d4c3984ac4367ef61fcc7cbe4426a7445f7c"
+    }
+  ]
+}

@@ -165,3 +165,6 @@ Tests cover full-pin mismatch, dirty source, typed preset parameters, mode/part
 coverage, missing/stale artifacts, source/runtime/parameter changes, and a real GLB
 round-trip proving 100 mm→0.1 m, Z→Y and part-name preservation. Native smoke renders
 remain separate evidence from the synthetic-producer orchestration tests.
+
+For a Studio consumer of the original model, plate image and paint elevation,
+see the [nesting-set workflow](nesting-set.md).

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Controls from '../controls/Controls'
 import ExportPanel from '../export/ExportPanel'
 import BomPanel from '../bom/BomPanel'
@@ -285,6 +286,16 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
 
       <div className="flex-1 overflow-y-auto scrollbar-thin px-4 pb-6 min-h-0">
         <TabsContent value="config" className="m-0 space-y-5 animate-in fade-in-50 duration-300">
+          {worksWithSlug === 'fold-flat-panel' && (
+            <Button asChild className="w-full min-h-11" variant="outline">
+              <Link to="/projects?set=nesting-vessel&plates=a1">{t('nest.kit')}</Link>
+            </Button>
+          )}
+          {worksWithSlug === 'nesting-vessel' && (
+            <Button asChild className="w-full min-h-11" variant="outline">
+              <Link to="/projects?set=nesting-vessel">{t('nest.title')}</Link>
+            </Button>
+          )}
           <div className="pb-4">
             <Controls
               params={params}

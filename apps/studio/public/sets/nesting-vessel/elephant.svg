@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 0 100 150" width="600" height="900" role="img">
+  <title>White elephant · 80 × 120 mm</title>
+  <desc>Front paint study for the original nesting vessel. The joint lies 41% above the foot.</desc>
+  <g transform="translate(0 150) scale(1 -1)" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M37 0L43.25 8.25L47.25 18L49.35 30L50 45L50 76.5L48.25 84L44.5 91.5L40.75 98.25L40 101.25L40.5 105L41.5 111.75L41.75 117.75L41 124.5L39.5 130.5L36.25 136.5L31.25 142.5L24.5 150L-24.5 150L-31.25 142.5L-36.25 136.5L-39.5 130.5L-41 124.5L-41.75 117.75L-41.5 111.75L-40.5 105L-40 101.25L-40.75 98.25L-44.5 91.5L-48.25 84L-50 76.5L-50 45L-49.35 30L-47.25 18L-43.25 8.25L-37 0Z" fill="#fffcf4"/>
+    <defs><clipPath id="outline"><path d="M37 0L43.25 8.25L47.25 18L49.35 30L50 45L50 76.5L48.25 84L44.5 91.5L40.75 98.25L40 101.25L40.5 105L41.5 111.75L41.75 117.75L41 124.5L39.5 130.5L36.25 136.5L31.25 142.5L24.5 150L-24.5 150L-31.25 142.5L-36.25 136.5L-39.5 130.5L-41 124.5L-41.75 117.75L-41.5 111.75L-40.5 105L-40 101.25L-40.75 98.25L-44.5 91.5L-48.25 84L-50 76.5L-50 45L-49.35 30L-47.25 18L-43.25 8.25L-37 0Z"/></clipPath></defs>
+    <g clip-path="url(#outline)">
+    <g transform="scale(-1 1)">
+      <path d="M14 120C20 139 44 136 43 117C45 101 34 88 27 86C21 84 17 97 14 120Z" fill="#b6a891" stroke="#ae7c32" stroke-width="0.8"/>
+      <path d="M22 99C20 107 24 114 21 121" fill="none" stroke="#ae7c32" stroke-width="0.65"/>
+      <path d="M25 97C24 107 28 114 26 121" fill="none" stroke="#ae7c32" stroke-width="0.65"/>
+      <path d="M28 95C28 107 32 114 31 121" fill="none" stroke="#ae7c32" stroke-width="0.65"/>
+      <path d="M24 14C28 14 36 16 40 23" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M24 24C28 24 36 26 40 33" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M24 34C28 34 36 36 40 43" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M24 44C28 44 36 46 40 53" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M20 76C24 73 35 75 40 81" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M20 81C24 78 35 80 40 86" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+    </g>
+      <path d="M14 120C20 139 44 136 43 117C45 101 34 88 27 86C21 84 17 97 14 120Z" fill="#b6a891" stroke="#ae7c32" stroke-width="0.8"/>
+      <path d="M22 99C20 107 24 114 21 121" fill="none" stroke="#ae7c32" stroke-width="0.65"/>
+      <path d="M25 97C24 107 28 114 26 121" fill="none" stroke="#ae7c32" stroke-width="0.65"/>
+      <path d="M28 95C28 107 32 114 31 121" fill="none" stroke="#ae7c32" stroke-width="0.65"/>
+      <path d="M24 14C28 14 36 16 40 23" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M24 24C28 24 36 26 40 33" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M24 34C28 34 36 36 40 43" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M24 44C28 44 36 46 40 53" fill="none" stroke="#b6a891" stroke-width="0.7"/>
+      <path d="M20 76C24 73 35 75 40 81" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M20 81C24 78 35 80 40 86" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <ellipse cx="0" cy="113" rx="23" ry="22" fill="#fffcf4"/>
+      <ellipse cx="-12" cy="112" rx="2.05" ry="2.05" fill="#191918"/>
+      <ellipse cx="-12.615" cy="112.615" rx="0.533" ry="0.533" fill="#fffcf4"/>
+      <path d="M-10 100C-12 93 -16 90 -20 91" fill="none" stroke="#ae7c32" stroke-width="1.65"/>
+      <ellipse cx="12" cy="112" rx="2.05" ry="2.05" fill="#191918"/>
+      <ellipse cx="11.385" cy="112.615" rx="0.533" ry="0.533" fill="#fffcf4"/>
+      <path d="M10 100C12 93 16 90 20 91" fill="none" stroke="#ae7c32" stroke-width="1.65"/>
+      <path d="M-7 104C-6 92 -8 73 10 73C20 73 23 82 21 86L16 85C16 79 7 78 7 88L7 104" fill="#fffcf4" stroke="#ae7c32" stroke-width="1.1"/>
+      <path d="M-3 100L3 99" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M-3 96L3 95" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M-3 92L3 91" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M-3 88L3 87" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M-3 84L3 83" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M-8 129C0 126 5 128 8 129" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M-7 126C0 123 5 125 7 126" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M-6 123C0 120 5 122 6 123" fill="none" stroke="#b6a891" stroke-width="0.65"/>
+      <path d="M0 49L12.6 31L0 13L-12.6 31Z" fill="none" stroke="#ae7c32" stroke-width="0.95"/>
+      <path d="M0 45L9.8 31L0 17L-9.8 31Z" fill="none" stroke="#ae7c32" stroke-width="0.95"/>
+      <path d="M0 41L7 31L0 21L-7 31Z" fill="none" stroke="#ae7c32" stroke-width="0.95"/>
+      <path d="M0 37L4.2 31L0 25L-4.2 31Z" fill="none" stroke="#ae7c32" stroke-width="0.95"/>
+      <ellipse cx="0" cy="31" rx="2.3" ry="2.3" fill="#ae7c32"/>
+      <rect x="-50" y="59" width="100" height="4.6" fill="#ae7c32"/>
+      <path d="M-50 61.5L50 61.5" fill="none" stroke="#191918" stroke-width="0.75"/>
+      <ellipse cx="-40" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="-30" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="-20" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="-10" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="0" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="10" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="20" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="30" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <ellipse cx="40" cy="60.1" rx="0.56" ry="0.56" fill="#fffcf4"/>
+      <path d="M37 0L43.25 8.25L47.25 18L49.35 30L50 45L50 76.5L48.25 84L44.5 91.5L40.75 98.25L40 101.25L40.5 105L41.5 111.75L41.75 117.75L41 124.5L39.5 130.5L36.25 136.5L31.25 142.5L24.5 150L-24.5 150L-31.25 142.5L-36.25 136.5L-39.5 130.5L-41 124.5L-41.75 117.75L-41.5 111.75L-40.5 105L-40 101.25L-40.75 98.25L-44.5 91.5L-48.25 84L-50 76.5L-50 45L-49.35 30L-47.25 18L-43.25 8.25L-37 0Z" fill="none" stroke="#191918" stroke-width="1.25"/>
+    </g>
+  </g>
+</svg>

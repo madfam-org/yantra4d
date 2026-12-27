@@ -60,7 +60,9 @@ def flex_samples(mesh, tracks):
 
     pieces = []
     rest = mesh.copy()
-    for x in np.linspace(-3, 3, 13)[1:-1]:
+    # Include the outer transitions so the underside of each bonding
+    # land stays flat all the way to the start of the arc.
+    for x in np.linspace(-3, 3, 13):
         pieces.append(rest.slice_plane([x, 0, 0], [-1, 0, 0]))
         rest = rest.slice_plane([x, 0, 0], [1, 0, 0])
     result = trimesh.util.concatenate(pieces+[rest])

@@ -117,7 +117,10 @@ class Recipe:
         for i, (d, x) in enumerate(zip(DIAMETERS, CENTRES), 1):
             floor = 81.6 - d
             h = 80 - d
-            self.add("deck", f"D{i}", (d+(8 if h else 6), 132, .8), (x, floor-.4, 0), 2, stock="ivory")
+            # D5 sits directly on the liner. Leave 5 mm to both wall
+            # returns so its edges stay off the bent ends of B4 and B5.
+            w, length = (d+8, 132) if h else (d+2, 130)
+            self.add("deck", f"D{i}", (w, length, .8), (x, floor-.4, 0), 2, stock="ivory")
             for sign in (-1, 1):
                 if h:
                     # The feet tuck under the shelf. The last shelf sits on the liner.
@@ -128,7 +131,7 @@ class Recipe:
                              stock="ivory", rotation=(-90, 0, 90))
                     self.joint("deck", "F5", 98, (spot+sign*.4, floor-.8, 0), 2,
                                rotation=(0, 0, 180) if sign > 0 else (180, 0, 0))
-                self.add("deck", f"E{i}", (d+6, 8, .8),
+                self.add("deck", f"E{i}", (min(d+6, w), 8, .8),
                          (x, floor+4, sign*(.75*d+3.4)), 3, stock="ivory", rotation=(90, 0, 0))
             self.add("sling", f"S{i}", (68+i*32, 12, .6), (x, floor+.3, 0), 4, stock="flex")
 
@@ -177,6 +180,31 @@ def session(leaf):
     return leaf.stock
 
 
+DECORATED = {"L1", "C2", "C3", "C4", "C5"}
+TOWER = 60
+
+
+def spare_corner(items, design):
+    """Reserve one square beside the print for a possible prime tower.
+
+    Return None for single-colour stock, [] if the extra space would be
+    lost, or the square centre in the same bed coordinates as the leaves.
+    """
+    if not any(i["part"] in DECORATED or design.leaves[i["part"]].detail.startswith("cue_") for i in items):
+        return None
+    for sx in (1, -1):
+        for sy in (1, -1):
+            limit = WINDOW/2 - TOWER - GUTTER
+            for item in items:
+                part = design.leaves[item["part"]]
+                w, h = (part.length, part.width) if item["rotate"] else (part.width, part.length)
+                if sx*(item["x"]-BED/2)+w/2 > limit and sy*(item["y"]-BED/2)+h/2 > limit:
+                    break
+            else:
+                return [BED/2 + direction*(WINDOW-TOWER)/2 for direction in (sx, sy)]
+    return []
+
+
 def plan_plates(design):
     groups = {}
     for item in design.uses:
@@ -192,6 +220,9 @@ def plan_plates(design):
                     for rotated in (False, True):
                         a, b = (leaf.length, leaf.width) if rotated else (leaf.width, leaf.length)
                         if a <= w+1e-6 and b <= h+1e-6:
+                            candidate = dict(part=leaf.id, x=x+a/2, y=z+b/2, rotate=rotated)
+                            if spare_corner(plate["items"] + [candidate], design) == []:
+                                continue
                             choices.append((w*h-a*b, min(w-a, h-b), index, slot, rotated, a, b))
             if choices:
                 _, _, index, slot, rotated, a, b = min(choices)
@@ -222,11 +253,18 @@ def plan_plates(design):
 
                 low = min(i[axis] - span(i)/2 for i in items)
                 high = max(i[axis] + span(i)/2 for i in items)
-                for item in items:
-                    item[axis] = round(item[axis] + (BED - low - high)/2, 3)
+                shifted = [{**i, axis: round(i[axis] + (BED-low-high)/2, 3)} for i in items]
+                if spare_corner(shifted, design) != []:
+                    items = shifted
             materials = {PALETTE[c][0] for c in colors}
             if len(materials) != 1 or len(colors) > 4:
                 raise ValueError(f"split incompatible print session {group}")
-            plates.append(dict(id=f"{len(plates)+1:02d}-{group}", colors=colors,
-                               material=materials.pop(), items=items))
+            output = dict(id=f"{len(plates)+1:02d}-{group}", colors=colors,
+                          material=materials.pop(), items=items)
+            corner = spare_corner(items, design)
+            if corner is not None:
+                if not corner:
+                    raise ValueError(f"no room for an accent on {group}")
+                output["reserve"] = [*corner, TOWER]
+            plates.append(output)
     return plates

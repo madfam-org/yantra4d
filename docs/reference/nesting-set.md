@@ -75,9 +75,24 @@ The STL button exports the selected print bodies at the selected gap in
 millimetres, Z up. It reads the original GLBs and applies the inverse factory
 coordinate transform. Moving the camera, opening the doll, applying a front
 study or using the section view never alters the body. An STL stores no colour.
-Print one animal at a time. Each front study has four swatches including the
-ground. Use the study when painting by hand or assigning surface colours in a
-slicer. Leave the entire mating surface uncoated.
+
+**Colour 3MF** writes the same selected base, cap or pair on the A1 bed.
+It applies the four swatches from the source elevation to the exterior.
+Slot 1 is the solid ground and slots 2–4 are accents. Read the swatches
+from left to right or check the file description. The file carries paint
+assignments only. Load four matching PLA slots in your own slicer profile. The back, lap and
+inside retain the ground. Keep the ring trials plain. One animal per session
+allows each one its own palette.
+
+The export stores [Bambu surface attributes](https://github.com/bambulab/BambuStudio/blob/master/src/libslic3r/Format/bbs_3mf.cpp)
+using the [facet subdivision convention](https://github.com/bambulab/BambuStudio/blob/master/src/libslic3r/TriangleSelector.cpp).
+Subdivision only classifies the colour within the original triangle. It
+leaves the vertex table, face count, orientation and joint dimensions intact.
+A generic 3MF reader may show the plain part. Select the actual printer and
+filaments yourself. Compare the slot order against the swatches, check both
+halves on the first layer, then inspect the sliced markings and purge volume.
+Use the SVG for hand finishing if narrow strokes disappear. Leave the
+mating surfaces uncoated.
 
 Choose the case from the set header or open
 `/projects?set=nesting-vessel&plates=a1`. The numbered plan shows each

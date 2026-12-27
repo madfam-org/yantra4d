@@ -24,7 +24,7 @@ function DollSet() {
   const [part, setPart] = useState<Part>('both')
   const [gap, setGap] = useState(30)
   const rings = view === 'plate' && part === 'rings'
-  const [saving, setSaving] = useState<'idle' | 'busy' | 'error'>('idle')
+  const [saving, setSaving] = useState<'idle' | 'stl' | 'paint' | 'error'>('idle')
   const [painted, setPainted] = useState(true)
   const [fraction, setFraction] = useState(0.35)
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading')
@@ -35,11 +35,12 @@ function DollSet() {
   const name = (id: string) => t('nest.' + id)
   const d = current.diameter
   const lift = Math.round(d * fraction * 10) / 10
-  async function download() {
-    setSaving('busy')
+  const busy = saving === 'stl' || saving === 'paint'
+  async function download(format: 'stl' | 'paint') {
+    setSaving(format)
     try {
       const { downloadPlate } = await import('./download')
-      await downloadPlate(current, part, gap)
+      await downloadPlate(current, part, gap, format === 'paint')
       setSaving('idle')
     } catch {
       setSaving('error')
@@ -181,10 +182,16 @@ function DollSet() {
             <Button asChild className="min-h-11 h-auto whitespace-normal">
               <Link to={preset(current, gap, rings)}><SlidersHorizontal aria-hidden />{t(rings ? 'nest.configure_rings' : 'nest.configure')}</Link>
             </Button>
-            {view === 'plate' && <Button variant="outline" className="min-h-11 h-auto whitespace-normal"
-              disabled={saving === 'busy'} onClick={download} data-action="save-stl">
-              <Download aria-hidden />{saving === 'busy' ? t('ui.loading') : t('nest.stl') + ' · ' + name(part)}
-            </Button>}
+            {view === 'plate' && <div className="flex gap-2 flex-wrap">
+              <Button variant="outline" className="min-h-11 h-auto flex-auto whitespace-normal px-2"
+                disabled={busy} onClick={() => download('stl')} data-action="save-stl">
+                <Download aria-hidden />{saving === 'stl' ? t('ui.loading') : t('nest.stl') + ' · ' + name(part)}
+              </Button>
+              {!rings && <Button variant="outline" className="min-h-11 h-auto flex-auto whitespace-normal px-2"
+                disabled={busy} onClick={() => download('paint')} data-action="save-paint">
+                <Download aria-hidden />{saving === 'paint' ? t('ui.loading') : t('nest.painted_file')}
+              </Button>}
+            </div>}
             {saving === 'error' && <p role="alert">{t('nest.unavailable')}</p>}
             <Button asChild variant="outline" className="min-h-11 h-auto whitespace-normal">
               <a href={asset(current, 'svg')} download={current.id + '-front.svg'}><Download aria-hidden />{t('nest.guide')}</a>

@@ -87,7 +87,7 @@ Recomputed over **693 cartridges** (`docs/commons-catalog.json` `counts.cartridg
 | Cartridges shipping ≥1 preset | 659 | 693 | 95.1% | 303 / 326 = 92.9% | +2.1 pp |
 | Proven configurations (presets) per cartridge | 2121 | 693 | 3.06 | 1021 / 326 = 3.13 | -0.07 |
 | Cartridges declaring ≥1 constraint | 688 | 693 | 99.3% | 287 / 326 = 88.0% | +11.2 pp |
-| Bilingual constraints per cartridge | 2098 | 693 | 3.03 | 555 / 326 = 1.70 | +1.32 |
+| Bilingual constraints per cartridge | 2100 | 693 | 3.03 | 555 / 326 = 1.70 | +1.33 |
 | Cartridges carrying `hyperobject.material_awareness` | 595 | 693 | 85.9% | 310 / 326 = 95.1% | -9.2 pp |
 | …of which declare `tolerance_by_material` | 509 | 693 | 73.4% | 294 / 326 = 90.2% | -16.7 pp |
 | …of which declare `shrinkage_compensation` | 67 | 693 | 9.7% | 30 / 326 = 9.2% | +0.5 pp |
@@ -95,7 +95,7 @@ Recomputed over **693 cartridges** (`docs/commons-catalog.json` `counts.cartridg
 | Cartridges declaring an `animations` block | 41 | 693 | 5.9% | 1 / 326 = 0.3% | +5.6 pp |
 | CDG family keys with ≥1 member in the commons | 114 | 117 | 97.4% | 55 / 61 = 90.2% | +7.3 pp |
 | Cartridges resolving to ≥1 CDG standard family | 235 | 693 | 33.9% | ~98 / 326 = 30.1% | +3.8 pp |
-| Studio strings translated across de/fr/pt/zh | 2936 | 2936 | 100.0% | ~992 / 1308 = 75.8% | +24.2 pp |
+| Studio strings translated across de/fr/pt/zh | 2944 | 2944 | 100.0% | ~992 / 1308 = 75.8% | +24.2 pp |
 | Studio locale files carrying the full key set | 6 | 6 | 100.0% | 6 / 6 = 100.0% | +0.0 pp |
 | Dual-engine cartridges (CadQuery B-Rep + OpenSCAD CSG) | 20 | 693 | 2.9% | — | new in 2026-09 |
 | Cartridges declaring ≥1 CDG interface | 602 | 693 | 86.9% | — | new in 2026-09 |

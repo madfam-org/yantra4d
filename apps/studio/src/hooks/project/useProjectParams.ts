@@ -451,8 +451,10 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     navigate(buildHash(projectSlug, targetMode, preset.id))
   }
 
-  // Debounced auto-generate with cache check
+  // The provider also wraps the catalogue, set viewers and onboarding.
+  // Never render the fallback project or charge a render there.
   useEffect(() => {
+    if (currentView !== 'studio') return
     if (!modes || modes.length === 0) return
     const visibilityParams = manifest.parameters.filter(
       (p: ParamDef) => p.group === 'visibility' && (parameterModes(p) || []).includes(mode)
@@ -480,7 +482,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     return () => clearTimeout(timer)
     // automaticRenderHeld: this timer's handleGenerate knows only the tier limits
     // of the render it was set in, so ask again once they are known.
-  }, [params, mode, getCacheKey, manifest, automaticRenderHeld]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentView, params, mode, getCacheKey, manifest, automaticRenderHeld]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wrapper that clears data when disabling overhang
   const handleSetOverhangEnabled = useCallback((val: boolean) => {

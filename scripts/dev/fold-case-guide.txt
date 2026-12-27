@@ -19,17 +19,24 @@ EN    Print 01 and 02 first. Continue with 03–17 and either 18 (Spanish)
       present. The letters start at 0.60 mm. For contrast, switch from dark
       to gold above layer three, or colour the raised surfaces by hand.
       The files contain geometry only. Assign the filaments in the slicer.
-      Each plate uses one colour except the optional two-colour lettering.
+      Each plate uses one colour except optional two-colour finishes.
+      Lid faces, reveal cards and clues leave one 60 × 60 mm square free
+      for a possible prime tower. The square is empty space. Check the
+      actual tower, brim and exclusions in your slicer before printing.
       Keep the case supported underneath whenever it is loaded.
 
 01    T1 × 2, T2 square, T3 hinge. Trial before making the full case.
       Clean faces down, align the 28 mm edges with 1.2 mm of air between
-      them. Use removable tape on the outside while you work. The recessed
-      channel of T3 faces the panels. Test the bond with the actual stock.
-      Attach one 6 mm land inside. Keep the central 6 mm free of adhesive.
+      them. If T2 measures 1.2 mm thick, use it on edge as a spacer.
+      Apply removable tape on the outside. Take the spacer out.
+      Face the recessed channel of T3 towards the panels. Test the bond.
+      Mark the first land 5.4 to 11.4 mm in from the floor edge. Dry-fit
+      first. Centre the short strip, leaving 3 mm clear at each end.
+      Fix just that land. Keep the middle 6 mm free of adhesive.
       Lift the rigid leaf slowly. Round the web into the inner corner.
       Seat the edge on the floor. Check 90° with T2 beside the hinge,
-      then secure the second land. Respect the adhesive maker's cure time.
+      then secure the other land about 4.2 to 10.2 mm above the floor.
+      Respect the adhesive maker's cure time.
       Remove the temporary tape. Stop for peeling, pinching, whitening or
       loss of square. Flex the bridge only. Never crease a rigid plate.
 
@@ -40,7 +47,9 @@ EN    Print 01 and 02 first. Continue with 03–17 and either 18 (Spanish)
       Tape a 1.2 mm flat gap. Position the 4s at the long edges, the
       5s at the short edges. Repeat the trial fold, long walls first.
       The two 3s fit between the long walls. Check equal diagonals and add
-      the four 6s vertically inside the corners. Once cured, turn over the
+      the four 6s vertically inside the corners. Before bonding, check the
+      inside diagonals at the rim. The base should read about 367.7 mm,
+      the lid 376.9 mm. Recheck both ways. Once cured, turn over the
       lid and centre the pierced L8 over the outside join. The backing
       shows through the five windows. Test a straight lift without force.
       Inside base 340 × 140 × 92. Inside lid 347 × 147 × 32 before hinges.
@@ -89,18 +98,25 @@ ES    Imprime 01 y 02 de prueba, luego 03–17 y solo 18 (español) o 19
       marfil y ocre en placas distintas. Imprime el TPU por separado desde
       el portabobinas externo, fuera del AMS lite. Con capas de 0,20 mm
       comprueba dos capas en la bisagra. Cambia a ocre después de la
-      tercera para las letras, o píntalas a mano.
+      tercera para las letras, o píntalas a mano. Las caras de la tapa,
+      las tarjetas y las pistas reservan 60 × 60 mm para una posible torre.
+      Comprueba las dimensiones reales y los márgenes en el laminador.
 
       Ensaya con T1, T2 y T3. Cara vista abajo. Deja 1,2 mm entre los
-      cantos de 28 mm y sujeta por fuera con cinta provisional. Pega una
-      sola ala por dentro. Deja libres los 6 mm centrales. Levanta la pared,
-      redondea la unión y comprueba 90° antes de fijar la otra ala. No
+      cantos de 28 mm. Si T2 mide 1,2 mm de espesor, úsala de canto como
+      separador. Sujeta por fuera con cinta provisional y retira T2.
+      Centra T3 con el canal hacia las placas y deja 3 mm en cada extremo.
+      Marca la primera ala entre 5,4 y 11,4 mm del borde de la base. Pega
+      solo esa ala. Deja libres los 6 mm centrales. Levanta la pared,
+      redondea la unión y comprueba los 90° con T2. La segunda ala queda
+      entre 4,2 y 10,2 mm por encima de la base. Ajusta antes de pegar. No
       dobles las placas rígidas. Respeta el curado. Detente si se despega.
 
       Une las mitades B1 y L1. Refuerza por dentro con B8 y B9, y L9
       en la tapa. Une las paredes largas con las piezas 7. Levanta primero
       las largas con las bisagras 4 y luego los extremos con las 5.
-      Compara las diagonales antes de fijar las cuatro esquinas 6.
+      Comprueba las diagonales interiores antes de fijar las cuatro
+      esquinas 6. Calcula 367,7 mm en la base y 376,9 mm en la tapa.
       Centra el lomo dorado L8 por fuera. Presenta la tapa sin forzarla.
 
       Desde el interior izquierdo marca 44, 100, 168 y 248 para R1–R4.

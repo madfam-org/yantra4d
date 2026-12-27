@@ -24,6 +24,7 @@ export async function paintMap(figure: Figure) {
   ctx.fillRect(704, 0, 64, 900)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
   return texture
 }
 

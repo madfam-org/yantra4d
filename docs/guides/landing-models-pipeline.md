@@ -175,6 +175,20 @@ when that file exists, else every manifest under `projects/*` with an
 
 Files are addressed relative to the manifest (`/models/<file>` on the site).
 
+The gallery and Studio append `?v=YYYYMMDDhhmmss` to each default mesh URL
+using the manifest’s UTC `generated` timestamp. This lets a browser keep the
+same mesh within one generation and fetch its replacement after a refresh.
+Missing or malformed timestamps leave the original URL alone. The manifest
+can stay cached for an hour. When publishing changed meshes, give the release
+a fresh timestamp. Reserve `--generated` for repeatable local checks.
+
+The gallery also versions its still images at build time. The initial HTML
+and both localized lists append `?v=` and the first 12 hexadecimal digits
+of each file’s SHA-256 digest. Only a changed image gets a new URL. Keep
+the source paths in `src/data/projects.ts` free of query strings. The build
+reads the files under `apps/landing/public/projects/` and fails if one is
+missing.
+
 ### Who reads it
 
 - The landing gallery and 3D carousel, same-origin

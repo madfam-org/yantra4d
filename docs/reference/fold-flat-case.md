@@ -7,7 +7,11 @@ first, then the ZIP. Use the [A1 bed dimensions](https://cdn1.bambulab.com/docum
 and a 100% scale. A packed box would exceed the bed. Its leaves print flat,
 within a 240 mm square. The layout reserves 8 mm at the edges and at least
 4 mm between bounding rectangles. Verify your bed exclusions, brim, purge
-area, adhesion and each layer in the slicer.
+area, adhesion and each layer in the slicer. On the lid faces, four reveal
+cards and both clue plates, a dashed 60 × 60 mm square marks empty bed space
+for a possible prime tower. Its centre and side are recorded as `reserve` in
+the plate data. This window is a planning allowance. Check the real tower
+and its brim in the slicer.
 
 | Plates | Make | Feed |
 | --- | --- | --- |
@@ -29,11 +33,14 @@ and settings. Do not print the spare STLs as a second set.
 ## Make the trial
 
 Lay T1 twice with the clean faces down, 1.2 mm apart along the 28 mm edges.
-Temporarily tape the outside. Turn the channel in T3 towards the rigid
-surfaces. Verify adhesion on spare stock. Fix one 6 mm land inside. Leave
+If T2 measures 1.2 mm thick, use it on edge to set the gap. Temporarily tape
+the outside and remove T2. Face the T3 channel towards the rigid panels.
+Test adhesion on spare stock. Centre the web along the 28 mm edges. Mark
+the first bonding area 5.4–11.4 mm in from the floor edge. Leave
 the middle 6 mm free. Raise the loose plate, rolling the thin web gently
 into the corner. Seat the edge on the floor. Place T2 inside beside the
-web. At 90°, bond the second land. Allow a full cure before removing the tape.
+web. At 90°, bond the second land about 4.2–10.2 mm above the floor.
+Allow a full cure before removing the tape.
 Reject whitening, pinching, loose edges or any rocking against the square.
 Repeat with the intended stock and adhesive before making the full case.
 
@@ -67,7 +74,9 @@ The [assembly recipe](../../scripts/dev/fold_case.py) instantiates only the
 public `fold-flat-panel` cartridge. The producer checks every shape for one
 closed, positive volume, dimensions and bed contact. It reimports every 3MF
 with a second reader and checks the count, transformed extents, volume, spacing
-and margins. The reference ZIP contains the parameter record, source files,
+and margins. The tests also reconstruct the packed case and check that
+rigid stock and the sampled webs clear one another. Loose payloads,
+adhesive and sling paths need a physical trial. The reference ZIP contains the parameter record, source files,
 license, part hashes and two language alternatives. The outer `case.json` adds
 a hash of the complete ZIP. The two separately downloadable tests are identical
 to the first two plates inside it.

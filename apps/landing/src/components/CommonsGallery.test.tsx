@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import { CAROUSEL_LIMIT, PAGE_SIZE, type GalleryItem } from '../lib/gallery'
 
 // The 3D stage is mocked: it is lazily imported by the island, and the test
@@ -20,7 +20,7 @@ vi.mock('./ProjectCarousel3D', () => ({
 vi.mock('./ProjectGalleryGrid', () => ({
   default: (props: any) => (
     <div data-testid="grid" data-count={props.projects.length} data-slugs={props.projects.map((p: any) => p.slug).join(',')}>
-      Grid
+      <a href={`/project/${props.projects[0].slug}`}>Grid</a>
     </div>
   ),
 }))
@@ -99,7 +99,7 @@ function renderIsland(tier: 'still' | 'lite' | 'full') {
 }
 
 const calls = (spy: ReturnType<typeof vi.spyOn>, url: string) =>
-  spy.mock.calls.filter((c) => String(c[0]) === url).length
+  spy.mock.calls.filter((args: unknown[]) => String(args[0]) === url).length
 
 describe('CommonsGallery', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>
@@ -128,7 +128,11 @@ describe('CommonsGallery', () => {
   it('lite tier: loads the stage lazily with the mesh manifest', async () => {
     renderIsland('lite')
     const stage = await screen.findByTestId('commons-stage')
-    expect(stage).toHaveAttribute('data-count', String(STAGE.length))
+    expect(stage).toHaveAttribute('data-count', String(MODELLED.length))
+    const posters = screen.getByTestId('commons-still').querySelectorAll('a')
+    expect([...posters].map((link) => link.href.split('/').pop())).toEqual(
+      STAGE.filter((p) => !MODELLED.includes(p.slug)).map((p) => p.slug),
+    )
     expect(stage).toHaveAttribute('data-tier', 'lite')
     await waitFor(() => expect(stage).toHaveAttribute('data-manifest', 'yes'))
     expect(calls(fetchSpy, MANIFEST_URL)).toBe(1)
@@ -177,11 +181,66 @@ describe('CommonsGallery', () => {
     expect(calls(fetchSpy, DATA_URL)).toBe(1)
   })
 
-  it('tells the visitor how much of a result set is on the stage', async () => {
-    renderIsland('full')
+  it.each(['lite', 'full'] as const)('uses the image cards when a %s search has no meshes', async (tier) => {
+    renderIsland(tier)
+    await screen.findByTestId('commons-stage')
     fireEvent.change(screen.getByTestId('commons-search'), { target: { value: 'general' } })
-    const stage = await screen.findByTestId('commons-stage')
-    await waitFor(() => expect(stage.getAttribute('data-note')).toMatch(/^Showing \d+ of \d+ in 3D/))
+    const grid = await screen.findByTestId('grid')
+    expect(grid.dataset.slugs?.split(',')).toEqual(ALL.slice(10, 10 + PAGE_SIZE).map((p) => p.slug))
+    expect(screen.queryByTestId('commons-stage')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('commons-empty')).not.toBeInTheDocument()
+  })
+
+  it('keeps exactly the available meshes on stage in a mixed search', async () => {
+    renderIsland('full')
+    fireEvent.change(screen.getByTestId('commons-search'), { target: { value: 'medical' } })
+    const grid = await screen.findByTestId('grid')
+    await waitFor(() => expect(screen.getByTestId('commons-stage')).toHaveAttribute('data-count', '5'))
+    expect(screen.getByTestId('commons-stage')).toHaveAttribute('data-note', 'Showing 5 of 10 in 3D — browse all below')
+    expect(grid.dataset.slugs?.split(',')).toEqual(ALL.slice(5, 10).map((p) => p.slug))
+  })
+
+  it('preserves the server selection as images when the model manifest cannot load', async () => {
+    fetchSpy.mockRejectedValueOnce(new Error('offline'))
+    renderIsland('lite')
+    const fallback = await screen.findByTestId('commons-still')
+    expect([...fallback.querySelectorAll('a')].map((link) => link.href.split('/').pop())).toEqual(STAGE.map((p) => p.slug))
+    expect(screen.queryByTestId('commons-stage')).not.toBeInTheDocument()
+    expect(calls(fetchSpy, DATA_URL)).toBe(0)
+  })
+
+  it('falls back to images even when a successful manifest response is null', async () => {
+    fetchSpy.mockResolvedValueOnce({ ok: true, json: async () => null } as Response)
+    renderIsland('full')
+    await screen.findByTestId('commons-still')
+    expect(screen.queryByTestId('commons-loading')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('commons-stage')).not.toBeInTheDocument()
+  })
+
+  it('keeps a focused result on a delayed manifest and uses 3D on the next search', async () => {
+    let finish!: (response: Response) => void
+    fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve }))
+    renderIsland('full')
+    const search = screen.getByTestId('commons-search')
+    fireEvent.change(search, { target: { value: 'gridfinity' } })
+    const card = await screen.findByRole('link', { name: 'Grid' })
+    act(() => { card.focus() })
+    expect(card).toHaveFocus()
+    await act(async () => {
+      finish({ ok: true, json: async () => ({ models: [{ slug: 'item-0' }] }) } as Response)
+    })
+    expect(card).toHaveFocus()
+    expect(screen.queryByTestId('commons-stage')).not.toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'medical' } })
+    expect(await screen.findByTestId('commons-stage')).toHaveAttribute('data-count', '1')
+  })
+
+  it('uses only the meshes that are present in the fetched model list', async () => {
+    fetchSpy.mockResolvedValueOnce({ ok: true, json: async () => ({ models: [{ slug: 'item-0' }] }) } as Response)
+    renderIsland('full')
+    fireEvent.change(screen.getByTestId('commons-search'), { target: { value: 'medical' } })
+    await waitFor(() => expect(screen.getByTestId('commons-stage')).toHaveAttribute('data-count', '1'))
+    expect((await screen.findByTestId('grid')).dataset.slugs?.split(',')).toEqual(ALL.slice(1, 10).map((p) => p.slug))
   })
 
   it('category "commons" keeps hyperobjects only', async () => {

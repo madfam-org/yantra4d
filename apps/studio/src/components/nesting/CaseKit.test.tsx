@@ -14,6 +14,7 @@ function fixture() {
       colors: i === 1 ? ['flex'] : i >= 17 ? ['ink', 'gold'] : ['ink'],
       material: i === 1 ? 'TPU' : 'PLA',
       items: [{ part, rotate: 0, x: 30, y: 32 }],
+      reserve: i >= 17 ? [218, 218, 60] : undefined,
     }
   })
   return {
@@ -48,6 +49,8 @@ describe('A1 case', () => {
     expect(screen.getByText('18 × 22 × 0.6 mm')).toBeTruthy()
     fireEvent.change(select, { target: { value: '18' } })
     expect(screen.getByText(/Raised lettering/)).toBeTruthy()
+    expect(screen.getByText('60 × 60')).toBeTruthy()
+    expect(screen.getByText(/prime tower/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /ZIP/ }).getAttribute('href')).toContain('A1-fold-flat.zip')
     expect(screen.queryByRole('link', { name: /3MF/ })).toBeNull()
   })

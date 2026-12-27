@@ -28,7 +28,7 @@ vi.mock('../../contexts/system/LanguageProvider', () => ({
   useLanguage: () => ({ t: mocks.t }),
 }))
 vi.mock('../system/useHashNavigation', () => ({
-  useHashNavigation: () => ({ currentView: 'studio', isDemo: false }),
+  useHashNavigation: () => ({ currentView: mocks.currentView, isDemo: false }),
   parseHash: () => ({}),
   buildHash: () => '#',
 }))
@@ -108,6 +108,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
   localStorage.clear()
+  mocks.currentView = 'studio'
   mocks.isAuthEnabled = true
   mocks.isAuthenticated = false
   mocks.t = (key, params) => (params ? `${key} ${Object.values(params).join(' ')}` : key)
@@ -120,6 +121,19 @@ beforeEach(() => {
 })
 
 afterEach(() => { vi.useRealTimers() })
+
+it.each(['projects', 'onboard'])('does not auto-render the fallback project in %s', async view => {
+  mocks.currentView = view
+  const { rerender } = open(openscad)
+  await settle(() => { me.resolve(ok({ tier: 'pro', limits: PRO })); tiers.resolve(ok(TIERS)) })
+  await advance(4000)
+  expect(renderParts).not.toHaveBeenCalled()
+
+  mocks.currentView = 'studio'
+  rerender()
+  await advance(4000)
+  expect(renderParts).toHaveBeenCalledTimes(1)
+})
 
 describe('opening a project whose engine the tier meters', () => {
   it('waits for limits that answer after the debounce, then leaves the render to Generate', async () => {

@@ -13,6 +13,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   TIER_TTL_MS,
+  type TierSignals,
   buildSceneTierBootstrap,
   capabilityTier,
   classifyTier,
@@ -37,7 +38,7 @@ import {
 const SRC = resolve(__dirname, '..')
 const VENDOR = join(SRC, 'vendor', 'scene-tier')
 
-const base = {
+const base: TierSignals = {
   webgl2: null,
   softwareRenderer: null,
   reducedMotion: false,

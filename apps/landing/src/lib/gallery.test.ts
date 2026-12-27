@@ -116,6 +116,21 @@ describe('models manifest reader', () => {
     expect(modelUrl(v2, 'legacy')).toBe('/models/legacy.glb')
     expect(modelUrl(v2, 'missing')).toBeNull()
   })
+  it('refreshes immutable mesh URLs only when a new model generation arrives', () => {
+    const first = { ...v2, generated: '2026-09-19T18:46:49Z' }
+    const second = { ...first, generated: '2026-09-19T18:46:50Z' }
+    expect(modelUrl(first, 'gridfinity')).toBe('/models/gridfinity.lod1.glb?v=20260919184649')
+    expect(modelUrl({ ...first }, 'gridfinity')).toBe(modelUrl(first, 'gridfinity'))
+    expect(modelUrl(second, 'gridfinity')).toBe('/models/gridfinity.lod1.glb?v=20260919184650')
+    expect(modelUrl(second, 'gridfinity', 'lod0')).toBe('/models/gridfinity.lod0.glb?v=20260919184650')
+    expect(modelUrl(second, 'gears', 'lod0')).toBe('/models/gears.lod1.glb?v=20260919184650')
+    expect(modelUrl(second, 'legacy')).toBe('/models/legacy.glb')
+  })
+  it('ignores missing and malformed generation markers', () => {
+    for (const generated of [undefined, '2026-09-19', '2026-09-19T18:46:49Z&other=1']) {
+      expect(modelUrl({ ...v2, generated }, 'gears')).toBe('/models/gears.lod1.glb')
+    }
+  })
   it('knows when the decoder is needed', () => {
     expect(usesMeshopt(v1)).toBe(false)
     expect(usesMeshopt(v2)).toBe(true)

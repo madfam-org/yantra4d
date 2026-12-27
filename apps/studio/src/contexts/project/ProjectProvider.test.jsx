@@ -94,6 +94,18 @@ describe('ProjectProvider', () => {
     expect(screen.queryByTestId('splash')).not.toBeInTheDocument()
   })
 
+  it('never mounts the previous project under a newly requested preset path', () => {
+    const { rerender } = render(<ProjectProvider><Capture /></ProjectProvider>)
+    const previous = captured.ctx
+    expect(previous).toBeTruthy()
+    manifestState.projectSlug = 'nesting-vessel'
+    rerender(<ProjectProvider><Capture /></ProjectProvider>)
+    expect(screen.getByTestId('splash')).toBeInTheDocument()
+    // Waiting until an effect to gate the mount would let navigation effects
+    // in the stale editor run, even though the splash is now on screen.
+    expect(captured.ctx).toBe(previous)
+  })
+
   it('holds the splash while the loaded manifest belongs to another project', () => {
     // The fallback manifest loads instantly; showing one project's UI against
     // another's manifest would render the wrong geometry, so the provider waits.

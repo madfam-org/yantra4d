@@ -96178,8 +96178,8 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "A load-aware, printed-to-fit shelf support with a gusset option — puts safe, custom-length shelving within reach without a trip to the hardware store, and the bounded thickness discourages under-built brackets.",
-        "es": "Un soporte de estante consciente de la carga, impreso a medida y con opción de escuadra — pone al alcance estanterías seguras de longitud personalizada sin ir a la ferretería, y el grosor acotado desalienta soportes mal dimensionados."
+        "en": "Compare different arm lengths and hole patterns before making a prototype.",
+        "es": "Compara distintas longitudes y distribuciones de agujeros antes de crear un prototipo."
       },
       "material_awareness": {
         "shrinkage_compensation": false,

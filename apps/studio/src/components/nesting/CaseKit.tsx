@@ -10,7 +10,7 @@ type Stock = 'ink' | 'ivory' | 'gold' | 'flex'
 type Kit = {
   schema: string; units: string; pin: string; bed: number; window: number; zip_sha256: string
   swatches: Record<Stock, [string, string]>
-  plates: { id: string; material: string; colors: Stock[]; items: Item[] }[]
+  plates: { id: string; material: string; colors: Stock[]; items: Item[]; reserve?: [number, number, number] }[]
   parts: Record<string, { width: number; length: number; thickness: number; stock: Stock }>
 }
 const folder = '/sets/nesting-vessel/fold/'
@@ -35,6 +35,7 @@ export default function CaseKit() {
   }, [])
 
   const plate = kit?.plates[index]
+  const reserve = plate?.reserve
   const names = [...new Set(plate?.items.map(o => o.part))]
   const code = String(index + 1).padStart(2, '0')
   const label = (id: string) => {
@@ -64,6 +65,11 @@ export default function CaseKit() {
             <svg viewBox="0 0 256 256" role="img" aria-label={t('nest.plate_no') + ' ' + code + ' · ' + plate.material}>
               <rect width="256" height="256" rx="3" fill="#52575a" />
               <rect width="240" height="240" x="8" y="8" fill="none" stroke="#dcdcd8" strokeDasharray="2 2" strokeWidth=".45" />
+              {reserve && <g transform={`translate(${reserve[0]} ${256 - reserve[1]})`}>
+                <rect x={-reserve[2]/2} y={-reserve[2]/2} width={reserve[2]} height={reserve[2]}
+                  fill="none" stroke="#f9db9e" strokeDasharray="3 2" strokeWidth=".65" />
+                <text y="2" fill="#fceac7" textAnchor="middle" fontSize="6">{reserve[2]} × {reserve[2]}</text>
+              </g>}
               {plate.items.map((item, i) => {
                 const p = kit.parts[item.part]
                 const w = item.rotate ? p.length : p.width, h = item.rotate ? p.width : p.length
@@ -95,6 +101,7 @@ export default function CaseKit() {
             })}
           </ul>
           <p className="mb-3">{t(index < 2 ? 'nest.corner' : plate.id.includes('cue_') ? 'nest.lettering' : 'nest.order')}</p>
+          {reserve && <p className="mb-3">{t('nest.reserve')}</p>}
           <p className="mb-4 text-muted-foreground">{t('nest.spool')}</p>
           <div className="nest-tools">
             {index < 2 && <Button asChild variant="outline" className="min-h-11 h-auto whitespace-normal">

@@ -28,8 +28,14 @@ async function loadPair(figure: Figure) {
         const mesh = body.getObjectByName(part)
         if (!(mesh instanceof THREE.Mesh)) throw new Error('Missing fit body')
         mesh.material.dispose()
-        if (rings) mesh.geometry.computeVertexNormals()
-        else project(mesh, figure.diameter, false)
+        if (rings) {
+          const geometry = mesh.geometry
+          if (geometry.index) {
+            mesh.geometry = geometry.toNonIndexed()
+            geometry.dispose()
+          }
+          if (!mesh.geometry.hasAttribute('normal')) mesh.geometry.computeVertexNormals()
+        } else project(mesh, figure.diameter, false)
         return mesh.geometry
       }))
     }
@@ -64,7 +70,7 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.localClippingEnabled = true
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   host.appendChild(canvas)
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000)
@@ -76,19 +82,18 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
   key.position.set(-160, 330, 245)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
-  Object.assign(key.shadow.camera, { left: -230, right: 230, top: 225, bottom: -195, far: 780 })
-  key.shadow.normalBias = 0.25
-  key.shadow.radius = 3
+  key.shadow.normalBias = 0.14
+  key.shadow.radius = 2.5
   const fill = new THREE.DirectionalLight(0xf2f5ff, 0.78)
   fill.position.set(220, 110, -70)
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.ShadowMaterial({ opacity: 0.13 }))
   floor.rotateX(-Math.PI / 2)
   floor.position.y = -0.05
   floor.receiveShadow = true
-  scene.add(new THREE.HemisphereLight(0xfffcf5, 0xe8e4df, 1.53), key, fill, floor)
+  scene.add(new THREE.HemisphereLight(0xfffcf5, 0xe8e4df, 1.53), key, key.target, fill, floor)
   const section = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)]
   const pairs: Awaited<ReturnType<typeof loadPair>>[] = []
-  let state: Choice
+  let state: Choice | undefined
   let disposed = false
   let frame = 0
   const draw = () => {
@@ -113,7 +118,17 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
   }
   const reset = () => {
     if (!state) return
-    const { middle, pitch } = framing(state)
+    const { width, height, middle, pitch } = framing(state)
+    // Use the full shadow map for every scale, from a single 32 mm base
+    // to the complete family. Centre it on the assembly, not the bed.
+    const radius = 0.55 * Math.max(width, height)
+    key.target.position.y = middle
+    key.position.y = middle + 330
+    Object.assign(key.shadow.camera, {
+      left: -radius, right: radius, top: radius, bottom: -radius,
+      near: 440 - radius, far: 440 + radius,
+    })
+    key.shadow.camera.updateProjectionMatrix()
     controls.target.set(0, middle, 0)
     camera.position.set(0, middle + 650 * Math.sin(pitch), 650 * Math.cos(pitch))
     camera.zoom = 1
@@ -137,13 +152,13 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
       if (!pair) return
       base.geometry = pair[0]
       cap.geometry = pair[1]
-      base.visible = state.view !== 'plate' || state.part !== 'cap'
-      cap.visible = state.view !== 'plate' || state.part !== 'base'
+      base.visible = next.view !== 'plate' || next.part !== 'cap'
+      cap.visible = next.view !== 'plate' || next.part !== 'base'
       group.position.set(pose.x, pose.y, 0)
       base.position.x = pose.baseX
       cap.position.set(pose.capX, pose.capY, 0)
       cap.rotation.x = pose.capTurn
-      material.map = state.painted && state.view !== 'plate' ? map : null
+      material.map = next.painted && next.view !== 'plate' ? map : null
       material.color.set(material.map ? 0xffffff : 0xe5ddcc)
       material.clippingPlanes = pose.cut ? section : null
       material.clipShadows = pose.cut
@@ -159,9 +174,21 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
   controls.addEventListener('change', draw)
   const ray = new THREE.Raycaster()
   let down: THREE.Vector2 | undefined
-  canvas.addEventListener('pointerdown', e => { down = new THREE.Vector2(e.clientX, e.clientY) })
+  const defaultSpeed = controls.rotateSpeed
+  canvas.addEventListener('pointerdown', e => {
+    // Match Studio's primary mouse drag. The addon controller exposes
+    // rotateSpeed instead of three-stdlib's reverseOrbit flag.
+    const mouse = e.pointerType === 'mouse' && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey
+    controls.rotateSpeed = mouse ? -defaultSpeed : defaultSpeed
+    down = new THREE.Vector2(e.clientX, e.clientY)
+  }, true)
+  const cancelPick = () => { controls.rotateSpeed = defaultSpeed; down = undefined }
+  canvas.addEventListener('pointercancel', cancelPick)
+  canvas.addEventListener('lostpointercapture', cancelPick)
   canvas.addEventListener('pointerup', e => {
-    if (state?.view !== 'family' || !down || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 5) return
+    const origin = down
+    cancelPick()
+    if (state?.view !== 'family' || !origin || origin.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 5) return
     const rect = canvas.getBoundingClientRect()
     ray.setFromCamera(new THREE.Vector2(2 * (e.clientX - rect.left) / rect.width - 1,
       1 - 2 * (e.clientY - rect.top) / rect.height), camera)

@@ -461,7 +461,10 @@ export function ProjectProvider({ children }: ProjectProviderProps) {
   }, [manifestStale]) // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  if (showSplash) {
+  // A catalogue → project link changes slug before its manifest returns.
+  // Neither mount the editor nor let it replace the requested preset with
+  // the previous project's default path during that first render.
+  if (manifestStale || showSplash) {
     return <SplashScreen exiting={exiting} />
   }
 

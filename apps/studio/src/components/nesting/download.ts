@@ -5,7 +5,7 @@ import { asset, variant, type Figure, type Part } from './layout'
 
 // Go back from the factory's metre Y-up frame to millimetre Z-up. Read
 // the untouched print meshes, independent of orbit, cutaway and paint.
-export async function printLayout(figure: Figure, part: Part, gap: number) {
+export async function printLayout(figure: Figure, part: Part, gap: number, painted = false) {
   const loader = new GLTFLoader()
   const prefix = 'rings-' + figure.diameter
   const pair = part === 'rings' ? null : (await loader.loadAsync(asset(figure, 'glb'))).scene
@@ -19,6 +19,12 @@ export async function printLayout(figure: Figure, part: Part, gap: number) {
       const body = scene?.getObjectByName(name)
       if (!(body instanceof Mesh)) throw new Error('Missing native body')
       group.add(body)
+    }
+    if (painted) {
+      if (part === 'rings') throw new Error('Keep fit coupons plain')
+      const { paintedPlate } = await import('./paintedPlate')
+      // Wait for the export before releasing the meshes in finally.
+      return await paintedPlate(group, figure)
     }
     group.scale.setScalar(1000)
     group.rotateX(Math.PI / 2)
@@ -37,11 +43,11 @@ export async function printLayout(figure: Figure, part: Part, gap: number) {
   }
 }
 
-export async function downloadPlate(figure: Figure, part: Part, gap: number) {
-  const file = await printLayout(figure, part, gap)
+export async function downloadPlate(figure: Figure, part: Part, gap: number, painted = false) {
+  const file = await printLayout(figure, part, gap, painted)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
-  link.download = [figure.id, part, 'gap-' + gap].join('-') + '.stl'
+  link.download = [figure.id, part, 'gap-' + gap].join('-') + (painted ? '-paint.3mf' : '.stl')
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }

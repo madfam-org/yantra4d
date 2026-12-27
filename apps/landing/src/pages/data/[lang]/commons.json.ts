@@ -9,34 +9,16 @@
  * touched anything.
  */
 import type { APIRoute, GetStaticPaths } from 'astro';
-import { PROJECTS, COMMONS_STATS } from '../../../data/projects';
+import { commonsItems } from '../../../lib/commons-items.server';
+import { COMMONS_STATS } from '../../../data/projects';
 
 export const getStaticPaths: GetStaticPaths = () => [
   { params: { lang: 'es' } },
   { params: { lang: 'en' } },
 ];
 
-export interface CommonsItem {
-  slug: string;
-  name: string;
-  description: string;
-  category: string;
-  thumbnail: string;
-  isHyperobject: boolean;
-  domain: string;
-}
-
-export function commonsItems(lang: 'es' | 'en'): CommonsItem[] {
-  return PROJECTS.map((p) => ({
-    slug: p.slug,
-    name: p.name,
-    description: lang === 'es' ? p.descriptionEs : p.description,
-    category: p.category,
-    thumbnail: p.thumbnail,
-    isHyperobject: Boolean(p.isHyperobject),
-    domain: p.domain ?? '',
-  }));
-}
+export { commonsItems };
+export type { GalleryItem as CommonsItem } from '../../../lib/gallery';
 
 // The Fashion Cabinet snapshot figures are not published by Yantra4D (owner
 // ruling C5, 2026-11-22): they have no link and Yantra4D cannot open them yet.

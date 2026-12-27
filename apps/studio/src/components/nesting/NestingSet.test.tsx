@@ -30,10 +30,12 @@ describe('NestingSet', () => {
     visit()
     await screen.findByRole('button', { name: 'Reset view' })
     expect(scene.set).toHaveBeenLastCalledWith(expect.objectContaining({ selected: 0, view: 'plate', part: 'both', gap: 30 }))
+    expect(screen.getByRole('button', { name: 'Colour 3MF' })).toBeEnabled()
     click('Base')
     expect(scene.set).toHaveBeenLastCalledWith(expect.objectContaining({ part: 'base' }))
     fireEvent.change(screen.getByRole('slider', { name: /Radial clearance/ }), { target: { value: '35' } })
     click('80 mm')
+    expect(screen.queryByRole('button', { name: 'Colour 3MF' })).toBeNull()
     expect(scene.set).toHaveBeenLastCalledWith(expect.objectContaining({ part: 'rings', gap: 35, selected: 4 }))
     const link = screen.getByRole('link', { name: 'Edit test rings' }) as HTMLAnchorElement
     const url = new URL(link.href)

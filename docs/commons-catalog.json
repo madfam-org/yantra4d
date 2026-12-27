@@ -2,9 +2,9 @@
   "schema_version": "commons_catalog_v1",
   "upstream": "https://github.com/madfam-org/yantra4d",
   "counts": {
-    "cartridges": 690,
+    "cartridges": 691,
     "with_cdg_interfaces": 602,
-    "with_commons_license": 690,
+    "with_commons_license": 691,
     "dual_engine": 20
   },
   "domains": {
@@ -21,8 +21,8 @@
     "soft-robotics": 7,
     "energy": 3,
     "music": 3,
+    "construction": 2,
     "consumer": 2,
-    "construction": 1,
     "electronics": 1,
     "play": 1
   },
@@ -87419,6 +87419,80 @@
       }
     },
     {
+      "slug": "rectangular-sheet-stock",
+      "name": "Rectangular Sheet Stock",
+      "domain": "construction",
+      "engines": [
+        "graph"
+      ],
+      "dual_engine": false,
+      "modes": 1,
+      "mode_ids": [
+        "blank"
+      ],
+      "parts": 1,
+      "parameters": 3,
+      "parameter_ids": [
+        "width",
+        "length",
+        "thickness"
+      ],
+      "parameter_contracts": {
+        "width": {
+          "type": "slider",
+          "min": 50,
+          "max": 1525,
+          "step": 0.1,
+          "modes": [
+            "blank"
+          ]
+        },
+        "length": {
+          "type": "slider",
+          "min": 50,
+          "max": 3050,
+          "step": 0.1,
+          "modes": [
+            "blank"
+          ]
+        },
+        "thickness": {
+          "type": "slider",
+          "min": 0.5,
+          "max": 50,
+          "step": 0.025,
+          "modes": [
+            "blank"
+          ]
+        }
+      },
+      "export_formats": [
+        "stl",
+        "step",
+        "glb"
+      ],
+      "commons_license": "CERN-OHL-W-2.0",
+      "societal_benefit": {
+        "en": "Compare sheet sizes and calculate the face area of each blank before planning a batch.",
+        "es": "Compara tamaños de lámina y calcula el área de una cara de cada pieza antes de planificar un lote.",
+        "fr": "Comparez les dimensions des plaques et calculez l’aire d’une face de chaque pièce avant de planifier un lot.",
+        "pt": "Compare tamanhos de chapa e calcule a área de uma face de cada peça antes de planejar um lote."
+      },
+      "material_awareness": null,
+      "cdg_interfaces": [],
+      "standards": [],
+      "source": {
+        "repo": "https://github.com/madfam-org/solid-hyperobjects",
+        "manifest": "rectangular-sheet-stock/project.json",
+        "has_cadquery": false,
+        "has_openscad": false
+      },
+      "clone": {
+        "kind": "sparse",
+        "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set rectangular-sheet-stock"
+      }
+    },
+    {
       "slug": "reed-cap",
       "name": "Reed / Mouthpiece Cap",
       "domain": "commercial",
@@ -95960,8 +96034,8 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "A load-aware, printed-to-fit shelf support with a gusset option — puts safe, custom-length shelving within reach without a trip to the hardware store, and the bounded thickness discourages under-built brackets.",
-        "es": "Un soporte de estante consciente de la carga, impreso a medida y con opción de escuadra — pone al alcance estanterías seguras de longitud personalizada sin ir a la ferretería, y el grosor acotado desalienta soportes mal dimensionados."
+        "en": "Compare different arm lengths and hole patterns before making a prototype.",
+        "es": "Compara distintas longitudes y distribuciones de agujeros antes de crear un prototipo."
       },
       "material_awareness": {
         "shrinkage_compensation": false,

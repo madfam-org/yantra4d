@@ -24,7 +24,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 
 describe('NestingSet', () => {
   beforeEach(() => { localStorage.clear(); scene.available = true; vi.clearAllMocks() })
-  afterEach(cleanup)
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
   it('calls the active viewer only when the camera controls are used', async () => {
     visit()
@@ -39,6 +39,24 @@ describe('NestingSet', () => {
     expect(scene.zoom.mock.calls).toEqual([[1.25], [0.8]])
     expect(scene.rotate).toHaveBeenCalledTimes(1)
     expect(scene.reset).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts the fit beside the halves on narrow screens and carries it across views', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 940px)', media: query,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }))
+    visit()
+    await screen.findByRole('button', { name: 'Reset view' })
+    const gap = () => screen.getByRole('slider', { name: /Radial clearance/ }) as HTMLInputElement
+    expect(gap().closest('.nest-workspace')).not.toBeNull()
+    fireEvent.change(gap(), { target: { value: '40' } })
+    click('Full set')
+    expect(gap().closest('aside')).not.toBeNull()
+    expect(gap().value).toBe('40')
+    click('Print layout')
+    expect(gap().value).toBe('40')
+    expect(scene.dispose).not.toHaveBeenCalled()
   })
 
   it('starts on the smallest print pair and takes the selected gap to the editor', async () => {

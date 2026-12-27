@@ -88,6 +88,7 @@
 @media (max-width: 540px) {
   .nest-views button { flex-basis: 50%; min-height: 44px; }
   .nest-plate { min-height: min(360px, 92vw); }
+  .nest-inline-fit + .nest-plate { min-height: clamp(245px, 40svh, 350px); }
   .nest-caption, .nest-lift { padding-inline: .75rem; gap: .6rem; }
   .nest-caption label { flex-shrink: 1; }
 }
@@ -100,6 +101,7 @@
 .nest-parts button[aria-pressed="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 @media (max-width: 940px) {
   .nest-fit { padding-top: .25rem; }
+  .nest-inline-fit { padding: .625rem .75rem .125rem; margin: 0; gap: .2rem; }
   .nest-set header { padding-bottom: .25rem; }
 }
 

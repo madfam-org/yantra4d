@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/contexts/system/LanguageProvider'
+import { useMediaQuery } from '@/hooks/system/useMediaQuery'
 import { asset, figures, gaps, preset, source, type Choice, type Part, type View } from './layout'
 import type { Viewer } from './viewer'
 import CaseKit from './CaseKit'
@@ -82,6 +83,16 @@ function DollSet() {
   const flatPlate = view === 'plate' && !rings
   const visible = view === 'family' ? figures : view === 'section' ? figures.slice(0, selected + 1) : [current]
   const description = rings ? t('nest.rings') + ' · Ø ' + d + ' mm' : name(current.id) + ' · Ø ' + d + ' × ' + d * 1.5 + ' mm'
+  const singleColumn = useMediaQuery('(max-width: 940px)')
+  const inlineFit = singleColumn && view === 'plate'
+  const controlsForFit = <>
+    <h2 className="text-base font-semibold" aria-live="polite">{description}</h2>
+    <label htmlFor="nest-gap" className="flex justify-between items-baseline gap-2">
+      <span>{t('nest.gap')}</span><output className="font-mono font-semibold">{(gap / 100).toFixed(2)} mm</output>
+    </label>
+    <input id="nest-gap" type="range" min={gaps[0]} max={gaps[gaps.length - 1]} step={gaps[1] - gaps[0]}
+      value={gap} aria-valuetext={(gap / 100).toFixed(2) + ' mm'} onChange={e => setGap(e.target.valueAsNumber)} />
+  </>
   return (
     <section className="nest-set mx-auto max-w-[1560px] px-4 py-4 sm:px-6 lg:px-9" aria-labelledby="nest-title">
       <header className="flex flex-wrap items-center gap-x-5 gap-y-1 pb-4">
@@ -108,6 +119,7 @@ function DollSet() {
             {(['both', 'base', 'cap'] as const).map(p => <button key={p} aria-pressed={part === p}
               onClick={() => setPart(p)}>{name(p)}</button>)}
           </div>}
+          {inlineFit && <div className="nest-fit nest-inline-fit border-y">{controlsForFit}</div>}
           <div className="nest-plate bg-plate">
             <div className="nest-canvas" role="img" ref={host} hidden={status !== 'ready'}
               aria-label={name(view) + ' · ' + (view === 'plate' ? name(part) + ' · ' : '') + visible.map(f => name(f.id)).join(', ')} />
@@ -149,12 +161,7 @@ function DollSet() {
         </div>
         <aside aria-label={t('nest.list')}>
           <div className="nest-fit border-b">
-            <h2 className="text-base font-semibold" aria-live="polite">{description}</h2>
-            <label htmlFor="nest-gap" className="flex justify-between items-baseline gap-2">
-              <span>{t('nest.gap')}</span><output className="font-mono font-semibold">{(gap / 100).toFixed(2)} mm</output>
-            </label>
-            <input id="nest-gap" type="range" min={gaps[0]} max={gaps[gaps.length - 1]} step={gaps[1] - gaps[0]}
-              value={gap} aria-valuetext={(gap / 100).toFixed(2) + ' mm'} onChange={e => setGap(e.target.valueAsNumber)} />
+            {!inlineFit && controlsForFit}
             <p className="text-muted-foreground text-sm">{t('nest.fit', { gap: (gap / 50).toFixed(2) })}</p>
             <div className="flex items-center flex-wrap gap-x-3 text-sm">
               <span>{t('nest.rings')}</span>

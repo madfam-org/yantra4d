@@ -62,6 +62,20 @@ describe('partitionGallery', () => {
     item('plain', { isHyperobject: false }),
   ]
 
+  it('promotes the exact available slug across groups before slicing, leaving other results stable', () => {
+    const matches = [item('companion'), item('alternate'), item('target', { isHyperobject: false })]
+    const available = new Set(matches.map((p) => p.slug))
+    const { carousel, grid } = partitionGallery(matches, available, 2, '  TARGET ')
+    expect(carousel).toEqual([matches[2], matches[0]])
+    expect(grid).toEqual([matches[1]])
+    expect(partitionGallery(matches, available, 3, 'targ').carousel).toEqual(matches)
+    expect(partitionGallery(matches, available, 0, 'target')).toEqual({ carousel: [], grid: matches })
+  })
+  it('never promotes an unavailable or filtered-out design into a model slot', () => {
+    expect(partitionGallery(items, modelled, 1, 'a-hyper-unmodelled').carousel).toEqual([items[2]])
+    const commons = filterItems(items, { ...EMPTY_FILTER, category: 'commons' })
+    expect(partitionGallery(commons, modelled, 1, 'voronoi').carousel).toEqual([items[2]])
+  })
   it('puts modelled hyperobjects first, then modelled others, then unmodelled hyperobjects; plain unmodelled go to the grid', () => {
     const { carousel, grid } = partitionGallery(items, modelled)
     expect(carousel.map((p) => p.slug)).toEqual(['gridfinity', 'voronoi', 'a-hyper-unmodelled'])

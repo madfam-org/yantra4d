@@ -1,9 +1,10 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader } from '@react-three/fiber';
-import { ScrollControls, useScroll, ContactShadows } from '@react-three/drei';
+import { ContactShadows } from '@react-three/drei';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { useCarouselNavigation } from './useCarouselNavigation';
 import { GLBErrorBoundary } from './GLBErrorBoundary';
 import type { GalleryItem } from '../lib/gallery';
 import type { GalleryLabels } from './CommonsGallery';
@@ -42,12 +43,20 @@ const ChevronRightIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const withMeshopt = (loader: GLTFLoader) => {
-  loader.setMeshoptDecoder(MeshoptDecoder);
-};
+// A stale model URL can outlive the asset. Treat a missing preview as
+// unavailable so the matching thumbnail stays usable within the same stage.
+class GalleryModelLoader extends THREE.Loader<GLTF | null> {
+  private readonly decoder = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-function LoadedModel({ url }: { url: string }) {
-  const gltf = useLoader(GLTFLoader as any, url, withMeshopt as any);
+  load(url: string, done: (asset: GLTF | null) => void, progress?: (event: ProgressEvent) => void) {
+    this.decoder.load(url, done, progress, () => done(null));
+  }
+}
+
+type ModelReady = (url: string) => void;
+
+function LoadedModel({ url, onReady }: { url: string; onReady: ModelReady }) {
+  const gltf = useLoader(GalleryModelLoader, url);
   const scene = useMemo(() => {
     if (!gltf) return null;
     const root = gltf.scene.clone(true);
@@ -57,7 +66,8 @@ function LoadedModel({ url }: { url: string }) {
     const size = new THREE.Vector3();
     box.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z);
-    const scale = maxDim > 0 ? 2.5 / maxDim : 1;
+    if (!(maxDim > 0) || !Number.isFinite(maxDim)) return null;
+    const scale = 2.5 / maxDim;
     // The pipeline's LOD files carry POSITION only (no normals, no materials: the page owns
     // the look). Left to itself three.js flat-shades such a mesh and every triangle of the
     // decimated preview shows; crease-angle normals shade round faces as round and keep real
@@ -71,6 +81,9 @@ function LoadedModel({ url }: { url: string }) {
   }, [gltf]);
   // The shaded copies and the material belong to this clone, not to the loader's cache.
   useEffect(() => () => scene?.owned.forEach((resource) => resource.dispose()), [scene]);
+  useEffect(() => {
+    if (scene) onReady(url);
+  }, [scene, onReady, url]);
   if (!scene) return null;
   const { root, scale, center } = scene;
   return (
@@ -80,29 +93,14 @@ function LoadedModel({ url }: { url: string }) {
   );
 }
 
-function WireframeFallback() {
-  return (
-    <mesh>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="gray" wireframe />
-    </mesh>
-  );
-}
-
-function LiveModel({ url }: { url: string | null }) {
-  if (!url) return <WireframeFallback />;
-  return (
-    <GLBErrorBoundary fallback={<WireframeFallback />}>
-      <Suspense fallback={<WireframeFallback />}>
-        <LoadedModel url={url} />
-      </Suspense>
-    </GLBErrorBoundary>
-  );
-}
-
-function CarouselItem({ url, index, total, radius }: { url: string | null; index: number; total: number; radius: number }) {
+function CarouselItem({ url, index, total, radius, onReady }: {
+  url: string | null;
+  index: number;
+  total: number;
+  radius: number;
+  onReady: ModelReady;
+}) {
   const groupRef = useRef<THREE.Group>(null as any);
-  const [isActive, setIsActive] = useState(false);
   const angle = (index / total) * Math.PI * 2;
   const x = Math.sin(angle) * radius;
   const z = Math.cos(angle) * radius;
@@ -114,7 +112,8 @@ function CarouselItem({ url, index, total, radius }: { url: string | null; index
     groupRef.current.getWorldPosition(worldPos);
     const dist = Math.sqrt(worldPos.x * worldPos.x + worldPos.z * worldPos.z);
     const active = dist < radius * 0.5;
-    if (active !== isActive) setIsActive(active);
+    // Through-holes must show the background, never the opposite model.
+    groupRef.current.visible = worldPos.z > -radius;
     if (active) groupRef.current.rotation.y += 0.005;
     else groupRef.current.rotation.y += (angle - groupRef.current.rotation.y) * 0.1;
     const s = active ? 1.2 : 0.6;
@@ -123,81 +122,105 @@ function CarouselItem({ url, index, total, radius }: { url: string | null; index
 
   return (
     <group ref={groupRef as any} position={[x, 0, z]} rotation={[0, angle, 0]}>
-      <LiveModel url={url} />
+      {url && (
+        <GLBErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <LoadedModel url={url} onReady={onReady} />
+          </Suspense>
+        </GLBErrorBoundary>
+      )}
     </group>
   );
 }
 
-function CarouselTrack({ urls, onActiveChange }: { urls: Array<string | null>; onActiveChange: (idx: number) => void }) {
-  const scroll = useScroll();
+function CarouselTrack({ urls, steps, offset, onReady }: {
+  urls: Array<string | null>;
+  steps: number;
+  offset: React.RefObject<number>;
+  onReady: ModelReady;
+}) {
   const numItems = urls.length;
   const gap = 3.5;
   const radius = Math.max(4, (numItems * gap) / (2 * Math.PI));
   const trackRef = useRef<THREE.Group>(null as any);
-  const lastOffset = useRef(0);
-  const revolutions = useRef(0);
 
   useFrame((_state, delta) => {
-    const offset = scroll.offset;
-    if (offset < 0.2 && lastOffset.current > 0.8) revolutions.current += 1;
-    else if (offset > 0.8 && lastOffset.current < 0.2) revolutions.current -= 1;
-    lastOffset.current = offset;
-    const rawIndex = (offset + revolutions.current) * numItems;
-    let activeIdx = Math.round(rawIndex) % numItems;
-    if (activeIdx < 0) activeIdx += numItems;
-    onActiveChange(activeIdx);
     if (trackRef.current) {
-      const targetRotation = -rawIndex * ((Math.PI * 2) / numItems);
-      trackRef.current.rotation.y += (targetRotation - trackRef.current.rotation.y) * 5 * delta;
+      const targetRotation = -(steps + offset.current) * ((Math.PI * 2) / numItems);
+      trackRef.current.rotation.y += (targetRotation - trackRef.current.rotation.y) * Math.min(1, 5 * delta);
     }
   });
 
   return (
-    <group ref={trackRef as any} position={[0, -0.5, -radius]}>
+    <group ref={trackRef as any} position={[0, 0, -radius]}>
       {urls.map((url, i) => (
-        <CarouselItem key={`${i}:${url ?? 'none'}`} url={url} index={i} total={numItems} radius={radius} />
+        <CarouselItem key={`${i}:${url ?? 'none'}`} url={url} index={i} total={numItems} radius={radius} onReady={onReady} />
       ))}
     </group>
   );
 }
 
-function CarouselUIOverlay({ project, index, total, labels, studioUrl }: { project: GalleryItem; index: number; total: number; labels: GalleryLabels; studioUrl: string }) {
+function CarouselDetails({
+  project, index, total, labels, studioUrl, isMobile, live, step,
+}: {
+  project: GalleryItem;
+  index: number;
+  total: number;
+  labels: GalleryLabels;
+  studioUrl: string;
+  isMobile: boolean;
+  live: boolean;
+  step: (by: number) => void;
+}) {
+  const navigation = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
   return (
-    <div className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 sm:p-8">
-      <div className="flex justify-between items-start pointer-events-auto">
-        <div className="bg-background/80 backdrop-blur-md px-4 py-2 rounded-full border border-border shadow-sm text-foreground">
-          <span className="text-sm font-medium" data-testid="stage-counter">
-            {index + 1} <span className="text-muted-foreground mr-1">/</span> {total}
+    <div className="flex min-w-0 flex-col gap-3 bg-card p-4 text-card-foreground sm:p-5 lg:gap-5 lg:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          {total > 1 && (
+            <button type="button" className={navigation} aria-label={labels.prev} onClick={() => step(-1)}>
+              <ChevronLeftIcon className="h-5 w-5" />
+            </button>
+          )}
+          <span className="min-w-12 text-center font-mono text-sm tabular-nums" data-testid="stage-counter">
+            {index + 1} / {total}
           </span>
+          {total > 1 && (
+            <button type="button" className={navigation} aria-label={labels.next} onClick={() => step(1)}>
+              <ChevronRightIcon className="h-5 w-5" />
+            </button>
+          )}
         </div>
+        {total > 1 && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <MoveHorizontalIcon className="h-4 w-4" />
+            {isMobile ? labels.swipe : labels.drag}
+          </span>
+        )}
       </div>
-      <div className="w-full max-w-[calc(100%-2rem)] sm:max-w-md pointer-events-auto mt-auto">
-        <div className="bg-card/90 backdrop-blur-xl border border-border/50 shadow-2xl rounded-xl overflow-hidden flex flex-col">
-          <div className="p-3 sm:p-6 pb-2 sm:pb-3">
-            <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-card-foreground truncate mb-2">{project.name}</h3>
-            <p className="text-base text-muted-foreground line-clamp-1 sm:line-clamp-2 leading-relaxed">{project.description}</p>
-          </div>
-          <div className="p-3 sm:p-6 pt-0 pb-3 sm:pb-4 flex flex-col items-start gap-4">
-            <div className="flex flex-wrap gap-2">
-              {project.isHyperobject && (
-                <span className="px-2.5 py-1 rounded border border-primary/30 bg-primary/10 text-primary-readable text-xs font-medium tracking-wide uppercase">{labels.hyperobject}</span>
-              )}
-              <span className="px-2 py-1 rounded bg-muted text-muted-foreground text-xs font-medium">{labels.categories[project.category] ?? project.category}</span>
-            </div>
-            <div className="w-full border-t border-border/40 pt-4 flex flex-row items-center justify-between">
-              <p className="text-xs text-muted-foreground italic hidden sm:block">{labels.live}</p>
-              <a
-                href={`${studioUrl}/project/${project.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm px-4 py-2 rounded-md transition-colors flex items-center justify-center gap-2 group min-h-[44px]"
-              >
-                {labels.openStudio}
-                <span className="transform group-hover:translate-x-1 transition-transform" aria-hidden="true">→</span>
-              </a>
-            </div>
-          </div>
+      <div className="my-auto min-w-0 space-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+          {project.isHyperobject && (
+            <span className="font-medium uppercase tracking-wide text-primary-readable">{labels.hyperobject}</span>
+          )}
+          <span className="text-muted-foreground">{labels.categories[project.category] ?? project.category}</span>
         </div>
+        <h3 aria-live="polite" className="text-lg font-bold leading-tight tracking-tight [overflow-wrap:anywhere] lg:text-2xl">
+          {project.name}
+        </h3>
+        <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground lg:line-clamp-3 lg:text-base">{project.description}</p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <a
+          href={`${studioUrl}/project/${project.slug}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          {labels.openStudio}
+          <span aria-hidden="true">→</span>
+        </a>
+        {live && <span className="text-xs text-muted-foreground">{labels.live}</span>}
       </div>
     </div>
   );
@@ -233,7 +256,12 @@ export interface ProjectCarousel3DProps {
 }
 
 export default function ProjectCarousel3D({ tier, labels, projects, manifest, note, studioUrl }: ProjectCarousel3DProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const count = projects.length;
+  const { index: activeIndex, steps, offset, step, handlers } = useCarouselNavigation(count);
+  const [ready, setReady] = useState<Set<string>>(() => new Set());
+  const onReady = React.useCallback((url: string) => {
+    setReady((current) => current.has(url) ? current : new Set(current).add(url));
+  }, []);
   const containerRef = useRef<HTMLDivElement>(null);
   const shouldRender = useShouldRender(containerRef);
 
@@ -246,12 +274,10 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
     return () => mql.removeEventListener('change', handler as (e: MediaQueryListEvent) => void);
   }, []);
 
-  useEffect(() => {
-    if (activeIndex >= projects.length) setActiveIndex(Math.max(0, projects.length - 1));
-  }, [projects.length, activeIndex]);
-
   const urls = useMemo(() => projects.map((p) => modelUrl(manifest, p.slug, 'lod1')), [projects, manifest]);
   const activeProject = projects[activeIndex];
+  const activeUrl = urls[activeIndex];
+  const live = !!activeUrl && ready.has(activeUrl);
   const lite = tier === 'lite';
   const fov = isMobile ? 60 : 45;
   const dpr: [number, number] = lite || isMobile ? [1, 1] : [1, 2];
@@ -261,74 +287,60 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
       ref={containerRef}
       data-testid="commons-stage"
       data-stage-tier={tier}
-      className="relative w-full h-[60vh] phone-landscape:h-[70vh] sm:h-[60vh] lg:h-[70vh] rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-xl flex flex-col hide-scrollcontrols-scrollbar"
+      className="w-full overflow-hidden rounded-xl border border-border bg-card"
     >
-      {note && projects.length > 0 && (
-        <div className="absolute top-4 left-4 z-20 pointer-events-none bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 shadow-lg">
-          <span className="text-xs text-zinc-300 font-medium">{note}</span>
-        </div>
+      {note && count > 0 && (
+        <p className="border-b border-border px-4 py-2 text-sm text-muted-foreground">{note}</p>
       )}
-
-      <Canvas
-        camera={{ position: [0, 0, 6], fov }}
-        className="w-full h-full flex-grow"
-        dpr={dpr}
-        frameloop={shouldRender ? 'always' : 'never'}
-        gl={{ antialias: !lite, powerPreference: lite ? 'low-power' : 'default' }}
-      >
-        <color attach="background" args={['#0a0a0a']} />
-        <ambientLight intensity={0.6} />
-        <directionalLight position={[-5, 5, 5]} intensity={0.6} />
-        <pointLight position={[0, 5, -5]} intensity={0.5} />
-        <Suspense fallback={null}>
-          {projects.length > 0 && (
-            <ScrollControls pages={Math.max(1, projects.length * 0.5)} damping={0.2} horizontal infinite distance={1}>
-              <CarouselTrack urls={urls} onActiveChange={setActiveIndex} />
-            </ScrollControls>
-          )}
-          {!lite && !isMobile && <ContactShadows position={[0, -2, 0]} opacity={0.4} scale={20} blur={2} far={4.5} />}
-        </Suspense>
-      </Canvas>
-
-      {projects.length === 0 && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none">
-          <p className="text-zinc-400 text-lg">{labels.noResults}</p>
-        </div>
-      )}
-
-      {activeProject && (
-        <CarouselUIOverlay project={activeProject} index={activeIndex} total={projects.length} labels={labels} studioUrl={studioUrl} />
-      )}
-
-      {projects.length > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setActiveIndex((i) => (i - 1 + projects.length) % projects.length)}
-            className="sm:hidden absolute left-2 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white/80 active:bg-white/20"
-            aria-label={labels.prev}
-          >
-            <ChevronLeftIcon className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveIndex((i) => (i + 1) % projects.length)}
-            className="sm:hidden absolute right-2 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white/80 active:bg-white/20"
-            aria-label={labels.next}
-          >
-            <ChevronRightIcon className="w-5 h-5" />
-          </button>
-          <div className="absolute bottom-6 right-6 z-20 pointer-events-none flex items-center gap-2 bg-black/50 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 shadow-lg text-white/80 motion-safe:animate-pulse">
-            <MoveHorizontalIcon className="w-5 h-5" />
-            <span className="text-sm font-medium tracking-wide">{isMobile ? labels.swipe : labels.drag}</span>
+      <div className="grid min-w-0 sm:grid-cols-[minmax(0,1fr)_minmax(18rem,39%)]">
+        <div
+          data-testid="stage-viewport"
+          className={`relative min-h-[clamp(13rem,40svh,22rem)] min-w-0 bg-zinc-950 sm:min-h-[clamp(16rem,48svh,32rem)] ${count > 1 ? 'touch-pan-y touch-pinch-zoom select-none cursor-grab active:cursor-grabbing' : ''}`}
+          {...handlers}
+        >
+          <div className="pointer-events-none absolute inset-0">
+            <Canvas
+              camera={{ position: [0, 0, 6], fov }}
+              className="w-full h-full flex-grow"
+              dpr={dpr}
+              frameloop={shouldRender ? 'always' : 'never'}
+              gl={{ antialias: !lite, powerPreference: lite ? 'low-power' : 'default' }}
+            >
+              <color attach="background" args={['#0a0a0a']} />
+              <ambientLight intensity={0.6} />
+              <directionalLight position={[-5, 5, 5]} intensity={0.6} />
+              <pointLight position={[0, 5, -5]} intensity={0.5} />
+              <Suspense fallback={null}>
+                {projects.length > 0 && (
+                  <CarouselTrack urls={urls} steps={steps} offset={offset} onReady={onReady} />
+                )}
+                {!lite && !isMobile && <ContactShadows position={[0, -2, 0]} opacity={0.4} scale={20} blur={2} far={4.5} />}
+              </Suspense>
+            </Canvas>
           </div>
-        </>
-      )}
-
-      <style>{`
-        .hide-scrollcontrols-scrollbar div { scrollbar-width: none !important; -ms-overflow-style: none !important; }
-        .hide-scrollcontrols-scrollbar div::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
-      `}</style>
+          {activeProject && !live && (
+            <img
+              alt={activeProject.name}
+              src={activeProject.thumbnail}
+              className="pointer-events-none absolute inset-0 h-full w-full bg-zinc-950 object-contain"
+            />
+          )}
+        </div>
+        {activeProject ? (
+          <CarouselDetails
+            project={activeProject}
+            index={activeIndex}
+            total={count}
+            labels={labels}
+            studioUrl={studioUrl}
+            isMobile={isMobile}
+            live={live}
+            step={step}
+          />
+        ) : (
+          <p className="self-center p-5 text-muted-foreground">{labels.noResults}</p>
+        )}
+      </div>
     </div>
   );
 }

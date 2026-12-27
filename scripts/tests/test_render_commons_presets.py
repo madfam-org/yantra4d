@@ -253,3 +253,37 @@ def test_malformed_json_types_are_integrity_errors(tmp_path, malformed):
     (tmp_path / "manifest.json").write_text(json.dumps(malformed))
     with pytest.raises(archive.ArchiveError, match="malformed"):
         archive.check_archive(tmp_path)
+
+
+def test_id_only_preset_and_curated_graph_twin_use_the_script(frozen):
+    root, _, manifest = frozen
+    mode = manifest["modes"][0]
+    mode["graph_file"] = "widget.graph.json"
+    for preset in manifest["presets"]:
+        preset["id"] = preset.pop("slug")
+    (root / "widget/project.json").write_text(json.dumps(manifest))
+    (root / "widget/widget.graph.json").write_text("{}")
+    _git(root, "add", ".")
+    _git(root, "commit", "-qm", "curated graph twin")
+    items, _ = archive.preset_items(root, "widget", {"small"})
+    assert items[0]["source_file"] == "main.py"
+    assert items[0]["key"] == "solid/widget/small"
+    assert archive.projection_files(root, items[0]) == [
+        ("front", "widget/docs/projections/small-front.svg")]
+    (root / "widget/project.meta.json").write_text('{"source":{"type":"fork"}}')
+    with pytest.raises(archive.ArchiveError, match="trusted public"):
+        archive.preset_items(root, "widget")
+
+
+def test_conflicting_ids_and_primary_graph_still_fail(frozen):
+    root, _, manifest = frozen
+    path = root / "widget/project.json"
+    manifest["presets"].append({"id": "small"})
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(archive.ArchiveError, match="duplicate"):
+        archive.preset_items(root, "widget")
+    manifest["presets"].pop()
+    manifest["modes"][0]["scad_file"] = "widget.graph.json"
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(archive.ArchiveError, match="native CadQuery"):
+        archive.preset_items(root, "widget")

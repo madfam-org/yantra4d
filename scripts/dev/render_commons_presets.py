@@ -122,11 +122,15 @@ def native_helpers():
     return _module("archive_native_thumbnails", REPO / "scripts/dev/render_commons_thumbnails.py")
 
 
-def normalize_parameters(manifest: dict, requested: dict) -> dict:
-    # Share the API normalizer, without importing an engine, app or request context.
+def _api_path() -> None:
+    # Import the API policy without starting the server or any render engine.
     api = str(REPO / "apps/api")
     if api not in sys.path:
         sys.path.insert(0, api)
+
+
+def normalize_parameters(manifest: dict, requested: dict) -> dict:
+    _api_path()
     from services.engine.parameter_validation import validate_parameters
 
     defs = manifest.get("parameters") or []
@@ -140,6 +144,15 @@ def normalize_parameters(manifest: dict, requested: dict) -> dict:
     if rejected:
         raise ArchiveError(f"rejected parameters: {', '.join(sorted(rejected))}")
     return resolved
+
+
+def preset_name(preset: dict) -> str:
+    # Most catalogue cartridges declare an id. Historical presets also carry
+    # a stable slug. Use the same key for selection and projection lookup.
+    name = preset.get("slug", preset.get("id"))
+    if not isinstance(name, str) or not SLUG.fullmatch(name):
+        raise ArchiveError(f"invalid preset slug: {name}")
+    return name
 
 
 def preset_items(root: Path, slug: str, selected: set[str] | None = None,
@@ -156,7 +169,7 @@ def preset_items(root: Path, slug: str, selected: set[str] | None = None,
     presets = [{"slug": "archetype-default", "kind": "archetype", "values": {},
                 "source": "Manifest defaults; no historical product or edition is asserted."},
                *manifest.get("presets", [])]
-    names = [p.get("slug") for p in presets]
+    names = [preset_name(p) for p in presets]
     if len(set(names)) != len(names):
         raise ArchiveError(f"{slug}: duplicate preset identities")
     if selected and selected - set(names):
@@ -164,13 +177,15 @@ def preset_items(root: Path, slug: str, selected: set[str] | None = None,
     modes = {m["id"]: m for m in manifest.get("modes", [])}
     if not modes:
         raise ArchiveError(f"{slug}: no modes")
+    _api_path()
+    from manifest import ProjectManifest
+    from services.engine.render_source import render_source_for_mode
+
+    project = ProjectManifest(manifest, root / slug)
     items, skipped = [], []
-    for preset in presets:
-        name = preset["slug"]
+    for preset, name in zip(presets, names):
         if selected and name not in selected:
             continue
-        if not SLUG.fullmatch(name):
-            raise ArchiveError(f"invalid preset slug: {name}")
         if preset.get("kind") == "fold_state":
             skipped.append(f"solid/{slug}/{name}")
             continue
@@ -178,10 +193,13 @@ def preset_items(root: Path, slug: str, selected: set[str] | None = None,
         if mode_id not in modes:
             raise ArchiveError(f"{slug}/{name}: unknown mode {mode_id}")
         mode = modes[mode_id]
-        engine = mode.get("engine") or manifest.get("project", {}).get("engine", "openscad")
-        source_file = mode.get("scad_file", "")
-        if engine != "cadquery" or not source_file.endswith((".py", ".cq")) or mode.get("graph_file"):
+        # Curated CadQuery scripts stay authoritative when a graph twin is
+        # present. Resolve exactly what the worker would run, never the twin.
+        source = render_source_for_mode(project, mode_id)
+        if (not source or source.is_graph or source.engine != "cadquery"
+                or not source.filename.endswith((".py", ".cq"))):
             raise ArchiveError(f"{slug}/{name}: only trusted native CadQuery modes supported")
+        source_file = source.filename
         safe_file(root / slug, source_file)
         if f"{slug}/{source_file}" not in git(root, "ls-files", "--", f"{slug}/{source_file}").splitlines():
             raise ArchiveError("mode source must be committed")
@@ -203,12 +221,13 @@ def preset_items(root: Path, slug: str, selected: set[str] | None = None,
 def runtime_identity() -> dict:
     paths = ["scripts/dev/render_commons_presets.py", "scripts/dev/render_commons_thumbnails.py",
              "apps/api/services/engine/cq_runner.py", "apps/api/services/engine/cq_sandbox.py",
-             "apps/api/services/engine/parameter_validation.py"]
+             "apps/api/services/engine/parameter_validation.py",
+             "apps/api/manifest.py", "apps/api/services/engine/render_source.py"]
     files = [{"path": p, "sha256": file_hash(REPO / p)} for p in paths]
     versions = {"python": platform.python_version(), "platform": platform.system(),
                 "machine": platform.machine()}
     metadata = {}
-    for name in ["cadquery", "cadquery-ocp", "trimesh", "numpy", "Pillow", "matplotlib", "commons-sandbox"]:
+    for name in ["cadquery", "cadquery-ocp", "trimesh", "numpy", "Pillow", "matplotlib", "madfam-commons-sandbox"]:
         try:
             dist = distribution(name)
             versions[name] = version(name)
@@ -234,7 +253,7 @@ def runtime_identity() -> dict:
 
 def projection_files(root: Path, item: dict) -> list[tuple[str, str]]:
     # Longest preset prefix prevents preset 'a' stealing 'a-longer-front.svg'.
-    names = ["archetype-default", *[p["slug"] for p in item["manifest"].get("presets", [])]]
+    names = ["archetype-default", *[preset_name(p) for p in item["manifest"].get("presets", [])]]
     matches = []
     for p in sorted((root / item["slug"] / "docs/projections").glob("*.svg")):
         owner = next((n for n in sorted(names, key=len, reverse=True) if p.stem.startswith(n + "-")), None)

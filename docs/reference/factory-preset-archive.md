@@ -8,8 +8,10 @@ are unsigned; entry_digest is a cache identity, not a cryptographic signature or
 
 It evaluates trusted public CadQuery modes through the existing sandboxed
 `cq_runner.py`, produces a GLB and WebP for every selected preset, and copies any
-matching committed source SVG projections. Other engines explicitly fail in this
-first producer. Run in the existing native geometry environment with CadQuery,
+matching committed source SVG projections. For a curated script with a graph twin, the worker's
+source resolver selects the script. A graph as primary source remains unsupported.
+Preset selection and projection lookup both use `slug`, falling back to `id` when
+no slug is declared. Duplicate keys are rejected before filtering. Run in the existing native geometry environment with CadQuery,
 commons-sandbox, trimesh, numpy, Pillow and matplotlib installed.
 
 ```sh

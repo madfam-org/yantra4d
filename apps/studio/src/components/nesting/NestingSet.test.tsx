@@ -26,6 +26,21 @@ describe('NestingSet', () => {
   beforeEach(() => { localStorage.clear(); scene.available = true; vi.clearAllMocks() })
   afterEach(cleanup)
 
+  it('calls the active viewer only when the camera controls are used', async () => {
+    visit()
+    await screen.findByRole('button', { name: 'Reset view' })
+    expect(scene.zoom).not.toHaveBeenCalled()
+    expect(scene.rotate).not.toHaveBeenCalled()
+    expect(scene.reset).not.toHaveBeenCalled()
+    click('Zoom in')
+    click('Zoom out')
+    click('Rotate 30°')
+    click('Reset view')
+    expect(scene.zoom.mock.calls).toEqual([[1.25], [0.8]])
+    expect(scene.rotate).toHaveBeenCalledTimes(1)
+    expect(scene.reset).toHaveBeenCalledTimes(1)
+  })
+
   it('starts on the smallest print pair and takes the selected gap to the editor', async () => {
     visit()
     await screen.findByRole('button', { name: 'Reset view' })

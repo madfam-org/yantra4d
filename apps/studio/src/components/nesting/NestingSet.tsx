@@ -12,6 +12,12 @@ import CaseKit from './CaseKit'
 import './nesting.css'
 
 const views: View[] = ['plate', 'inspect', 'family', 'section']
+const controls = [
+  ['closer', Plus, (scene: Viewer) => scene.zoom(1.25)],
+  ['farther', Minus, (scene: Viewer) => scene.zoom(0.8)],
+  ['turn', RotateCw, (scene: Viewer) => scene.rotate()],
+  ['reset', RotateCcw, (scene: Viewer) => scene.reset()],
+] as const
 
 export default function NestingSet({ showKit = false }: { showKit?: boolean }) {
   return showKit ? <CaseKit /> : <DollSet />
@@ -112,13 +118,9 @@ function DollSet() {
               </div>
             )}
             {status === 'ready' && <div className="nest-nav bg-background border shadow-sm" role="group" aria-label={t('nest.view')}>
-              {([
-                ['closer', Plus, () => viewer.current?.zoom(1.25)],
-                ['farther', Minus, () => viewer.current?.zoom(0.8)],
-                ['turn', RotateCw, () => viewer.current?.rotate()],
-                ['reset', RotateCcw, () => viewer.current?.reset()],
-              ] as const).map(([label, Icon, action]) => (
-                <Button key={label} size="icon" className="size-11" variant="ghost" onClick={action}
+              {controls.map(([label, Icon, action]) => (
+                <Button key={label} size="icon" className="size-11" variant="ghost"
+                  onClick={() => { if (viewer.current) action(viewer.current) }}
                   aria-label={name(label)} title={name(label)}><Icon aria-hidden /></Button>
               ))}
             </div>}

@@ -68,8 +68,8 @@ const renderStage = (over: Partial<React.ComponentProps<typeof ProjectCarousel3D
 
 // jsdom 24 lacks PointerEvent. Keep the coordinate and primary-pointer
 // fields on a bubbling mouse event instead of dropping them from the test.
-function pointer(area: HTMLElement, kind: string, x: number, y = 80, pointerType = 'touch') {
-  const event = new MouseEvent(kind === 'lost' ? 'lostpointercapture' : 'pointer' + kind, { bubbles: true, clientX: x, clientY: y, button: 0 })
+function pointer(area: HTMLElement, kind: string, x: number, y = 80, pointerType = 'touch', buttons = 0) {
+  const event = new MouseEvent(kind === 'lost' ? 'lostpointercapture' : 'pointer' + kind, { bubbles: true, clientX: x, clientY: y, button: 0, buttons })
   Object.defineProperties(event, { pointerType: { value: pointerType }, pointerId: { value: 1 }, isPrimary: { value: true } })
   fireEvent(area, event)
 }
@@ -347,6 +347,18 @@ describe('ProjectCarousel3D', () => {
     expect(hint().querySelectorAll('path')).toHaveLength(2)
     pointer(area, 'over', 30, 40, 'pen')
     expect(screen.getByText(LABELS.swipe)).toBeInTheDocument()
+  })
+
+  it('keeps the contact hint when a pen press also triggers a pressed mouse enter', () => {
+    loadMesh()
+    renderStage({ projects: PROJECTS.slice(0, 2) })
+    const area = viewport()
+    pointer(area, 'down', 60, 70, 'pen', 1)
+    pointer(area, 'over', 60, 70, 'mouse', 1)
+    expect(screen.getByText(LABELS.swipe)).toBeInTheDocument()
+    pointer(area, 'up', 60, 70, 'pen')
+    pointer(area, 'over', 70, 80, 'mouse')
+    expect(screen.getByText(LABELS.drag)).toBeInTheDocument()
   })
 
   it('offers vertical inspection on a loaded single result only with a mouse', () => {

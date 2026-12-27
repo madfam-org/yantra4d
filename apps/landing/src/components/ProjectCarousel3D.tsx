@@ -310,7 +310,9 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
         <div
           data-testid="stage-viewport"
           className={`relative min-h-[clamp(13rem,40svh,22rem)] min-w-0 bg-zinc-950 sm:min-h-[clamp(16rem,48svh,32rem)] ${count > 1 ? 'touch-pan-y touch-pinch-zoom' : ''} ${count > 1 || live ? 'select-none cursor-grab active:cursor-grabbing' : ''}`}
-          onPointerEnter={notePointer}
+          // A pen press can generate a second, pressed mouse enter.
+          // Only an idle hover or a new press should change the hint.
+          onPointerEnter={(event) => { if (event.buttons === 0) notePointer(event); }}
           onPointerDownCapture={notePointer}
           {...(count > 1 || live ? handlers : {})}
         >

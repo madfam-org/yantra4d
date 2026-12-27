@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "generated": "2026-12-23T07:34:19Z",
+  "generated": "2026-12-27T08:42:51Z",
   "generator": "scripts/dev/optimize-commons-models.mjs",
   "source": {
     "kind": "render-api",
-    "commons_pin": "22894830f91c869c2fb40734c76dd68624e47d7b"
+    "commons_pin": "37f1c285d5dbd2fe166a2801196ba36b58b86ecc"
   },
   "budgets": {
     "lod1Bytes": 12288,
@@ -133,6 +133,29 @@
       ]
     },
     {
+      "slug": "alarm-works",
+      "size": 4064,
+      "lod1": {
+        "file": "alarm-works.lod1.glb",
+        "bytes": 4064,
+        "triangles": 772
+      }
+    },
+    {
+      "slug": "aneroid-capsule",
+      "size": 11052,
+      "lod1": {
+        "file": "aneroid-capsule.lod1.glb",
+        "bytes": 11052,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "aneroid-capsule.lod0.glb",
+        "bytes": 56720,
+        "triangles": 15904
+      }
+    },
+    {
       "slug": "angle-gauge",
       "size": 1756,
       "lod1": {
@@ -233,6 +256,15 @@
       }
     },
     {
+      "slug": "automatic-winding",
+      "size": 6972,
+      "lod1": {
+        "file": "automatic-winding.lod1.glb",
+        "bytes": 6972,
+        "triangles": 1652
+      }
+    },
+    {
       "slug": "bag-clip",
       "size": 1688,
       "lod1": {
@@ -257,6 +289,20 @@
         "file": "bag-sealer.lod1.glb",
         "bytes": 1628,
         "triangles": 124
+      }
+    },
+    {
+      "slug": "balance-and-spring",
+      "size": 10164,
+      "lod1": {
+        "file": "balance-and-spring.lod1.glb",
+        "bytes": 10164,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "balance-and-spring.lod0.glb",
+        "bytes": 13928,
+        "triangles": 3576
       }
     },
     {
@@ -499,6 +545,20 @@
         "file": "bias-tape-maker.lod1.glb",
         "bytes": 2020,
         "triangles": 228
+      }
+    },
+    {
+      "slug": "big-date",
+      "size": 9952,
+      "lod1": {
+        "file": "big-date.lod1.glb",
+        "bytes": 9952,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "big-date.lod0.glb",
+        "bytes": 17820,
+        "triangles": 4972
       }
     },
     {
@@ -943,6 +1003,29 @@
       }
     },
     {
+      "slug": "caesium-beam-tube",
+      "size": 4176,
+      "lod1": {
+        "file": "caesium-beam-tube.lod1.glb",
+        "bytes": 4176,
+        "triangles": 836
+      }
+    },
+    {
+      "slug": "calendar-works",
+      "size": 9820,
+      "lod1": {
+        "file": "calendar-works.lod1.glb",
+        "bytes": 9820,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "calendar-works.lod0.glb",
+        "bytes": 56312,
+        "triangles": 18054
+      }
+    },
+    {
       "slug": "caliper-stand",
       "size": 4048,
       "lod1": {
@@ -1119,6 +1202,29 @@
       }
     },
     {
+      "slug": "chime-works",
+      "size": 10412,
+      "lod1": {
+        "file": "chime-works.lod1.glb",
+        "bytes": 10412,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "chime-works.lod0.glb",
+        "bytes": 12996,
+        "triangles": 3252
+      }
+    },
+    {
+      "slug": "chronograph-works",
+      "size": 9808,
+      "lod1": {
+        "file": "chronograph-works.lod1.glb",
+        "bytes": 9808,
+        "triangles": 2484
+      }
+    },
+    {
       "slug": "circuit-trainer",
       "size": 9924,
       "lod1": {
@@ -1184,6 +1290,20 @@
       ]
     },
     {
+      "slug": "clock-gears",
+      "size": 9856,
+      "lod1": {
+        "file": "clock-gears.lod1.glb",
+        "bytes": 9856,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "clock-gears.lod0.glb",
+        "bytes": 17172,
+        "triangles": 4980
+      }
+    },
+    {
       "slug": "coaster",
       "size": 9836,
       "lod1": {
@@ -1195,6 +1315,15 @@
         "file": "coaster.lod0.glb",
         "bytes": 10228,
         "triangles": 2646
+      }
+    },
+    {
+      "slug": "coaxial-escapement",
+      "size": 9028,
+      "lod1": {
+        "file": "coaxial-escapement.lod1.glb",
+        "bytes": 9028,
+        "triangles": 2200
       }
     },
     {
@@ -1241,6 +1370,15 @@
         "file": "compass-housing.lod0.glb",
         "bytes": 18156,
         "triangles": 4940
+      }
+    },
+    {
+      "slug": "compensated-pendulum",
+      "size": 4216,
+      "lod1": {
+        "file": "compensated-pendulum.lod1.glb",
+        "bytes": 4216,
+        "triangles": 912
       }
     },
     {
@@ -1463,6 +1601,15 @@
       }
     },
     {
+      "slug": "cuckoo-works",
+      "size": 2144,
+      "lod1": {
+        "file": "cuckoo-works.lod1.glb",
+        "bytes": 2144,
+        "triangles": 248
+      }
+    },
+    {
       "slug": "cufflink-fixed-bar",
       "size": 2728,
       "lod1": {
@@ -1642,6 +1789,20 @@
       }
     },
     {
+      "slug": "cylinder-escapement",
+      "size": 10012,
+      "lod1": {
+        "file": "cylinder-escapement.lod1.glb",
+        "bytes": 10012,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "cylinder-escapement.lod0.glb",
+        "bytes": 16376,
+        "triangles": 4358
+      }
+    },
+    {
       "slug": "d-ring",
       "size": 3532,
       "lod1": {
@@ -1684,6 +1845,15 @@
         "file": "desk-riser.lod1.glb",
         "bytes": 3364,
         "triangles": 636
+      }
+    },
+    {
+      "slug": "detent-escapement",
+      "size": 6272,
+      "lod1": {
+        "file": "detent-escapement.lod1.glb",
+        "bytes": 6272,
+        "triangles": 1484
       }
     },
     {
@@ -1986,6 +2156,20 @@
       }
     },
     {
+      "slug": "drum-rope-guide",
+      "size": 9916,
+      "lod1": {
+        "file": "drum-rope-guide.lod1.glb",
+        "bytes": 9916,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "drum-rope-guide.lod0.glb",
+        "bytes": 35528,
+        "triangles": 10708
+      }
+    },
+    {
       "slug": "dryer-holster",
       "size": 5552,
       "lod1": {
@@ -2020,6 +2204,15 @@
         "file": "duct-adapter.lod0.glb",
         "bytes": 31240,
         "triangles": 8388
+      }
+    },
+    {
+      "slug": "duplex-escapement",
+      "size": 6932,
+      "lod1": {
+        "file": "duplex-escapement.lod1.glb",
+        "bytes": 6932,
+        "triangles": 1616
       }
     },
     {
@@ -2091,6 +2284,15 @@
       }
     },
     {
+      "slug": "electric-balance",
+      "size": 8860,
+      "lod1": {
+        "file": "electric-balance.lod1.glb",
+        "bytes": 8860,
+        "triangles": 2198
+      }
+    },
+    {
       "slug": "electronics-enclosure",
       "size": 6484,
       "lod1": {
@@ -2133,6 +2335,24 @@
         "file": "epaulette-board.lod1.glb",
         "bytes": 2024,
         "triangles": 228
+      }
+    },
+    {
+      "slug": "escape-wheel",
+      "size": 6404,
+      "lod1": {
+        "file": "escape-wheel.lod1.glb",
+        "bytes": 6404,
+        "triangles": 1484
+      }
+    },
+    {
+      "slug": "escapement-pallets",
+      "size": 2940,
+      "lod1": {
+        "file": "escapement-pallets.lod1.glb",
+        "bytes": 2940,
+        "triangles": 452
       }
     },
     {
@@ -2394,6 +2614,20 @@
       }
     },
     {
+      "slug": "flip-display",
+      "size": 10124,
+      "lod1": {
+        "file": "flip-display.lod1.glb",
+        "bytes": 10124,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "flip-display.lod0.glb",
+        "bytes": 17484,
+        "triangles": 4820
+      }
+    },
+    {
       "slug": "fluted-spacer-bead",
       "size": 4256,
       "lod1": {
@@ -2589,6 +2823,20 @@
         "file": "funnel.lod0.glb",
         "bytes": 22228,
         "triangles": 5636
+      }
+    },
+    {
+      "slug": "fusee-and-chain",
+      "size": 10736,
+      "lod1": {
+        "file": "fusee-and-chain.lod1.glb",
+        "bytes": 10736,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "fusee-and-chain.lod0.glb",
+        "bytes": 56568,
+        "triangles": 16112
       }
     },
     {
@@ -3109,6 +3357,24 @@
       }
     },
     {
+      "slug": "grasshopper-escapement",
+      "size": 8504,
+      "lod1": {
+        "file": "grasshopper-escapement.lod1.glb",
+        "bytes": 8504,
+        "triangles": 2124
+      }
+    },
+    {
+      "slug": "gravity-escapement",
+      "size": 5344,
+      "lod1": {
+        "file": "gravity-escapement.lod1.glb",
+        "bytes": 5344,
+        "triangles": 1212
+      }
+    },
+    {
       "slug": "greenhouse-lid",
       "size": 9328,
       "lod1": {
@@ -3457,11 +3723,20 @@
     },
     {
       "slug": "hinge-hyperobject",
-      "size": 1420,
+      "size": 1796,
       "lod1": {
         "file": "hinge-hyperobject.lod1.glb",
-        "bytes": 1420,
-        "triangles": 28
+        "bytes": 1796,
+        "triangles": 132
+      }
+    },
+    {
+      "slug": "hinge-lock-plate",
+      "size": 5600,
+      "lod1": {
+        "file": "hinge-lock-plate.lod1.glb",
+        "bytes": 5600,
+        "triangles": 1370
       }
     },
     {
@@ -3897,6 +4172,15 @@
       }
     },
     {
+      "slug": "impulse-clock",
+      "size": 6944,
+      "lod1": {
+        "file": "impulse-clock.lod1.glb",
+        "bytes": 6944,
+        "triangles": 1604
+      }
+    },
+    {
       "slug": "index-carriage",
       "size": 5240,
       "lod1": {
@@ -4131,6 +4415,15 @@
       }
     },
     {
+      "slug": "jewel-bearing",
+      "size": 4696,
+      "lod1": {
+        "file": "jewel-bearing.lod1.glb",
+        "bytes": 4696,
+        "triangles": 920
+      }
+    },
+    {
       "slug": "jewel-case",
       "size": 8728,
       "lod1": {
@@ -4254,6 +4547,20 @@
       }
     },
     {
+      "slug": "jumping-hours",
+      "size": 9792,
+      "lod1": {
+        "file": "jumping-hours.lod1.glb",
+        "bytes": 9792,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "jumping-hours.lod0.glb",
+        "bytes": 20012,
+        "triangles": 5704
+      }
+    },
+    {
       "slug": "keep-case",
       "size": 6888,
       "lod1": {
@@ -4313,6 +4620,20 @@
         "file": "key-organizer.lod1.glb",
         "bytes": 4580,
         "triangles": 944
+      }
+    },
+    {
+      "slug": "keyless-works",
+      "size": 10100,
+      "lod1": {
+        "file": "keyless-works.lod1.glb",
+        "bytes": 10100,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "keyless-works.lod0.glb",
+        "bytes": 12884,
+        "triangles": 3348
       }
     },
     {
@@ -4520,6 +4841,15 @@
         "file": "lens-cap.lod1.glb",
         "bytes": 7272,
         "triangles": 1708
+      }
+    },
+    {
+      "slug": "lever-escapement",
+      "size": 5576,
+      "lod1": {
+        "file": "lever-escapement.lod1.glb",
+        "bytes": 5576,
+        "triangles": 1200
       }
     },
     {
@@ -4887,6 +5217,20 @@
       }
     },
     {
+      "slug": "mainspring-barrel",
+      "size": 10152,
+      "lod1": {
+        "file": "mainspring-barrel.lod1.glb",
+        "bytes": 10152,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "mainspring-barrel.lod0.glb",
+        "bytes": 22864,
+        "triangles": 6472
+      }
+    },
+    {
       "slug": "marker-tray",
       "size": 5676,
       "lod1": {
@@ -5082,36 +5426,36 @@
         {
           "animation": "slide-format",
           "index": 0,
-          "file": "microscope-slide-holder.lod1.glb",
-          "bytes": 3820,
+          "file": "microscope-slide-holder.slide-format.0.glb",
+          "bytes": 3840,
           "triangles": 760
         },
         {
           "animation": "slide-format",
           "index": 1,
-          "file": "microscope-slide-holder.lod1.glb",
-          "bytes": 3820,
+          "file": "microscope-slide-holder.slide-format.1.glb",
+          "bytes": 3868,
           "triangles": 760
         },
         {
           "animation": "slide-format",
           "index": 2,
-          "file": "microscope-slide-holder.lod1.glb",
-          "bytes": 3820,
+          "file": "microscope-slide-holder.slide-format.2.glb",
+          "bytes": 3856,
           "triangles": 760
         },
         {
           "animation": "slide-format",
           "index": 3,
-          "file": "microscope-slide-holder.lod1.glb",
-          "bytes": 3820,
+          "file": "microscope-slide-holder.slide-format.3.glb",
+          "bytes": 3800,
           "triangles": 760
         },
         {
           "animation": "slide-format",
           "index": 4,
-          "file": "microscope-slide-holder.lod1.glb",
-          "bytes": 3820,
+          "file": "microscope-slide-holder.slide-format.4.glb",
+          "bytes": 3860,
           "triangles": 760
         }
       ]
@@ -5146,6 +5490,20 @@
         "file": "mini-base.lod1.glb",
         "bytes": 3156,
         "triangles": 526
+      }
+    },
+    {
+      "slug": "mini-workstation",
+      "size": 9744,
+      "lod1": {
+        "file": "mini-workstation.lod1.glb",
+        "bytes": 9744,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "mini-workstation.lod0.glb",
+        "bytes": 9832,
+        "triangles": 2522
       }
     },
     {
@@ -5212,83 +5570,85 @@
       }
     },
     {
+      "slug": "moon-phase",
+      "size": 7020,
+      "lod1": {
+        "file": "moon-phase.lod1.glb",
+        "bytes": 7020,
+        "triangles": 1624
+      }
+    },
+    {
+      "slug": "motion-work",
+      "size": 4032,
+      "lod1": {
+        "file": "motion-work.lod1.glb",
+        "bytes": 4032,
+        "triangles": 748
+      }
+    },
+    {
       "slug": "motor-mount",
-      "size": 5764,
+      "size": 9820,
       "lod1": {
         "file": "motor-mount.lod1.glb",
-        "bytes": 6108,
-        "triangles": 1404
+        "bytes": 9820,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "motor-mount.lod0.glb",
+        "bytes": 10872,
+        "triangles": 2876
       },
       "frames": [
         {
           "animation": "nema-sweep",
           "index": 0,
-          "file": "motor-mount.lod1.glb",
-          "bytes": 6108,
-          "triangles": 1404
+          "file": "motor-mount.lod0.glb",
+          "bytes": 10872,
+          "triangles": 2876
         },
         {
           "animation": "nema-sweep",
           "index": 1,
           "file": "motor-mount.nema-sweep.1.glb",
-          "bytes": 5764,
-          "triangles": 1324
-        },
-        {
-          "animation": "nema-sweep",
-          "index": 2,
-          "file": "motor-mount.lod1.glb",
-          "bytes": 6108,
-          "triangles": 1404
-        },
-        {
-          "animation": "nema-sweep",
-          "index": 3,
-          "file": "motor-mount.lod1.glb",
-          "bytes": 6108,
-          "triangles": 1404
-        },
-        {
-          "animation": "nema-sweep",
-          "index": 4,
-          "file": "motor-mount.nema-sweep.4.glb",
-          "bytes": 6060,
-          "triangles": 1404
+          "bytes": 10964,
+          "triangles": 2876
         },
         {
           "animation": "wall-sweep",
           "index": 0,
           "file": "motor-mount.wall-sweep.0.glb",
-          "bytes": 6112,
-          "triangles": 1404
+          "bytes": 10844,
+          "triangles": 2876
         },
         {
           "animation": "wall-sweep",
           "index": 1,
-          "file": "motor-mount.lod1.glb",
-          "bytes": 6108,
-          "triangles": 1404
+          "file": "motor-mount.lod0.glb",
+          "bytes": 10872,
+          "triangles": 2876
         },
         {
           "animation": "wall-sweep",
           "index": 2,
           "file": "motor-mount.wall-sweep.2.glb",
-          "bytes": 6152,
-          "triangles": 1404
+          "bytes": 10928,
+          "triangles": 2876
         },
         {
           "animation": "wall-sweep",
           "index": 3,
           "file": "motor-mount.wall-sweep.3.glb",
-          "bytes": 6124,
-          "triangles": 1404
+          "bytes": 10896,
+          "triangles": 2876
         },
         {
           "animation": "wall-sweep",
           "index": 4,
           "file": "motor-mount.wall-sweep.4.glb",
-          "bytes": 6128,
-          "triangles": 1404
+          "bytes": 10912,
+          "triangles": 2876
         }
       ]
     },
@@ -5299,6 +5659,15 @@
         "file": "motor-soft-mount.lod1.glb",
         "bytes": 4848,
         "triangles": 1028
+      }
+    },
+    {
+      "slug": "mounting-panel",
+      "size": 6640,
+      "lod1": {
+        "file": "mounting-panel.lod1.glb",
+        "bytes": 6640,
+        "triangles": 1716
       }
     },
     {
@@ -5313,6 +5682,20 @@
         "file": "movement-holder.lod0.glb",
         "bytes": 21100,
         "triangles": 5844
+      }
+    },
+    {
+      "slug": "movement-plates",
+      "size": 9576,
+      "lod1": {
+        "file": "movement-plates.lod1.glb",
+        "bytes": 9576,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "movement-plates.lod0.glb",
+        "bytes": 12624,
+        "triangles": 3468
       }
     },
     {
@@ -5354,6 +5737,20 @@
         "file": "multiconnect-adapter.lod1.glb",
         "bytes": 1436,
         "triangles": 52
+      }
+    },
+    {
+      "slug": "mystery-dial",
+      "size": 9692,
+      "lod1": {
+        "file": "mystery-dial.lod1.glb",
+        "bytes": 9692,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "mystery-dial.lod0.glb",
+        "bytes": 29472,
+        "triangles": 8988
       }
     },
     {
@@ -5441,6 +5838,15 @@
         "file": "net-cup-lid.lod0.glb",
         "bytes": 23612,
         "triangles": 6694
+      }
+    },
+    {
+      "slug": "nixie-tube",
+      "size": 2916,
+      "lod1": {
+        "file": "nixie-tube.lod1.glb",
+        "bytes": 2916,
+        "triangles": 460
       }
     },
     {
@@ -5755,12 +6161,30 @@
       }
     },
     {
+      "slug": "pendulum",
+      "size": 7340,
+      "lod1": {
+        "file": "pendulum.lod1.glb",
+        "bytes": 7340,
+        "triangles": 1876
+      }
+    },
+    {
       "slug": "peristaltic-rotor",
       "size": 7864,
       "lod1": {
         "file": "peristaltic-rotor.lod1.glb",
         "bytes": 7864,
         "triangles": 1846
+      }
+    },
+    {
+      "slug": "perpetual-calendar",
+      "size": 5336,
+      "lod1": {
+        "file": "perpetual-calendar.lod1.glb",
+        "bytes": 5336,
+        "triangles": 1136
       }
     },
     {
@@ -5882,6 +6306,24 @@
       }
     },
     {
+      "slug": "pin-keeper",
+      "size": 9628,
+      "lod1": {
+        "file": "pin-keeper.lod1.glb",
+        "bytes": 9628,
+        "triangles": 2370
+      }
+    },
+    {
+      "slug": "pin-pallet-escapement",
+      "size": 5404,
+      "lod1": {
+        "file": "pin-pallet-escapement.lod1.glb",
+        "bytes": 5404,
+        "triangles": 1156
+      }
+    },
+    {
       "slug": "pin-vise",
       "size": 9684,
       "lod1": {
@@ -5893,6 +6335,20 @@
         "file": "pin-vise.lod0.glb",
         "bytes": 16008,
         "triangles": 4568
+      }
+    },
+    {
+      "slug": "pinwheel-escapement",
+      "size": 9884,
+      "lod1": {
+        "file": "pinwheel-escapement.lod1.glb",
+        "bytes": 9884,
+        "triangles": 2498
+      },
+      "lod0": {
+        "file": "pinwheel-escapement.lod0.glb",
+        "bytes": 14120,
+        "triangles": 3776
       }
     },
     {
@@ -5931,55 +6387,6 @@
         "triangles": 1104
       },
       "frames": [
-        {
-          "animation": "planet-count",
-          "index": 0,
-          "file": "planetary-gearset.planet-count.0.glb",
-          "bytes": 16392,
-          "triangles": 5396
-        },
-        {
-          "animation": "planet-count",
-          "index": 1,
-          "file": "planetary-gearset.planet-count.0.glb",
-          "bytes": 16392,
-          "triangles": 5396
-        },
-        {
-          "animation": "planet-count",
-          "index": 2,
-          "file": "planetary-gearset.planet-count.0.glb",
-          "bytes": 16392,
-          "triangles": 5396
-        },
-        {
-          "animation": "planet-count",
-          "index": 3,
-          "file": "planetary-gearset.planet-count.0.glb",
-          "bytes": 16392,
-          "triangles": 5396
-        },
-        {
-          "animation": "planet-count",
-          "index": 4,
-          "file": "planetary-gearset.planet-count.0.glb",
-          "bytes": 16392,
-          "triangles": 5396
-        },
-        {
-          "animation": "planet-count",
-          "index": 5,
-          "file": "planetary-gearset.planet-count.0.glb",
-          "bytes": 16392,
-          "triangles": 5396
-        },
-        {
-          "animation": "planet-count",
-          "index": 6,
-          "file": "planetary-gearset.planet-count.0.glb",
-          "bytes": 16392,
-          "triangles": 5396
-        },
         {
           "animation": "ratio-sweep",
           "index": 0,
@@ -6352,6 +6759,20 @@
       }
     },
     {
+      "slug": "projection-clock",
+      "size": 10676,
+      "lod1": {
+        "file": "projection-clock.lod1.glb",
+        "bytes": 10676,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "projection-clock.lod0.glb",
+        "bytes": 23576,
+        "triangles": 6428
+      }
+    },
+    {
       "slug": "prong-stone-basket",
       "size": 4788,
       "lod1": {
@@ -6452,6 +6873,15 @@
       }
     },
     {
+      "slug": "quartz-module",
+      "size": 5260,
+      "lod1": {
+        "file": "quartz-module.lod1.glb",
+        "bytes": 5260,
+        "triangles": 1188
+      }
+    },
+    {
       "slug": "rack-accessory",
       "size": 3892,
       "lod1": {
@@ -6529,6 +6959,15 @@
       }
     },
     {
+      "slug": "rectangular-sheet-stock",
+      "size": 1324,
+      "lod1": {
+        "file": "rectangular-sheet-stock.lod1.glb",
+        "bytes": 1324,
+        "triangles": 12
+      }
+    },
+    {
       "slug": "reed-cap",
       "size": 9796,
       "lod1": {
@@ -6544,10 +6983,10 @@
     },
     {
       "slug": "relief",
-      "size": 3540,
+      "size": 3568,
       "lod1": {
         "file": "relief.lod1.glb",
-        "bytes": 3540,
+        "bytes": 3568,
         "triangles": 688
       }
     },
@@ -6558,6 +6997,33 @@
         "file": "reliquary-vial-pendant.lod1.glb",
         "bytes": 5440,
         "triangles": 1168
+      }
+    },
+    {
+      "slug": "remontoire",
+      "size": 4340,
+      "lod1": {
+        "file": "remontoire.lod1.glb",
+        "bytes": 4340,
+        "triangles": 864
+      }
+    },
+    {
+      "slug": "repeater-works",
+      "size": 3600,
+      "lod1": {
+        "file": "repeater-works.lod1.glb",
+        "bytes": 3600,
+        "triangles": 628
+      }
+    },
+    {
+      "slug": "retrograde-display",
+      "size": 4136,
+      "lod1": {
+        "file": "retrograde-display.lod1.glb",
+        "bytes": 4136,
+        "triangles": 780
       }
     },
     {
@@ -7236,6 +7702,15 @@
       }
     },
     {
+      "slug": "segment-display",
+      "size": 1924,
+      "lod1": {
+        "file": "segment-display.lod1.glb",
+        "bytes": 1924,
+        "triangles": 180
+      }
+    },
+    {
       "slug": "sensor-mount-plate",
       "size": 9332,
       "lod1": {
@@ -7472,11 +7947,11 @@
     },
     {
       "slug": "shelf-bracket",
-      "size": 2368,
+      "size": 3268,
       "lod1": {
         "file": "shelf-bracket.lod1.glb",
-        "bytes": 2368,
-        "triangles": 332
+        "bytes": 3268,
+        "triangles": 624
       }
     },
     {
@@ -7568,6 +8043,20 @@
         "file": "size-marker-ring.lod0.glb",
         "bytes": 33804,
         "triangles": 9828
+      }
+    },
+    {
+      "slug": "sky-dial",
+      "size": 9628,
+      "lod1": {
+        "file": "sky-dial.lod1.glb",
+        "bytes": 9628,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "sky-dial.lod0.glb",
+        "bytes": 50988,
+        "triangles": 16096
       }
     },
     {
@@ -8017,6 +8506,15 @@
       }
     },
     {
+      "slug": "split-seconds",
+      "size": 8732,
+      "lod1": {
+        "file": "split-seconds.lod1.glb",
+        "bytes": 8732,
+        "triangles": 2220
+      }
+    },
+    {
       "slug": "split-shank-setting-ring",
       "size": 5932,
       "lod1": {
@@ -8092,6 +8590,15 @@
         "file": "stemfie.lod0.glb",
         "bytes": 10868,
         "triangles": 2768
+      }
+    },
+    {
+      "slug": "stepping-motor",
+      "size": 5548,
+      "lod1": {
+        "file": "stepping-motor.lod1.glb",
+        "bytes": 5548,
+        "triangles": 1280
       }
     },
     {
@@ -8174,6 +8681,15 @@
         "file": "strike-plate.lod1.glb",
         "bytes": 4992,
         "triangles": 1052
+      }
+    },
+    {
+      "slug": "striking-works",
+      "size": 4216,
+      "lod1": {
+        "file": "striking-works.lod1.glb",
+        "bytes": 4216,
+        "triangles": 784
       }
     },
     {
@@ -8290,6 +8806,20 @@
       }
     },
     {
+      "slug": "sun-cams",
+      "size": 9768,
+      "lod1": {
+        "file": "sun-cams.lod1.glb",
+        "bytes": 9768,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "sun-cams.lod0.glb",
+        "bytes": 10496,
+        "triangles": 2700
+      }
+    },
+    {
       "slug": "superformula",
       "size": 11480,
       "lod1": {
@@ -8324,6 +8854,15 @@
         "file": "switch-mount.lod0.glb",
         "bytes": 21072,
         "triangles": 5886
+      }
+    },
+    {
+      "slug": "synchronous-clock-motor",
+      "size": 7732,
+      "lod1": {
+        "file": "synchronous-clock-motor.lod1.glb",
+        "bytes": 7732,
+        "triangles": 1848
       }
     },
     {
@@ -8596,6 +9135,20 @@
       }
     },
     {
+      "slug": "time-zone-rings",
+      "size": 9928,
+      "lod1": {
+        "file": "time-zone-rings.lod1.glb",
+        "bytes": 9928,
+        "triangles": 2474
+      },
+      "lod0": {
+        "file": "time-zone-rings.lod0.glb",
+        "bytes": 56860,
+        "triangles": 17826
+      }
+    },
+    {
       "slug": "timing-pulley",
       "size": 8936,
       "lod1": {
@@ -8675,6 +9228,20 @@
         "file": "torque-terminal.lod1.glb",
         "bytes": 7840,
         "triangles": 1788
+      }
+    },
+    {
+      "slug": "torsion-pendulum",
+      "size": 10848,
+      "lod1": {
+        "file": "torsion-pendulum.lod1.glb",
+        "bytes": 10848,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "torsion-pendulum.lod0.glb",
+        "bytes": 57960,
+        "triangles": 17100
       }
     },
     {
@@ -8947,6 +9514,15 @@
       }
     },
     {
+      "slug": "tuning-fork",
+      "size": 1836,
+      "lod1": {
+        "file": "tuning-fork.lod1.glb",
+        "bytes": 1836,
+        "triangles": 160
+      }
+    },
+    {
       "slug": "tweezer-stand",
       "size": 5244,
       "lod1": {
@@ -9084,6 +9660,20 @@
       }
     },
     {
+      "slug": "verge-escapement",
+      "size": 10280,
+      "lod1": {
+        "file": "verge-escapement.lod1.glb",
+        "bytes": 10280,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "verge-escapement.lod0.glb",
+        "bytes": 12104,
+        "triangles": 3002
+      }
+    },
+    {
       "slug": "vesa-arm-extender",
       "size": 4980,
       "lod1": {
@@ -9189,6 +9779,43 @@
       }
     },
     {
+      "slug": "watch-bezel",
+      "size": 10116,
+      "lod1": {
+        "file": "watch-bezel.lod1.glb",
+        "bytes": 10116,
+        "triangles": 2498
+      },
+      "lod0": {
+        "file": "watch-bezel.lod0.glb",
+        "bytes": 25588,
+        "triangles": 7604
+      }
+    },
+    {
+      "slug": "watch-dial",
+      "size": 9952,
+      "lod1": {
+        "file": "watch-dial.lod1.glb",
+        "bytes": 9952,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "watch-dial.lod0.glb",
+        "bytes": 24156,
+        "triangles": 7022
+      }
+    },
+    {
+      "slug": "watch-hands",
+      "size": 2840,
+      "lod1": {
+        "file": "watch-hands.lod1.glb",
+        "bytes": 2840,
+        "triangles": 432
+      }
+    },
+    {
       "slug": "water-meter-lid",
       "size": 10156,
       "lod1": {
@@ -9209,6 +9836,20 @@
         "file": "weather-mount.lod1.glb",
         "bytes": 6788,
         "triangles": 1582
+      }
+    },
+    {
+      "slug": "weight-drive",
+      "size": 11236,
+      "lod1": {
+        "file": "weight-drive.lod1.glb",
+        "bytes": 11236,
+        "triangles": 2498
+      },
+      "lod0": {
+        "file": "weight-drive.lod0.glb",
+        "bytes": 58532,
+        "triangles": 15834
       }
     },
     {
@@ -9343,6 +9984,20 @@
         "file": "wire-guardian.lod1.glb",
         "bytes": 2332,
         "triangles": 316
+      }
+    },
+    {
+      "slug": "word-clock",
+      "size": 10260,
+      "lod1": {
+        "file": "word-clock.lod1.glb",
+        "bytes": 10260,
+        "triangles": 2498
+      },
+      "lod0": {
+        "file": "word-clock.lod0.glb",
+        "bytes": 56612,
+        "triangles": 17046
       }
     },
     {

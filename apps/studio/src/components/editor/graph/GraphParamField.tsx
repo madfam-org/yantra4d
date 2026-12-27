@@ -1,14 +1,33 @@
 import { useState } from 'react'
 import { useLanguage } from '../../../contexts/system/LanguageProvider'
-import { AXES, LIMITS, PLANES, isExpressionValue, literalProblem, wholeValueExpressible } from '../../../lib/graph/graphDocument'
-import type { GraphIssue, ParamSpec, ParamValue } from '../../../lib/graph/graphDocument'
+import { LIMITS, isExpressionValue, kindChoices, kindReads, wholeValueExpressible } from '../../../lib/graph/graphDocument'
+import type { DerivedValue, GraphDoc, GraphIssue, ParamSpec, ParamValue } from '../../../lib/graph/graphDocument'
 import type { ExpressionCheck, ManifestParameterLike } from '../../../lib/graph/graphExpressions'
+import { literalProblem } from '../../../lib/graph/graphValidation'
+import { asLine, besideSetting, choiceWords, say } from '../../../lib/graph/graphWords'
+import ConditionInput, { startingCondition } from './ConditionInput'
+import FormulaInput from './FormulaInput'
+import GridInput from './GridInput'
+import OutlineInput from './OutlineInput'
+import { CornersInput, FacesInput, PointInput } from './PlaceInputs'
+import SeriesInput, { isStepped } from './SeriesInput'
+import type { SeriesMode } from './SeriesInput'
+import { formulaSayer, settingLabel } from './formulaWords'
+import type { FormulaSayer } from './formulaWords'
+import { TEXT_BUTTON, display, fieldClass, useDraft, wordFieldClass } from './paramInputs'
+import { saySelector, selectorChoices } from './selectorWords'
 
-export type ParamMode = 'literal' | 'bound' | 'expr'
+export { TEXT_BUTTON, fieldClass }
+
+export type ParamMode = SeriesMode | 'bound'
 
 export interface GraphParamFieldProps {
   nodeId: string
   name: string
+  /** The param's name in the visitor's language; its id when there is none. */
+  label?: string
+  /** What a number here is measured in. */
+  unit?: string
   spec: ParamSpec
   /** Stored value, or undefined when the node uses the catalog default. */
   value: ParamValue | undefined
@@ -16,122 +35,155 @@ export interface GraphParamFieldProps {
   bindable: ManifestParameterLike[]
   /** Why binding is unavailable here (not a fork, …), or null when it is. */
   bindBlockedReason: string | null
-  /** Evaluate an expression against the graph's declarations. */
-  checkExpression: (expr: string) => ExpressionCheck
-  /** Manifest parameter ids, to offer declaring an undeclared one. */
-  manifestIds: string[]
+  /** Evaluate an expression against the graph's declarations, and names with a value only here. */
+  checkExpression: (expr: string, also?: Record<string, number>) => ExpressionCheck
+  /** The cartridge's own settings, which a formula may read. */
+  settings: ManifestParameterLike[]
+  /** What the graph declares, for the numbers its named options stand for. */
+  parameters?: GraphDoc['parameters']
+  derived?: DerivedValue[]
+  sayer?: FormulaSayer
+  /** How far each counter goes with the standard settings, for a value that differs from place to place. */
+  counts?: Record<string, number>
+  /** Whether `i` counts copies of a solid; otherwise it counts points. */
+  countsCopies?: boolean
+  /** A value in words, with its unit. */
+  sayValue?: (value: unknown) => string
   issue?: GraphIssue
   onLiteral: (value: ParamValue) => void
   onReset: () => void
   onBind: (pid: string | null) => void
-  onExpression: (expr: string) => void
+  /** `declare`: settings picked by name, which the graph has to declare to read them. */
+  onExpression: (expr: string, declare?: string[]) => void
   onDeclare: (id: string) => void
 }
 
-const fieldClass =
-  'w-full rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-mono min-h-[32px] md:min-h-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+const OTHER = '\u0000other'
 
-function display(value: unknown): string {
-  if (value === undefined || value === null) return ''
-  if (typeof value === 'object') return JSON.stringify(value)
-  return String(value)
+/** Which edges or which faces, in words; "Other…" takes the engine's own selector. */
+function SelectorInput({ id, name, label, value, onLiteral }: {
+  id: string
+  name: string
+  label: string
+  value: unknown
+  onLiteral: (value: ParamValue) => void
+}) {
+  const { t } = useLanguage()
+  const choices = selectorChoices(name)
+  const current = display(value)
+  const [other, setOther] = useState(!choices.includes(current))
+  const [draft, setDraft] = useDraft(value)
+  const said = saySelector(name, draft, t)
+  return (
+    <div className="space-y-1">
+      <select id={id} aria-label={label} className={wordFieldClass} value={other ? OTHER : current}
+        onChange={(e) => {
+          setOther(e.target.value === OTHER)
+          if (e.target.value !== OTHER) onLiteral(e.target.value)
+        }}>
+        {choices.map((selector) => <option key={selector} value={selector}>{saySelector(name, selector, t)}</option>)}
+        <option value={OTHER}>{t('graph.selector_custom')}</option>
+      </select>
+      {other && (
+        <>
+          <input type="text" aria-label={`${label} (${t('graph.selector_custom')})`} className={fieldClass} autoCapitalize="none" spellCheck={false}
+            placeholder={name === 'edges' ? '|Y and <X' : '>X'} value={draft}
+            onChange={(e) => { setDraft(e.target.value); onLiteral(e.target.value) }} />
+          {said !== draft && <div className="text-xs text-muted-foreground">{said}</div>}
+        </>
+      )}
+    </div>
+  )
 }
 
-/**
- * A text box that keeps what the author is typing ("-", "1.") while the
- * stored value only changes once the text parses. It re-syncs when the stored
- * value changes from outside (undo, text view, reset) — adjusted during render,
- * not in an effect.
- */
-function useDraft(value: unknown) {
-  const [draft, setDraft] = useState(display(value))
-  const [seen, setSeen] = useState(value)
-  if (seen !== value) {
-    setSeen(value)
-    setDraft(display(value))
-  }
-  return [draft, setDraft] as const
-}
-
-function LiteralInput({ nodeId, name, spec, value, onLiteral }: {
+function LiteralInput({ nodeId, name, title, unit, spec, value, issue, checkExpression, onLiteral }: {
   nodeId: string
   name: string
+  title: string
+  unit: string
   spec: ParamSpec
   value: unknown
+  issue?: GraphIssue
+  checkExpression: (expr: string) => ExpressionCheck
   onLiteral: (value: ParamValue) => void
 }) {
   const { t } = useLanguage()
   const [draft, setDraft] = useDraft(value)
   const [jsonError, setJsonError] = useState<string | null>(null)
   const id = `graph-param-${nodeId}-${name}`
-  const label = t('graph.param_value', { name })
+  const label = t('graph.param_value', { name: title })
+  // A kind this editor does not know yet (the engine grows faster than the UI)
+  // is edited by what it holds: a number, yes or no, a word; anything else as JSON.
+  const choices = kindChoices(spec.kind)
+  const kind = KNOWN_KINDS.has(spec.kind) ? spec.kind : ({ number: 'float', boolean: 'condition', string: 'text' }[typeof value as string] ?? 'json')
 
-  if (spec.kind === 'condition') {
+  if (kind === 'condition') {
     return (
-      <select id={id} aria-label={label} className={fieldClass} value={String(value === true)}
+      <select id={id} aria-label={label} className={wordFieldClass} value={String(value === true)}
         onChange={(e) => onLiteral(e.target.value === 'true')}>
-        <option value="true">true</option>
-        <option value="false">false</option>
+        <option value="true">{t('graph.value.yes')}</option>
+        <option value="false">{t('graph.value.no')}</option>
       </select>
     )
   }
 
-  if (spec.kind === 'points') {
-    return <PointsInput nodeId={nodeId} name={name} spec={spec} value={value} onLiteral={onLiteral} />
+  if (spec.kind === 'points' || spec.kind === 'path' || spec.kind === 'open_path') {
+    return <OutlineInput nodeId={nodeId} name={name} kind={spec.kind} value={value} wrongAt={issue?.at} checkExpression={checkExpression} onLiteral={onLiteral} />
   }
 
-  if (spec.kind === 'plane' || spec.kind === 'axis') {
-    const choices = spec.kind === 'plane' ? PLANES : AXES
+  const Places = { point: PointInput, points3: CornersInput, faces: FacesInput }[spec.kind]
+  if (Places) return <Places nodeId={nodeId} name={name} title={title} value={value} wrongAt={issue?.at} onLiteral={onLiteral} />
+
+  if (choices) {
+    const letters = spec.kind === 'plane' || spec.kind === 'axis'
     return (
-      <select id={id} aria-label={label} className={fieldClass} value={display(value)} onChange={(e) => onLiteral(e.target.value)}>
-        {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+      <select id={id} aria-label={label} className={letters ? fieldClass : wordFieldClass} value={display(value)} onChange={(e) => onLiteral(e.target.value)}>
+        {choices.map((c) => <option key={c} value={c}>{letters ? c.toUpperCase() : asLine(say(choiceWords(spec.kind, c), t))}</option>)}
       </select>
     )
   }
 
-  if (spec.kind === 'float' || spec.kind === 'count') {
+  const whole = kind === 'count' || kind === 'samples'
+  if (kind === 'float' || kind === 'series' || kind === 'grid' || whole) {
     return (
+      <span className="relative block">
       <input
         id={id}
         aria-label={label}
         type="number"
         inputMode="decimal"
-        step={spec.kind === 'count' ? 1 : 'any'}
-        className={fieldClass}
+        step={whole ? 1 : 'any'}
+        className={`${fieldClass} ${unit ? 'pr-9' : ''}`}
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value)
           const parsed = Number(e.target.value)
           if (e.target.value.trim() !== '' && Number.isFinite(parsed)) {
-            onLiteral(spec.kind === 'count' ? Math.trunc(parsed) : parsed)
+            onLiteral(whole ? Math.trunc(parsed) : parsed)
           }
         }}
       />
+      {unit && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground" aria-hidden="true">{unit}</span>}
+      </span>
     )
   }
 
   if (spec.kind === 'selector') {
-    return (
-      <input
-        id={id}
-        aria-label={label}
-        type="text"
-        className={fieldClass}
-        value={draft}
-        placeholder={t('graph.selector_all_edges')}
-        onChange={(e) => { setDraft(e.target.value); onLiteral(e.target.value) }}
-      />
-    )
+    return <SelectorInput id={id} name={name} label={label} value={value} onLiteral={onLiteral} />
   }
 
-  // A kind this editor does not know yet (the engine grows faster than the UI):
-  // edit it as JSON, committed only when it parses.
+  if (kind === 'text') {
+    return <input id={id} aria-label={label} type="text" autoCapitalize="none" spellCheck={false} maxLength={LIMITS.max_text_length} className={wordFieldClass} value={draft}
+      onChange={(e) => { setDraft(e.target.value); onLiteral(e.target.value) }} />
+  }
+
+  // Committed only when it parses.
   return (
     <div>
       <textarea
         id={id}
         aria-label={label}
-        className={`${fieldClass} min-h-[48px]`}
+        className={`${fieldClass} !h-auto min-h-[72px] py-1.5`}
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value)
@@ -143,149 +195,47 @@ function LiteralInput({ nodeId, name, spec, value, onLiteral }: {
           }
         }}
       />
-      {jsonError && <div className="text-[10px] text-destructive-readable">{t('graph.json_invalid')}</div>}
+      {jsonError && <div className="text-xs text-destructive-readable">{t('graph.json_invalid')}</div>}
     </div>
   )
 }
 
-type Coordinate = number | { expr: string }
-
-function coordText(c: unknown): string {
-  return isExpressionValue(c) ? c.expr : display(c)
-}
-
-/**
- * A polyline's points, one row per [x, y]. A coordinate that reads as a number
- * is a literal; anything else is an expression — offered only when the catalog
- * marks the points param expressible, which is how the engine reads it too.
- */
-function PointsInput({ nodeId, name, spec, value, onLiteral }: {
-  nodeId: string
-  name: string
-  spec: ParamSpec
-  value: unknown
-  onLiteral: (value: ParamValue) => void
-}) {
-  const { t } = useLanguage()
-  const points: Coordinate[][] = Array.isArray(value)
-    ? value.map((p) => (Array.isArray(p) ? [p[0] as Coordinate, p[1] as Coordinate] : [0, 0]))
-    : []
-  const max = LIMITS.max_polyline_points
-  const commit = (next: Coordinate[][]) => onLiteral(next as unknown as ParamValue)
-  const parse = (text: string): Coordinate | null => {
-    const n = Number(text)
-    if (text.trim() !== '' && Number.isFinite(n)) return n
-    return spec.expr === true && text.trim() !== '' ? { expr: text } : null
-  }
-
-  return (
-    <div className="space-y-0.5" data-testid={`graph-points-${nodeId}-${name}`}>
-      {points.map((point, i) => (
-        <div key={i} className="flex items-center gap-1">
-          <span className="w-5 text-[10px] text-muted-foreground">{i + 1}</span>
-          {[0, 1].map((axis) => (
-            <CoordinateInput
-              key={axis}
-              label={t('graph.point_coordinate', { n: i + 1, axis: axis === 0 ? 'x' : 'y' })}
-              value={coordText(point[axis])}
-              onCommit={(text) => {
-                const parsed = parse(text)
-                if (parsed === null) return
-                commit(points.map((p, j) => (j === i ? (axis === 0 ? [parsed, p[1]] : [p[0], parsed]) : p)))
-              }}
-            />
-          ))}
-          <button type="button" className="text-[10px] text-muted-foreground disabled:opacity-30"
-            aria-label={t('graph.point_remove', { n: i + 1 })} disabled={points.length <= 3}
-            onClick={() => commit(points.filter((_, j) => j !== i))}>×</button>
-        </div>
-      ))}
-      <button type="button" className="text-[10px] underline disabled:opacity-30" disabled={points.length >= max}
-        onClick={() => commit([...points, [0, 0]])}>
-        {t('graph.point_add')}
-      </button>
-    </div>
-  )
-}
-
-function CoordinateInput({ label, value, onCommit }: { label: string; value: string; onCommit: (text: string) => void }) {
-  const [draft, setDraft] = useDraft(value)
-  return (
-    <input
-      aria-label={label}
-      type="text"
-      spellCheck={false}
-      className={`${fieldClass} flex-1`}
-      value={draft}
-      onChange={(e) => { setDraft(e.target.value); onCommit(e.target.value) }}
-    />
-  )
-}
-
-function ExpressionInput({ nodeId, name, value, checkExpression, manifestIds, onExpression, onDeclare }: {
-  nodeId: string
-  name: string
-  value: string
-  checkExpression: (expr: string) => ExpressionCheck
-  manifestIds: string[]
-  onExpression: (expr: string) => void
-  onDeclare: (id: string) => void
-}) {
-  const { t } = useLanguage()
-  const [draft, setDraft] = useDraft(value)
-  const check = checkExpression(draft)
-  const declarable = check.undeclared.filter((id) => manifestIds.includes(id))
-  const unknown = check.undeclared.filter((id) => !manifestIds.includes(id))
-
-  return (
-    <div className="space-y-0.5">
-      <input
-        aria-label={t('graph.param_expression', { name })}
-        data-testid={`graph-expr-${nodeId}-${name}`}
-        type="text"
-        spellCheck={false}
-        className={fieldClass}
-        value={draft}
-        placeholder="width / 2 - wall"
-        onChange={(e) => { setDraft(e.target.value); onExpression(e.target.value) }}
-      />
-      {check.error ? (
-        <div className="text-[10px] text-destructive-readable">{check.error}</div>
-      ) : (
-        <div className="text-[10px] text-muted-foreground">= {String(check.value)}</div>
-      )}
-      {declarable.map((id) => (
-        <button key={id} type="button" className="mr-1 text-[10px] underline" onClick={() => onDeclare(id)}>
-          {t('graph.declare_parameter', { id })}
-        </button>
-      ))}
-      {unknown.length > 0 && (
-        <div className="text-[10px] text-destructive-readable">{t('graph.not_a_manifest_parameter', { ids: unknown.join(', ') })}</div>
-      )}
-    </div>
-  )
-}
-
-/** One node param: a literal, a manifest binding, or (when the catalog allows) an expression. */
+/** One node param: a literal, a manifest binding, or (when the catalog allows) a formula. */
 export default function GraphParamField(props: GraphParamFieldProps) {
-  const { t } = useLanguage()
-  const { nodeId, name, spec, value, boundTo, bindable, bindBlockedReason, issue } = props
+  const { t, language } = useLanguage()
+  const { nodeId, name, label = name, unit = '', spec, boundTo, bindable, bindBlockedReason, issue, counts = {}, countsCopies = true, sayValue = display } = props
+  // A default may itself be a formula: the copies of a new "repeat" already grow by a step.
+  const value = props.value
   const effective = value === undefined ? spec.default : value
-  const mode: ParamMode = isExpressionValue(value) ? 'expr' : boundTo ? 'bound' : 'literal'
+  const isSeries = spec.kind === 'series'
+  // A value that may differ from place to place: `i` counts copies or points, `j` rings of points.
+  const isGrid = spec.kind === 'grid'
+  const differs = isSeries || isGrid
+  const start = Object.fromEntries(kindReads(spec.kind).map((counter) => [counter, 0]))
+  const [plain, setPlain] = useState(false)
+  const expr = isExpressionValue(effective) ? effective.expr : null
+  const mode: ParamMode = boundTo ? 'bound' : expr === null ? 'literal' : isSeries && !plain && isStepped(expr) ? 'steps' : 'expr'
   const canExpress = wholeValueExpressible(spec)
   const canBind = spec.bindable
+  const sayer = props.sayer ?? formulaSayer({ doc: null, settings: props.settings }, t, language, String)
 
   const switchMode = (next: ParamMode) => {
     if (next === mode) return
+    setPlain(next === 'expr')
     if (mode === 'bound') props.onBind(null)
     if (next === 'literal') {
-      if (isExpressionValue(value)) {
-        const check = props.checkExpression(value.expr)
-        if (check.value !== undefined && literalProblem(spec.kind, check.value) === null) props.onLiteral(check.value)
-        else props.onReset()
-      }
+      const check = expr === null ? null : props.checkExpression(expr, differs ? start : undefined)
+      if (check?.value !== undefined && literalProblem(spec.kind, check.value) === null) props.onLiteral(check.value)
+      else if (isExpressionValue(spec.default)) props.onLiteral(0)
+      else props.onReset()
+    } else if (next === 'steps') {
+      // The formula stays when it already is a start and a step.
+      if (expr === null) props.onExpression(`${display(effective) || 0} + 10 * i`.replace(/^0 \+ /, ''))
+      else if (!isStepped(expr)) props.onExpression('10 * i')
     } else if (next === 'expr') {
-      props.onExpression(display(isExpressionValue(effective) ? effective.expr : effective))
+      if (expr !== null) return
+      const first = spec.kind === 'condition' ? startingCondition(props.settings) : { expr: display(effective), declare: [] }
+      props.onExpression(first.expr, first.declare)
     } else if (next === 'bound') {
       if (isExpressionValue(value)) props.onReset()
       const first = bindable[0]?.id ?? null
@@ -293,71 +243,84 @@ export default function GraphParamField(props: GraphParamFieldProps) {
     }
   }
 
-  const literalHint = mode === 'literal' && !isExpressionValue(effective) ? literalProblem(spec.kind, effective) : null
+  const literalHint = mode === 'literal' ? literalProblem(spec.kind, effective) : null
+  const modes: Array<{ mode: ParamMode; words: string; disabled?: boolean }> = [
+    { mode: 'literal', words: !differs ? 'graph.mode_literal' : countsCopies && !isGrid ? 'graph.mode_same' : 'graph.mode_same_point' },
+    ...(canBind ? [{ mode: 'bound' as const, words: 'graph.mode_bound', disabled: !!bindBlockedReason || bindable.length === 0 }] : []),
+    ...(isSeries ? [{ mode: 'steps' as const, words: 'graph.mode_steps' }] : []),
+    ...(canExpress ? [{ mode: 'expr' as const, words: spec.kind === 'condition' ? 'graph.mode_condition' : 'graph.mode_expr' }] : []),
+  ]
 
   return (
-    <div className="py-1 border-b border-border/50 last:border-b-0" data-testid={`graph-param-row-${nodeId}-${name}`}>
-      <div className="flex items-center gap-1.5 mb-0.5">
-        <span className={`font-mono text-[11px] ${issue ? 'text-destructive-readable font-semibold' : ''}`}>{name}</span>
-        <span className="text-[10px] text-muted-foreground">{spec.kind}</span>
-        {(canBind || canExpress) && (
+    <div className={`py-1.5 ${WIDE.has(spec.kind) || (spec.kind === 'condition' && mode === 'expr') ? 'col-span-full' : ''}`} data-testid={`graph-param-row-${nodeId}-${name}`}>
+      <div className="mb-1 flex items-center gap-2">
+        <span className={`min-w-0 truncate font-medium ${issue ? 'text-destructive-readable' : ''}`} title={name}>{label}</span>
+        {value !== undefined && mode !== 'bound' && (mode === 'literal' || differs) && (
+          <button type="button" className={TEXT_BUTTON} onClick={props.onReset}>
+            {t('graph.reset_default')}
+          </button>
+        )}
+        {modes.length > 1 && (
           <select
-            aria-label={t('graph.param_mode', { name })}
-            className="ml-auto rounded border border-border bg-background px-1 text-[10px] min-h-[28px] md:min-h-0"
+            aria-label={t('graph.param_mode', { name: label })}
+            className="ml-auto h-11 max-w-[60%] rounded-md border border-transparent bg-transparent px-1 text-base text-muted-foreground hover:border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:text-xs"
             value={mode}
             onChange={(e) => switchMode(e.target.value as ParamMode)}
           >
-            <option value="literal">{t('graph.mode_literal')}</option>
-            {canBind && (
-              <option value="bound" disabled={!!bindBlockedReason || bindable.length === 0}>
-                {t('graph.mode_bound')}
-              </option>
-            )}
-            {canExpress && <option value="expr">{t('graph.mode_expr')}</option>}
+            {modes.map((m) => <option key={m.mode} value={m.mode} disabled={m.disabled}>{t(m.words)}</option>)}
           </select>
-        )}
-        {value !== undefined && mode === 'literal' && (
-          <button type="button" className="text-[10px] underline text-muted-foreground" onClick={props.onReset}>
-            {t('graph.reset_default')}
-          </button>
         )}
       </div>
 
       {mode === 'literal' && (
-        <LiteralInput nodeId={nodeId} name={name} spec={spec} value={effective} onLiteral={props.onLiteral} />
+        <LiteralInput nodeId={nodeId} name={name} title={label} unit={unit} spec={spec} value={effective} issue={issue}
+          checkExpression={props.checkExpression} onLiteral={props.onLiteral} />
       )}
 
       {mode === 'bound' && (
         <div className="space-y-0.5">
           <select
-            aria-label={t('graph.param_binding', { name })}
-            className={fieldClass}
+            aria-label={t('graph.param_binding', { name: label })}
+            className={wordFieldClass}
             value={boundTo ?? ''}
             disabled={!!bindBlockedReason}
             onChange={(e) => props.onBind(e.target.value || null)}
           >
-            {bindable.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
+            {bindable.map((p) => <option key={p.id} value={p.id}>{settingLabel(p, language)}</option>)}
           </select>
-          <div className="text-[10px] text-muted-foreground">
-            {t('graph.bound_default', { value: display(effective) })}
+          <div className="text-xs text-muted-foreground">
+            {t('graph.bound_default', { value: sayValue(effective) })}
           </div>
         </div>
       )}
 
-      {mode === 'expr' && isExpressionValue(value) && (
-        <ExpressionInput
-          nodeId={nodeId}
-          name={name}
-          value={value.expr}
-          checkExpression={props.checkExpression}
-          manifestIds={props.manifestIds}
-          onExpression={props.onExpression}
-          onDeclare={props.onDeclare}
-        />
+      {expr !== null && (mode === 'steps' || (mode === 'expr' && isSeries)) && (
+        <SeriesInput nodeId={nodeId} name={name} title={label} unit={unit} mode={mode} value={expr} copies={counts.i ?? 1} of={countsCopies ? 'copy' : 'point'} settings={props.settings}
+          checkExpression={props.checkExpression} say={sayValue} onExpression={props.onExpression} onDeclare={props.onDeclare} />
       )}
 
-      {issue && <div className="text-[10px] text-destructive-readable" role="alert">{issue.message}</div>}
-      {!issue && literalHint && <div className="text-[10px] text-destructive-readable">{literalHint}</div>}
+      {expr !== null && mode === 'expr' && isGrid && (
+        <GridInput nodeId={nodeId} name={name} title={label} value={expr} counts={counts} settings={props.settings}
+          checkExpression={props.checkExpression} say={sayValue} onExpression={props.onExpression} onDeclare={props.onDeclare} />
+      )}
+
+      {expr !== null && mode === 'expr' && spec.kind === 'condition' && (
+        <ConditionInput nodeId={nodeId} name={name} title={label} value={expr} settings={props.settings} parameters={props.parameters} derived={props.derived ?? []}
+          say={sayer} checkExpression={props.checkExpression} onExpression={props.onExpression} onDeclare={props.onDeclare} />
+      )}
+
+      {expr !== null && mode === 'expr' && !differs && spec.kind !== 'condition' && (
+        <FormulaInput nodeId={nodeId} name={name} title={label} value={expr} settings={props.settings} result={(now) => sayValue(Number(now))}
+          checkExpression={props.checkExpression} onExpression={props.onExpression} onDeclare={props.onDeclare} />
+      )}
+
+      {issue && <div className="text-xs text-destructive-readable" role="alert">{issue.said ? besideSetting(issue.said, t) : issue.message}</div>}
+      {!issue && literalHint && <div className="text-xs text-destructive-readable">{asLine(say(literalHint, t))}</div>}
     </div>
   )
 }
+
+const KNOWN_KINDS = new Set<string>(['float', 'count', 'samples', 'selector', 'condition', 'text', 'series', 'grid'])
+
+/** Kinds whose editor needs the whole width of the panel. */
+const WIDE = new Set(['points', 'path', 'open_path', 'points3', 'faces', 'series', 'grid'])

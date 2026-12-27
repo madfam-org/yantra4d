@@ -9,14 +9,19 @@ vi.mock('../../../config/graph-node-catalog.json', async (importOriginal) => {
   }
   return { default: catalog }
 })
+// One object, as the provider gives: a `t` that changes on every render would redraw the canvas for ever.
+const lang = vi.hoisted(() => ({
+  t: (key, params) => (params ? `${key}(${Object.values(params).join(',')})` : key),
+}))
 vi.mock('../../../contexts/system/LanguageProvider', () => ({
-  useLanguage: () => ({
-    t: (key, params) => (params ? `${key}(${Object.values(params).join(',')})` : key),
-  }),
+  useLanguage: () => lang,
 }))
 
 const GraphInspector = (await import('./GraphInspector')).default
+const { useNodeWords } = await import('./nodeWords')
 const { checkExpression } = await import('../../../lib/graph/graphExpressions')
+const { valueReader } = await import('../../../lib/graph/graphReadOnly')
+const { useGraphView } = await import('../../../hooks/editor/useGraphView')
 
 const DOC = {
   version: '1.0.0',
@@ -29,10 +34,16 @@ const MANIFEST = [
   { id: 'odd', type: 'slider' },
 ]
 
+/** The inspector with the words its editor gives it. */
+function Inspector(props) {
+  const view = useGraphView(props.doc, { shownParts: [], selectedId: props.node.id, onSelect: () => {}, editing: true })
+  return <GraphInspector words={useNodeWords()} partLabel={(id) => id} view={view} valueOf={valueReader(props.doc, {}, {})} {...props} />
+}
+
 function setup(doc = DOC, node = doc.nodes[0]) {
   const onDocChange = vi.fn()
   render(
-    <GraphInspector
+    <Inspector
       doc={doc}
       node={node}
       issues={[]}
@@ -80,16 +91,10 @@ describe('GraphInspector expressions', () => {
 })
 
 describe('GraphInspector edge cases', () => {
-  it('says so when a node type is not in the catalog', () => {
-    const node = { id: 'mystery', type: 'teleport' }
-    setup({ ...DOC, nodes: [node] }, node)
-    expect(screen.getByText('graph.unknown_type(teleport)')).toBeInTheDocument()
-  })
-
   it('shows node-level issues', () => {
     const onDocChange = vi.fn()
     render(
-      <GraphInspector doc={DOC} node={DOC.nodes[0]} issues={[{ message: 'Duplicate node id "body".', nodeId: 'body' }]}
+      <Inspector doc={DOC} node={DOC.nodes[0]} issues={[{ message: 'Duplicate node id "body".', nodeId: 'body' }]}
         bindings={{}} bindable={[]} bindBlockedReason={null} manifestParameters={[]} partIds={[]}
         checkExpression={() => ({ undeclared: [] })} onDocChange={onDocChange} onBindingsChange={vi.fn()} onDelete={vi.fn()} />,
     )
@@ -101,5 +106,56 @@ describe('GraphInspector edge cases', () => {
     fireEvent.click(screen.getByText('graph.set_output'))
     fireEvent.keyDown(screen.getByLabelText('graph.output_part_id'), { key: 'Enter' })
     expect(onDocChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphInspector connections', () => {
+  const WIRED = {
+    version: '1.0.0',
+    nodes: [
+      { id: 'outline', type: 'profile_circle' },
+      { id: 'plate', type: 'box' },
+      { id: 'pin', type: 'cylinder' },
+      { id: 'body', type: 'cut', inputs: { a: 'plate' } },
+      { id: 'soft', type: 'fillet', inputs: { shape: 'body' } },
+    ],
+    outputs: { part: 'soft' },
+  }
+
+  it('offers only what may be connected: no outline, no loop, not itself', () => {
+    setup(WIRED, WIRED.nodes[3])
+    const options = [...screen.getByLabelText('graph.connect_from(graph.socket.cut.b)').options].map((o) => o.value)
+    expect(options).toEqual(['', 'plate', 'pin'])
+  })
+
+  it('connects and disconnects without a pointer', () => {
+    const { last } = setup(WIRED, WIRED.nodes[3])
+    fireEvent.change(screen.getByLabelText('graph.connect_from(graph.socket.cut.b)'), { target: { value: 'pin' } })
+    expect(last().nodes[3].inputs).toEqual({ a: 'plate', b: 'pin' })
+    fireEvent.change(screen.getByLabelText('graph.connect_from(graph.socket.cut.a)'), { target: { value: '' } })
+    expect(last().nodes[3].inputs).toEqual({})
+  })
+})
+
+describe('GraphInspector: a type of node this Studio does not know', () => {
+  const NEWER = {
+    version: '1.0.0',
+    nodes: [
+      { id: 'plate', type: 'box' },
+      { id: 'pin', type: 'cylinder' },
+      { id: 'mystery', type: 'bend_sheet', inputs: { shape: 'plate' }, params: { radius: 4, mood: 'soft' } },
+    ],
+    outputs: { part: 'mystery' },
+  }
+
+  it('is still named, wired and edited by what it holds', () => {
+    const { last } = setup(NEWER, NEWER.nodes[2])
+    expect(screen.getByTestId('graph-inspector')).toHaveTextContent('Mystery')
+    fireEvent.change(screen.getByLabelText('graph.connect_from(graph.socket.shape)'), { target: { value: 'pin' } })
+    expect(last().nodes[2].inputs).toEqual({ shape: 'pin' })
+    fireEvent.change(screen.getByLabelText('graph.param_value(graph.param.radius)'), { target: { value: '5' } })
+    expect(last().nodes[2].params).toEqual({ radius: 5, mood: 'soft' })
+    fireEvent.change(screen.getByLabelText('graph.param_value(mood)'), { target: { value: 'hard' } })
+    expect(last().nodes[2].params).toEqual({ radius: 4, mood: 'hard' })
   })
 })

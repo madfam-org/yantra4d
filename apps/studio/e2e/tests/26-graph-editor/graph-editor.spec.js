@@ -20,10 +20,29 @@ const GRAPH = {
   outputs: { body: 'base' },
 }
 
-async function mockGraphCartridge(page) {
-  const writes = { files: [], bindings: [] }
-  let stored = `${JSON.stringify(GRAPH, null, 2)}\n`
+/** A rail of pegs: long enough to open folded, with a copy rule and a limit. */
+const RAIL = {
+  version: '1.1.0',
+  units: 'mm',
+  parameters: { height: { default: 10 } },
+  nodes: [
+    { id: 'peg', type: 'cylinder', params: { r: 2, h: { expr: 'height' } }, meta: { label: 'Peg' } },
+    { id: 'pegs', type: 'repeat', inputs: { shape: 'peg' }, params: { count: 4, x: { expr: '10 * i' } }, meta: { label: 'Row of pegs' } },
+    { id: 'plate', type: 'box', params: { w: 40, d: 20, h: 8 }, meta: { label: 'Plate' } },
+    // Rounded, moved, rounded again: what makes this graph too long to read at once.
+    ...Array.from({ length: 24 }, (_, i) => ({ id: `step_${i}`, type: 'translate', inputs: { shape: i === 0 ? 'plate' : `step_${i - 1}` }, params: { z: 0.1 } })),
+    { id: 'rail', type: 'union', inputs: { a: 'step_23', b: 'pegs' }, meta: { label: 'Rail' } },
+    { id: 'safe', type: 'require', inputs: { shape: 'rail' }, params: { when: { expr: 'height <= 200' } }, meta: { label: 'Room to print' } },
+  ],
+  outputs: { body: 'safe' },
+}
 
+async function mockGraphCartridge(page, graph = GRAPH) {
+  const writes = { files: [], bindings: [] }
+  let stored = `${JSON.stringify(graph, null, 2)}\n`
+
+  await page.route('**/api/projects/test/git/status', (route) =>
+    route.fulfill({ json: { clean: true, files: [], branch: 'main' } }))
   await page.route('**/api/projects/test/meta', (route) =>
     route.fulfill({ json: { source: { type: 'fork', forked_from: 'demo' } } }))
   await page.route('**/api/projects/test/files', (route) =>
@@ -90,7 +109,6 @@ test.describe('Graph editor', () => {
     await goToStudio(page)
 
     await page.getByRole('listbox', { name: 'Project files' }).getByText('part.graph.json', { exact: true }).click()
-    await page.getByRole('button', { name: 'Graph', exact: true }).click()
     const editor = page.getByTestId('graph-editor')
     await expect(editor).toBeVisible()
     await expect(page.getByTestId('graph-node-base')).toBeVisible()
@@ -119,13 +137,15 @@ test.describe('Graph editor', () => {
     await expect(page.getByText(/^Valid · 3 nodes · 1 part$/)).toBeVisible()
 
     // Set a parameter: the cylinder's radius.
+    // The inspector can pan the inputs above a short canvas. Bring them back before selecting one.
+    await editor.getByRole('button', { name: 'See the whole graph', exact: true }).click()
     await page.getByTestId('graph-node-cylinder_1').click()
-    await page.getByLabel('Value of r').fill('4')
+    await page.getByLabel('Value of Radius').fill('4')
     await expect.poll(() => writes.files.at(-1)?.nodes.find((n) => n.id === 'cylinder_1')?.params.r).toBe(4)
 
     // Bind the cylinder's height to the manifest's "height" slider.
-    await page.getByLabel('How h is set').selectOption('bound')
-    await page.getByLabel('Manifest parameter driving h').selectOption('height')
+    await page.getByLabel('How Height is set').selectOption('bound')
+    await page.getByLabel('Setting that drives Height').selectOption('height')
     await expect.poll(() => writes.bindings.at(-1)).toEqual({ bindings: { height: 'cylinder_1.h' } })
     // The graph is always written before the bindings that point into it.
     const saved = writes.files.at(-1)
@@ -143,6 +163,28 @@ test.describe('Graph editor', () => {
     const exported = JSON.parse(Buffer.concat(chunks).toString('utf8'))
     expect(exported.nodes.find((n) => n.id === 'cut_1').inputs).toEqual({ a: 'base', b: 'cylinder_1' })
     expect(exported.nodes.find((n) => n.id === 'cylinder_1').params.r).toBe(4)
+  })
+
+  test('a long model opens folded; a step is found by name and each copy gets its own value', async ({ page }) => {
+    const writes = await mockGraphCartridge(page, RAIL)
+    await goToStudio(page)
+    await page.getByRole('listbox', { name: 'Project files' }).getByText('part.graph.json', { exact: true }).click()
+    await expect(page.getByTestId('graph-node-safe')).toBeVisible()
+    await expect(page.getByTestId('graph-node-step_3')).toHaveCount(0)
+
+    // Found by name with the keyboard alone, inside whatever it was folded into.
+    const find = page.getByRole('combobox', { name: 'Find a node' })
+    await find.fill('step 3')
+    await find.press('Enter')
+    await expect(page.getByTestId('graph-node-step_3')).toBeVisible()
+    await expect(page.getByTestId('graph-inspector')).toContainText('step_3')
+
+    // The rule for the copies is a start and a step, with what each copy gets; nobody writes “i”.
+    await find.fill('row of pegs')
+    await find.press('Enter')
+    await page.getByLabel('Move in X: Each next copy adds').fill('12')
+    await expect(page.getByTestId('graph-series-copies-pegs-x')).toContainText('36 mm')
+    await expect.poll(() => writes.files.at(-1)?.nodes.find((n) => n.id === 'pegs')?.params.x).toEqual({ expr: '12 * i' })
   })
 
   test('the tablet sheet loads text locally and keeps file actions clear of Close', async ({ page }) => {
@@ -168,6 +210,7 @@ test.describe('Graph editor', () => {
     await newFile.click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
     await sheet.getByRole('listbox').getByText('part.graph.json', { exact: true }).click()
+    await sheet.getByRole('button', { name: 'Text', exact: true }).click()
     // A zero-height editor can mount but will only draw the opening brace.
     const code = sheet.locator('.monaco-editor')
     const lines = code.locator('.view-lines')
@@ -191,6 +234,38 @@ test.describe('Graph editor', () => {
     expect(writes.bindings).toEqual([])
   })
 
+  test('Escape closes the active search or full graph before the editor sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 834, height: 1024 })
+    const writes = await mockGraphCartridge(page, RAIL)
+    await goToStudio(page)
+    const sheet = page.getByRole('dialog', { name: 'Code editor' })
+    await sheet.getByRole('listbox').getByText('part.graph.json', { exact: true }).click()
+    const editor = sheet.getByTestId('graph-editor')
+    const find = editor.getByRole('combobox', { name: 'Find a node' })
+    const expand = editor.getByRole('button', { name: 'Fill the window' })
+    const collapse = editor.getByRole('button', { name: 'Back to the side panel' })
+    const search = async () => {
+      await find.fill('row of pegs')
+      await expect(editor.getByRole('option', { name: /Row of pegs/ })).toBeVisible()
+      await find.press('Escape')
+      await expect(find).toHaveValue('')
+      await expect(find).toHaveAttribute('aria-expanded', 'false')
+    }
+    await search()
+    await expand.click()
+    await search()
+    await expect(collapse).toBeVisible()
+    await editor.getByTestId('graph-canvas').press('Escape')
+    await expect(expand).toBeVisible()
+    await expand.press('Enter')
+    await collapse.press('Escape')
+    await expect(expand).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    expect(writes.files).toEqual([])
+    expect(writes.bindings).toEqual([])
+  })
+
   test('a commons cartridge is edited in place but never written', async ({ page }) => {
     const writes = await mockGraphCartridge(page)
     await page.unroute('**/api/projects/test/meta')
@@ -198,7 +273,6 @@ test.describe('Graph editor', () => {
     await goToStudio(page)
 
     await page.getByRole('listbox', { name: 'Project files' }).getByText('part.graph.json', { exact: true }).click()
-    await page.getByRole('button', { name: 'Graph', exact: true }).click()
     await expect(page.getByTestId('graph-save-status')).toHaveText(/Commons cartridge/)
     await expect(page.getByRole('button', { name: 'Fork to save' })).toBeVisible()
 

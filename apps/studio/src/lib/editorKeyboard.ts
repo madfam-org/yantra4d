@@ -8,11 +8,12 @@ export function isTextEntry(target: EventTarget | null): boolean {
 }
 
 // Radix handles Escape during capture. Give Monaco's open search and
-// suggestion widgets a chance to dismiss before closing the entire sheet.
+// suggestions or the graph's active layer a chance to dismiss first.
 export function keepEditorSheetOpen(event: KeyboardEvent): void {
   const target = event.target
+  const graphLayer = target instanceof Element && target.closest('[data-escape-layer]')
   const text = target instanceof Element ? target.closest('[data-text-editor]') : null
-  if (event.isComposing || text?.querySelector('.find-widget.visible, .suggest-widget.visible')) {
+  if (event.isComposing || graphLayer || text?.querySelector('.find-widget.visible, .suggest-widget.visible')) {
     event.preventDefault()
   }
 }

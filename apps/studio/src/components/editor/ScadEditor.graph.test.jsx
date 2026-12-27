@@ -92,8 +92,8 @@ async function openGraph(handleGenerate = vi.fn()) {
   render(<ScadEditor slug="my-flange" handleGenerate={handleGenerate} manifest={manifest} onForkRequest={vi.fn()} />)
   const option = await screen.findByText('flange.graph.json')
   fireEvent.click(option)
-  await screen.findByRole('button', { name: 'Graph' })
-  fireEvent.click(screen.getByRole('button', { name: 'Graph' }))
+  await screen.findByRole('button', { name: 'graph.view_graph' })
+  fireEvent.click(screen.getByRole('button', { name: 'graph.view_graph' }))
   await screen.findByTestId('graph-editor-mock')
 }
 
@@ -129,7 +129,7 @@ describe('ScadEditor graph save path', () => {
     await openGraph()
     act(() => editorProps.onBindingsChange({ plate_radius: ['outline.r'], thickness: ['plate.height'] }))
     mockSchedule.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'graph.view_text' }))
     const text = await screen.findByTestId('monaco-editor')
     const edited = structuredClone(VALID)
     edited.nodes[1].params.height = 19
@@ -141,7 +141,7 @@ describe('ScadEditor graph save path', () => {
   it.each(['', '{"nodes":', '{"version":"1.0.0","nodes":[]}'])(
     'keeps incomplete graph text in the buffer on typing and Ctrl+S (%j)', async value => {
       await openGraph()
-      fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+      fireEvent.click(screen.getByRole('button', { name: 'graph.view_text' }))
       fireEvent.change(await screen.findByTestId('monaco-editor'), { target: { value } })
       fireEvent.keyDown(window, { key: 's', ctrlKey: true })
       expect(mockSaveAndRender).not.toHaveBeenCalled()
@@ -167,7 +167,7 @@ describe('ScadEditor graph save path', () => {
     expect(mockSaveAndRender).not.toHaveBeenCalled()
     if (source === 'fork') expect(mockSchedule).toHaveBeenCalledExactlyOnceWith('flange.graph.json', json(edited), {})
     else expect(mockSchedule).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'graph.view_text' }))
     expect(await screen.findByTestId('monaco-editor')).toHaveValue(json(edited))
   })
 
@@ -248,7 +248,7 @@ describe('ScadEditor graph save path', () => {
     expect(mockSaveNow).not.toHaveBeenCalled()
     expect(await screen.findByText('graph.save_blocked_commons')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'graph.view_text' }))
     fireEvent.change(screen.getByTestId('monaco-editor'), { target: { value: json(VALID) } })
     expect(mockSaveAndRender).not.toHaveBeenCalled()
   })

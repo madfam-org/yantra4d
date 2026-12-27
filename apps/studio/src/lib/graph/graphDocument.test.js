@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import * as G from './graphDocument'
+import * as Doc from './graphDocument'
+import * as Validation from './graphValidation'
+import { english } from './graphWords'
+
+const G = { ...Doc, ...Validation }
 
 /** A small valid graph: a plate with a bore, chamfered. */
 function makeDoc() {
@@ -70,7 +74,7 @@ describe('validateGraph', () => {
 
   it.each(['2.0.0', '0.9', 'one', undefined])('rejects version %s', (version) => {
     const issues = G.validateGraph({ ...makeDoc(), version })
-    expect(issues.some((i) => /Version/.test(i.message))).toBe(true)
+    expect(issues.some((i) => /version/.test(i.message))).toBe(true)
   })
 
   it('rejects non-millimetre units', () => {
@@ -98,7 +102,7 @@ describe('validateGraph', () => {
   it('rejects duplicate ids', () => {
     const doc = makeDoc()
     doc.nodes.push({ id: 'base', type: 'sphere' })
-    expect(G.validateGraph(doc).some((i) => /Duplicate node id/.test(i.message))).toBe(true)
+    expect(G.validateGraph(doc).some((i) => /Two nodes have the id/.test(i.message))).toBe(true)
   })
 
   it('rejects unknown node types and unknown params', () => {
@@ -106,28 +110,28 @@ describe('validateGraph', () => {
     doc.nodes.push({ id: 'weird', type: 'unknown_solid_type' })
     doc.nodes[0].params.radius = 5
     const issues = G.validateGraph(doc)
-    expect(issues.some((i) => /Unknown node type/.test(i.message))).toBe(true)
-    expect(issues.some((i) => /has no parameter "radius"/.test(i.message))).toBe(true)
+    expect(issues.some((i) => /node type/.test(i.message))).toBe(true)
+    expect(issues.some((i) => /has no setting “radius”/.test(i.message))).toBe(true)
   })
 
   it('reports missing and unexpected inputs', () => {
     const doc = makeDoc()
     doc.nodes[2].inputs = { a: 'base', c: 'bore' }
     const issues = G.validateGraph(doc)
-    expect(issues.some((i) => /Missing input "b"/.test(i.message))).toBe(true)
-    expect(issues.some((i) => /has no input "c"/.test(i.message))).toBe(true)
+    expect(issues.some((i) => /“Take away” is not connected/.test(i.message))).toBe(true)
+    expect(issues.some((i) => /has no input “c”/.test(i.message))).toBe(true)
   })
 
   it('rejects a self-referencing input', () => {
     const doc = makeDoc()
     doc.nodes[3].inputs.shape = 'soft'
-    expect(G.validateGraph(doc).some((i) => /connects the node to itself/.test(i.message))).toBe(true)
+    expect(G.validateGraph(doc).some((i) => /connected to the node itself/.test(i.message))).toBe(true)
   })
 
   it('rejects a dangling reference', () => {
     const doc = makeDoc()
     doc.nodes[3].inputs.shape = 'ghost'
-    expect(G.validateGraph(doc).some((i) => /unknown node "ghost"/.test(i.message))).toBe(true)
+    expect(G.validateGraph(doc).some((i) => /ghost, which does not exist/.test(i.message))).toBe(true)
   })
 
   it('rejects a profile where a solid belongs, and vice versa', () => {
@@ -140,7 +144,7 @@ describe('validateGraph', () => {
       outputs: { part: 'e' },
     }
     expect(
-      G.validateGraph(solidIntoExtrude).some((i) => /needs a profile.*produces a solid/.test(i.message)),
+      G.validateGraph(solidIntoExtrude).some((i) => /needs a flat outline.*gives a solid/.test(i.message)),
     ).toBe(true)
 
     const profileIntoCut = {
@@ -153,7 +157,7 @@ describe('validateGraph', () => {
       outputs: { part: 'c' },
     }
     expect(
-      G.validateGraph(profileIntoCut).some((i) => /needs a solid.*produces a profile/.test(i.message)),
+      G.validateGraph(profileIntoCut).some((i) => /needs a solid.*gives a flat outline/.test(i.message)),
     ).toBe(true)
   })
 
@@ -172,22 +176,22 @@ describe('validateGraph', () => {
   })
 
   it('requires outputs, and requires them to be solids', () => {
-    expect(G.validateGraph({ ...makeDoc(), outputs: {} }).some((i) => /at least one output/.test(i.message))).toBe(true)
-    expect(G.validateGraph({ ...makeDoc(), outputs: null }).some((i) => /at least one output/.test(i.message))).toBe(true)
+    expect(G.validateGraph({ ...makeDoc(), outputs: {} }).some((i) => /at least one finished part/.test(i.message))).toBe(true)
+    expect(G.validateGraph({ ...makeDoc(), outputs: null }).some((i) => /at least one finished part/.test(i.message))).toBe(true)
 
     const doc = makeDoc()
     doc.nodes.push({ id: 'sketch', type: 'profile_rect' })
     doc.outputs.flat = 'sketch'
-    expect(G.validateGraph(doc).some((i) => /extrude it into a solid/.test(i.message))).toBe(true)
+    expect(G.validateGraph(doc).some((i) => /Extrude it into a solid/.test(i.message))).toBe(true)
 
     doc.outputs.flat = 'missing'
-    expect(G.validateGraph(doc).some((i) => /unknown node "missing"/.test(i.message))).toBe(true)
+    expect(G.validateGraph(doc).some((i) => /missing, which does not exist/.test(i.message))).toBe(true)
   })
 
   it('flags too many outputs', () => {
     const doc = makeDoc()
     for (let i = 0; i < 51; i += 1) doc.outputs[`p${i}`] = 'soft'
-    expect(G.validateGraph(doc).some((i) => /Too many outputs/.test(i.message))).toBe(true)
+    expect(G.validateGraph(doc).some((i) => /Too many finished parts/.test(i.message))).toBe(true)
   })
 })
 
@@ -252,13 +256,6 @@ describe('graph traversal', () => {
     const down = G.downstreamOf(makeDoc().nodes, 'base')
     expect([...down].sort()).toEqual(['base', 'body', 'soft'])
     expect(G.downstreamOf(makeDoc().nodes, 'soft')).toEqual(new Set(['soft']))
-  })
-
-  it('predicts cycles before connecting', () => {
-    const { nodes } = makeDoc()
-    expect(G.wouldCycle(nodes, 'soft', 'base')).toBe(true)
-    expect(G.wouldCycle(nodes, 'base', 'base')).toBe(true)
-    expect(G.wouldCycle(nodes, 'bore', 'soft')).toBe(false)
   })
 
   it('generates unused node ids', () => {
@@ -334,7 +331,7 @@ describe('edits', () => {
   })
 
   it('refuses a connection that would loop', () => {
-    expect(() => G.connect(makeDoc(), 'base', 'shape', 'soft')).toThrow(/has no input/)
+    expect(() => G.connect(makeDoc(), 'base', 'shape', 'soft')).toThrow(/no_socket/)
     const doc = {
       version: '1.0.0',
       nodes: [
@@ -344,7 +341,7 @@ describe('edits', () => {
       ],
       outputs: { part: 'c' },
     }
-    expect(() => G.connect(doc, 'b', 'shape', 'c')).toThrow(/would create a loop/)
+    expect(() => G.connect(doc, 'b', 'shape', 'c')).toThrow(/loop/)
   })
 
   it('refuses a socket type mismatch', () => {
@@ -356,13 +353,13 @@ describe('edits', () => {
       ],
       outputs: { part: 'e' },
     }
-    expect(() => G.connect(doc, 'e', 'profile', 'b')).toThrow(/needs a profile/)
+    expect(() => G.connect(doc, 'e', 'profile', 'b')).toThrow(/kind/)
   })
 
   it('refuses unknown nodes and sockets', () => {
-    expect(() => G.connect(makeDoc(), 'ghost', 'shape', 'base')).toThrow(/Unknown node "ghost"/)
-    expect(() => G.connect(makeDoc(), 'soft', 'nope', 'base')).toThrow(/has no input "nope"/)
-    expect(() => G.connect(makeDoc(), 'soft', 'shape', 'ghost')).toThrow(/Unknown node "ghost"/)
+    expect(() => G.connect(makeDoc(), 'ghost', 'shape', 'base')).toThrow(/no_node/)
+    expect(() => G.connect(makeDoc(), 'soft', 'nope', 'base')).toThrow(/no_socket/)
+    expect(() => G.connect(makeDoc(), 'soft', 'shape', 'ghost')).toThrow(/no_node/)
   })
 
   it('disconnects a socket, and ignores nodes without inputs', () => {
@@ -401,7 +398,7 @@ describe('serialization', () => {
       message = err.message
     }
     expect(message).toMatch(/2 problems/)
-    expect(message).toMatch(/Version/)
+    expect(message).toMatch(/version/)
     expect(message).toMatch(/ghost/)
   })
 
@@ -436,8 +433,10 @@ describe('param values (the checks the server makes before it emits a literal)',
 
   it.each([
     ['float', 2.5, null],
-    ['float', Number.NaN, /finite/],
-    ['float', '2', /finite/],
+    ['float', Number.NaN, /needs a number/],
+    ['float', '2', /needs a number/],
+    ['series', 2.5, null],
+    ['series', [1, 2], /needs a number/],
     ['count', 3, null],
     ['count', 2.5, /whole/],
     ['count', 0, /between 1 and/],
@@ -445,6 +444,8 @@ describe('param values (the checks the server makes before it emits a literal)',
     ['selector', '|Z', null],
     ['selector', 4, /selector/],
     ['selector', 'x'.repeat(121), /120/],
+    ['selector', '|Z and #X', null],
+    ['selector', '|Z; import os', /selector/],
     ['axis', 'z', null],
     ['axis', 'w', /one of/],
     ['plane', 'XY', null],
@@ -452,28 +453,33 @@ describe('param values (the checks the server makes before it emits a literal)',
     ['points', [[0, 0], [10, 0], [0, { expr: 'h' }]], null],
     ['points', [[0, 0]], /3 to 256/],
     ['points', 'square', /3 to 256/],
-    ['points', [[0, 0], [1, 0], [1]], /point 3 must be an \[x, y\] pair/],
-    ['points', [[0, 0], [1, 0], [1, 'y']], /point 3 needs finite numbers/],
+    ['points', [[0, 0], [1, 0], [1]], /point 3 needs a number for X and one for Y/],
+    ['points', [[0, 0], [1, 0], [1, 'y']], /point 3 needs a number/],
+    ['path', [{ to: [10, 0] }, { via: [5, { expr: 'h' }], to: [0, 0] }], null],
+    ['path', [{ to: [10, 0] }], /2 to 256 pieces/],
+    ['path', [{ to: [10, 0] }, { via: [5, 5] }], /piece 2/],
+    ['path', [{ to: [10, 0] }, { to: [0, 0], through: [5, 5] }], /piece 2/],
+    ['path', [{ to: [10, 0] }, [0, 0]], /piece 2/],
     ['condition', true, null],
-    ['condition', 1, /true or false/],
+    ['condition', 1, /yes, no or a formula/],
     ['unknown_kind', { anything: 1 }, null],
   ])('%s %j', (kind, value, problem) => {
     const result = G.literalProblem(kind, value)
     if (problem === null) expect(result).toBeNull()
-    else expect(result).toMatch(problem)
+    else expect(english(result)).toMatch(problem)
   })
 
   it('reports a bad literal on the param it belongs to', () => {
     const doc = makeDoc()
     doc.nodes[0].params.w = 'wide'
-    expect(G.validateGraph(doc)).toEqual([{ message: '"w" needs a finite number.', nodeId: 'base', param: 'w' }])
+    expect(G.validateGraph(doc)).toEqual([expect.objectContaining({ message: 'Width: needs a number', nodeId: 'base', param: 'w' })])
   })
 
   it('refuses an expression where the catalog does not allow one', () => {
     const doc = makeDoc()
     doc.nodes[3].params.edges = { expr: '1' }
     const issues = G.validateGraph(doc)
-    expect(issues).toEqual([{ message: '"edges" does not accept an expression.', nodeId: 'soft', param: 'edges' }])
+    expect(issues).toEqual([expect.objectContaining({ message: 'Edges: does not take a formula', nodeId: 'soft', param: 'edges' })])
   })
 
   it('reports an unknown param on that param', () => {
@@ -497,7 +503,7 @@ describe('param values (the checks the server makes before it emits a literal)',
     const doc = { ...makeDoc(), parameters: { od: { default: 30 } } }
     doc.nodes[0].params.w = { expr: 'od' }
     expect(G.validateGraph(doc).map((i) => i.message)).toContain(
-      'A graph that declares parameters or derived values must be version 1.1.',
+      'A graph with declared parameters or derived values must be version 1.1.',
     )
     expect(G.validateGraph({ ...doc, version: '1.1.0' })).toEqual([])
   })
@@ -517,8 +523,8 @@ describe('param values (the checks the server makes before it emits a literal)',
     }
     doc.nodes[0].params.w = { expr: 'half' }
     expect(G.validateGraph(doc)).toEqual([
-      { message: 'Declared parameter "spare" is never read by any expression.', nodeId: undefined },
-      { message: 'Derived value "unused" is never read by any expression.', derivedId: 'unused' },
+      expect.objectContaining({ message: 'No formula reads spare. Use it or remove it.' }),
+      expect.objectContaining({ message: 'No formula reads unused. Use it or remove it.', derivedId: 'unused' }),
     ])
   })
 
@@ -564,12 +570,12 @@ describe('editor edits', () => {
   it('answers whether a connection is allowed before it is made', () => {
     let doc = G.addNode(makeDoc(), 'profile_rect', 'sketch')
     doc = G.addNode(doc, 'extrude', 'slab')
-    expect(G.connectionProblem(doc, 'slab', 'profile', 'sketch')).toBeNull()
-    expect(G.connectionProblem(doc, 'body', 'a', 'sketch')).toMatch(/needs a solid/)
-    expect(G.connectionProblem(doc, 'base', 'shape', 'bore')).toMatch(/has no input/)
-    expect(G.connectionProblem(doc, 'ghost', 'a', 'bore')).toMatch(/Unknown node "ghost"/)
-    expect(G.connectionProblem(doc, 'body', 'a', 'ghost')).toMatch(/Unknown node "ghost"/)
-    expect(G.connectionProblem(doc, 'body', 'a', 'soft')).toMatch(/loop/)
+    expect(G.connectionRefusal(doc, 'slab', 'profile', 'sketch')).toBeNull()
+    expect(G.connectionRefusal(doc, 'body', 'a', 'sketch')).toMatchObject({ reason: 'kind', needed: 'solid' })
+    expect(G.connectionRefusal(doc, 'base', 'shape', 'bore')).toMatchObject({ reason: 'no_socket' })
+    expect(G.connectionRefusal(doc, 'ghost', 'a', 'bore')).toEqual({ reason: 'no_node', id: 'ghost' })
+    expect(G.connectionRefusal(doc, 'body', 'a', 'ghost')).toEqual({ reason: 'no_node', id: 'ghost' })
+    expect(G.connectionRefusal(doc, 'body', 'a', 'soft')).toEqual({ reason: 'loop' })
   })
 
   it('stores an expression value as given', () => {

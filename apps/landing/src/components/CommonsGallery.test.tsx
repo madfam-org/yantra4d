@@ -9,6 +9,7 @@ vi.mock('./ProjectCarousel3D', () => ({
     <div
       data-testid="commons-stage"
       data-count={props.projects.length}
+      data-slugs={props.projects.map((p: GalleryItem) => p.slug).join(',')}
       data-note={props.note ?? ''}
       data-manifest={props.manifest ? 'yes' : 'no'}
       data-tier={props.tier}
@@ -189,6 +190,24 @@ describe('CommonsGallery', () => {
     expect(grid.dataset.slugs?.split(',')).toEqual(ALL.slice(10, 10 + PAGE_SIZE).map((p) => p.slug))
     expect(screen.queryByTestId('commons-stage')).not.toBeInTheDocument()
     expect(screen.queryByTestId('commons-empty')).not.toBeInTheDocument()
+  })
+
+  it.each(['lite', 'full', 'still'] as const)('starts a %s search with the design, ahead of a reference to it', async (tier) => {
+    const related = { ...ALL[0], description: 'fits item-3' }
+    const results = { ok: true, json: async () => ({ items: [related, ALL[3]] }) } as Response
+    renderIsland(tier)
+    if (tier !== 'still') await screen.findByTestId('commons-stage')
+    fetchSpy.mockResolvedValueOnce(results)
+    const selection = () => tier === 'still'
+      ? [...screen.getByTestId('commons-still').querySelectorAll('a')].map((a) => a.href.split('/').pop())
+      : screen.getByTestId('commons-stage').dataset.slugs?.split(',')
+    const search = screen.getByTestId('commons-search')
+    fireEvent.change(search, { target: { value: '  ITEM-3 ' } })
+    await waitFor(() => expect(selection()).toEqual(['item-3', 'item-0']))
+    fireEvent.change(search, { target: { value: 'item-' } })
+    await waitFor(() => expect(selection()).toEqual(['item-0', 'item-3']))
+    expect(calls(fetchSpy, MANIFEST_URL)).toBe(tier === 'still' ? 0 : 1)
+    expect(calls(fetchSpy, DATA_URL)).toBe(1)
   })
 
   it('keeps exactly the available meshes on stage in a mixed search', async () => {

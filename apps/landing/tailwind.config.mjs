@@ -11,6 +11,7 @@ export default {
         // key collides with it and the built-in wins, silently dropping the
         // `max-width` guard so the utility fires at desktop widths too.
         'phone-landscape': { raw: '(orientation: landscape) and (max-width: 1023px)' },
+        'short-stage': { raw: '(min-width: 640px) and (max-width: 1023px) and (max-height: 28rem)' },
       },
       colors: {
         background: 'hsl(var(--background))',

@@ -179,7 +179,7 @@ export default function CommonsGallery(props: CommonsGalleryProps) {
     const models = liveSearch ? available : modelledSet;
     const slots = liveSearch ? source.filter((p) => models.has(p.slug)).length : CAROUSEL_LIMIT;
     const limit = liveSearch && keepCards ? 0 : Math.min(CAROUSEL_LIMIT, slots);
-    const { carousel, grid } = partitionGallery(source, models, limit);
+    const { carousel, grid } = partitionGallery(source, models, limit, filter.query);
     return { carousel, grid, count: source.length, ready: true };
   }, [all, active, filter, stage, total, modelledSet, liveTier, available, keepCards]);
 

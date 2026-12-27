@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from contextlib import ExitStack
 from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path, PurePosixPath
 
@@ -218,11 +219,13 @@ def preset_items(root: Path, slug: str, selected: set[str] | None = None,
     return items, skipped
 
 
-def runtime_identity() -> dict:
+def runtime_identity(*, reuse_worker: bool = False) -> dict:
     paths = ["scripts/dev/render_commons_presets.py", "scripts/dev/render_commons_thumbnails.py",
              "apps/api/services/engine/cq_runner.py", "apps/api/services/engine/cq_sandbox.py",
              "apps/api/services/engine/parameter_validation.py",
              "apps/api/manifest.py", "apps/api/services/engine/render_source.py"]
+    if reuse_worker:
+        paths.extend(["apps/api/services/engine/cq_pool.py", "apps/api/services/engine/render_limits.py"])
     files = [{"path": p, "sha256": file_hash(REPO / p)} for p in paths]
     versions = {"python": platform.python_version(), "platform": platform.system(),
                 "machine": platform.machine()}
@@ -247,6 +250,8 @@ def runtime_identity() -> dict:
               "files": files,
               "versions": versions, "distribution_records_sha256": metadata,
               "scope": "actual batch/runner/sandbox sources plus package versions and distribution RECORD metadata; not an OS/container or installed-binary closure"}
+    if reuse_worker:
+        result["worker_policy"] = "serial cq_pool for one frozen source with sandboxed one-shot fallback"
     result["fingerprint"] = digest(result)
     return result
 
@@ -308,8 +313,32 @@ def native_environment(root: Path) -> dict:
     return env
 
 
+def _pool():
+    _api_path()
+    from services.engine.cq_pool import CadQueryPool
+    return CadQueryPool()
+
+
+def _part(helpers, pool, root, script, stl, params, part, timeout):
+    """A declined job can use the normal runner. A failed job stays failed."""
+    env = native_environment(root)
+    if pool is not None:
+        # A serial archive has no need for nested BLAS or OCCT concurrency.
+        for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "TBB_NUM_THREADS",
+                    "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS"):
+            env[key] = "1"
+        result = pool.submit(str(script), str(stl), json.dumps({**params, "target_part": part}),
+                             "STL", env=env, timeout=timeout)
+        if result is not None:
+            ok, report = result
+            if ok and (not stl.is_file() or not stl.stat().st_size):
+                return False, "persistent worker produced no STL"
+            return ok, report
+    return helpers.run_cadquery_part(script, stl, params, part, runtime_env=env)
+
+
 def render_entry(root: Path, pin: str, item: dict, runtime: dict, out: Path,
-                 timeout: float = 300, evaluation_root: Path | None = None) -> dict:
+                 timeout: float = 300, evaluation_root: Path | None = None, pool=None) -> dict:
     helpers = native_helpers()
     evaluation_root = evaluation_root or root
     helpers.PROJECTS_DIR = evaluation_root
@@ -330,9 +359,9 @@ def render_entry(root: Path, pin: str, item: dict, runtime: dict, out: Path,
             if definition.get("static_stl"):
                 stl.write_bytes(safe_file(evaluation_root / item["slug"], definition["static_stl"]).read_bytes())
             else:
-                ok, error = helpers.run_cadquery_part(evaluation_root / item["slug"] / item["source_file"],
-                                                     stl, item["resolved_parameters"], part,
-                                                     runtime_env=native_environment(evaluation_root))
+                script = evaluation_root / item["slug"] / item["source_file"]
+                ok, error = _part(helpers, pool, evaluation_root, script, stl,
+                                  item["resolved_parameters"], part, timeout)
                 if not ok:
                     raise ArchiveError(f"{item['key']}/{part}: {error}")
             mesh = helpers.load_mesh(stl)
@@ -447,7 +476,7 @@ def check_archive(out: Path, expected_pin: str | None = None) -> dict:
 
 def build_archive(root: Path, pin: str, slugs: list[str], out: Path,
                   presets: set[str] | None = None, mode: str | None = None,
-                  timeout: float = 300, force: bool = False) -> dict:
+                  timeout: float = 300, force: bool = False, *, reuse_worker: bool = False) -> dict:
     root, out = root.resolve(), out.resolve()
     verify_source(root, pin)
     if out == root or out.is_relative_to(root):
@@ -461,7 +490,7 @@ def build_archive(root: Path, pin: str, slugs: list[str], out: Path,
         raise ArchiveError("no eligible presets requested; zero coverage is not a pass")
     if len({i["key"] for i in items}) != len(items):
         raise ArchiveError("duplicate requested preset keys")
-    runtime = runtime_identity()
+    runtime = runtime_identity(reuse_worker=True) if reuse_worker else runtime_identity()
     old = {}
     if (out / "manifest.json").is_file() and not force:
         try:
@@ -471,7 +500,10 @@ def build_archive(root: Path, pin: str, slugs: list[str], out: Path,
     entries, failures = [], []
     # Execute an immutable git-archive export, never ignored/untracked helpers or
     # a live worktree that another process can edit while the runner imports it.
-    with tempfile.TemporaryDirectory(prefix="factory-source-") as frozen:
+    with tempfile.TemporaryDirectory(prefix="factory-source-") as frozen, ExitStack() as cleanup:
+        pool = _pool() if reuse_worker else None
+        if pool is not None:
+            cleanup.callback(pool.shutdown)  # no worker can outlive its source tree
         frozen_root = Path(frozen)
         exported = subprocess.check_output(["git", "-C", str(root), "archive", pin])
         with tarfile.open(fileobj=io.BytesIO(exported)) as archive:
@@ -483,7 +515,7 @@ def build_archive(root: Path, pin: str, slugs: list[str], out: Path,
                 if previous and previous["entry_digest"] == entry_digest(source, item, runtime):
                     entries.append(previous)
                 else:
-                    entries.append(render_entry(root, pin, item, runtime, out, timeout, frozen_root))
+                    entries.append(render_entry(root, pin, item, runtime, out, timeout, frozen_root, pool))
             except (ArchiveError, ValueError, OSError) as exc:
                 failures.append({"key": item["key"], "error": str(exc)})
     verify_source(root, pin)
@@ -508,6 +540,8 @@ def main(argv=None) -> int:
     build.add_argument("--out", type=Path, required=True)
     build.add_argument("--timeout", type=float, default=300)
     build.add_argument("--force", action="store_true")
+    build.add_argument("--reuse-worker", action="store_true",
+                       help="reuse a single sandboxed CadQuery process across this frozen batch")
     check = sub.add_parser("check")
     check.add_argument("--out", type=Path, required=True)
     check.add_argument("--pin", help="require this exact full source pin for every entry")
@@ -519,7 +553,7 @@ def main(argv=None) -> int:
             manifest = build_archive(args.projects_root, args.pin,
                                      [s.strip() for s in args.slugs.split(",") if s.strip()],
                                      args.out, set(args.preset) if args.preset else None,
-                                     args.mode, args.timeout, args.force)
+                                     args.mode, args.timeout, args.force, reuse_worker=args.reuse_worker)
             if manifest["coverage"]["failed"]:
                 print(json.dumps(manifest["coverage"], indent=2), file=sys.stderr)
                 return 3

@@ -42,6 +42,12 @@ part must produce a nonempty mesh. A missing/failed part fails that preset rathe
 than silently publishing incomplete geometry. No arbitrary caller overrides or
 multiple parameter instances under one preset key are introduced here.
 
+For groups of small parts, pass `--reuse-worker` to load CadQuery once in the
+standard worker pool. Jobs run serially in one source snapshot. The archive
+fingerprint records the worker policy. A declined submission uses the normal
+one-shot sandbox. A failed render remains a failure. The pool shuts down
+before the temporary source directory is removed, including on exceptions.
+
 ## Identity and parameters
 
 `manifest.json` contains:

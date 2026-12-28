@@ -79,16 +79,11 @@ export default function RenderPlacementControl() {
   const isBrowser = decision.placement === 'browser'
 
   // The quota, only ever alongside a server placement.
-  const unlimited = isUnlimited(limit)
-  const quotaLabel = unlimited
-    ? t('tier.unlimited')
-    : remaining !== null ? String(remaining) : null
-
-  const badgeText = isBrowser
-    ? t('placement.badge.browser')
-    : quotaLabel !== null
-      ? t('placement.badge.server_with_quota').replace('{remaining}', quotaLabel)
-      : t('placement.badge.server')
+  let badgeText: string
+  if (isBrowser) badgeText = t('placement.badge.browser')
+  else if (isUnlimited(limit)) badgeText = t('placement.badge.server_unlimited')
+  else if (remaining !== null) badgeText = t('placement.badge.server_with_quota').replace('{remaining}', String(remaining))
+  else badgeText = t('placement.badge.server')
 
   // One line saying why. Reason keys are stable and machine-readable
   // (`estimate_over_threshold:62s>45s`); the key before the colon is what maps
@@ -114,7 +109,7 @@ export default function RenderPlacementControl() {
         </span>
         <Select value={preference} onValueChange={onPreferenceChange} disabled={decision.hard}>
           <SelectTrigger
-            className="h-7 w-[92px] shrink-0 text-xs"
+            className="h-7 w-[92px] shrink-0 px-1.5 text-xs"
             aria-label={t('placement.control.label')}
             data-testid="render-placement-select"
           >

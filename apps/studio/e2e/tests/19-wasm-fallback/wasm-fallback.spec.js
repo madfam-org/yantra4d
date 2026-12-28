@@ -76,7 +76,7 @@ test.describe('WASM Fallback Mode', () => {
         await expect(placement).toBeVisible()
         await expect(placement).toHaveAttribute('data-placement', 'browser')
         await expect(page.getByTestId('render-placement-badge'))
-            .toHaveText('Rendering in your browser (free)')
+            .toHaveText('Browser rendering (free)')
     })
 
     test('studio loads without crashing when backend is unreachable', async ({ page }) => {

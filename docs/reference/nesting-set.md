@@ -5,7 +5,9 @@ Last Updated: 2026-12-27
 Open `/projects?set=nesting-vessel` or choose the nesting vessel in the project catalog.
 The first view is the 32 mm mouse on its print plate. The plate uses millimetres.
 Both halves face up. Isolate the base or cap to inspect the bore. Choose a radial
-clearance between 0.15 and 0.50 mm in 0.05 mm steps. The second reading shows the
+clearance between 0.15 and 0.50 mm in 0.05 mm steps. Type a value in the mm
+field or drag the slider. Enter or focus loss rounds to the nearest supported
+step within the limits. Escape cancels the edit. The second reading shows the
 difference across the diameter, twice the selected gap.
 
 Use the 32 and 80 mm controls for the two test-ring pairs. The gap stays selected
@@ -19,12 +21,14 @@ The set viewer reads local, precomputed assets and requires no job or login.
 - **Print layout** shows the actual two-body factory pose. The two bodies have
   separate origins 4 mm beyond a full diameter apart. Each cap rests on its crown.
 - **Open a doll** registers both axes, turns the cap through 180° around X and
-  raises it to the full height. The opening slider adds a measured vertical offset.
+  raises it to the full height. Type or drag the lift in 0.1 mm steps, up to 60%
+  of the diameter. Changing size keeps the same proportion.
 - **Full set** shares one scale and datum across mouse, fox, jaguar, zebra and
   white elephant. Select a figure in the scene or list to look inside.
 - **Cutaway** shows the selected host and every smaller, empty figure. Each
   nested child rests 1.8 mm above its parent’s foot. Orbit or use the rotation,
-  zoom and reset buttons. The front is clipped for inspection.
+  zoom and reset buttons. The front is clipped for inspection. The dark
+  section edges follow the actual mesh intersections at the selected gap.
 - **Paint guide** projects the original front study on the exterior. The backs
   use the ground colour. Finishes are a visual proposal. The printable geometry
   stays smooth, and both joint faces stay bare.

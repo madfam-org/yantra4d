@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { arrangement, asset, figures, framing, variant, type Choice, type Figure } from './layout'
 import { paintMap, project } from './paint'
+import { sectionEdge } from './section'
 
 async function loadPair(figure: Figure) {
   const { scene } = await new GLTFLoader().loadAsync(asset(figure, 'glb'))
@@ -20,6 +21,7 @@ async function loadPair(figure: Figure) {
     part.receiveShadow = true
     group.add(part)
   }
+  const cuts = [sectionEdge(base), sectionEdge(cap)]
   const nominal = { base: base.geometry, cap: cap.geometry }
   const geometries = new Map<string, Promise<THREE.BufferGeometry>>()
   function load(file: string, part: 'base' | 'cap', rings: boolean) {
@@ -42,7 +44,7 @@ async function loadPair(figure: Figure) {
     return geometries.get(file)!
   }
   return {
-    base, cap, group, material, map,
+    base, cap, group, material, map, cuts,
     async geometry({ gap, part, view }: Choice) {
       if (view === 'plate' && part === 'rings') {
         const prefix = 'rings-' + figure.diameter
@@ -52,6 +54,7 @@ async function loadPair(figure: Figure) {
       return [lower, nominal.cap]
     },
     dispose() {
+      cuts.forEach(edge => edge.dispose())
       nominal.base.dispose()
       nominal.cap.dispose()
       geometries.forEach(p => { void p.then(g => g.dispose(), () => {}) })
@@ -93,6 +96,7 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
   scene.add(new THREE.HemisphereLight(0xfffcf5, 0xe8e4df, 1.53), key, key.target, fill, floor)
   const section = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)]
   const pairs: Awaited<ReturnType<typeof loadPair>>[] = []
+  let pending: Choice | undefined
   let state: Choice | undefined
   let disposed = false
   let frame = 0
@@ -136,16 +140,16 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
     resize()
   }
   async function apply(next: Choice) {
-    const changed = !state || state.view !== next.view || state.selected !== next.selected || state.part !== next.part
-    state = next
-    if (pairs.length !== figures.length) {
-      if (changed) reset()
-      return
-    }
+    pending = next
+    if (pairs.length !== figures.length) return
     const poses = arrangement(next)
     const bodies = await Promise.all(pairs.map((pair, i) => poses[i].visible ? pair.geometry(next) : null))
-    if (disposed || state !== next) return
-    pairs.forEach(({ base, cap, group, material, map }, i) => {
+    if (disposed || pending !== next) return
+    // A second clearance change can supersede the first load of a different
+    // view. Compare with the scene actually on screen, never a pending load.
+    const changed = !state || state.view !== next.view || state.selected !== next.selected || state.part !== next.part
+    state = next
+    pairs.forEach(({ base, cap, group, material, map, cuts }, i) => {
       const pose = poses[i]
       group.visible = pose.visible
       const pair = bodies[i]
@@ -162,13 +166,14 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
       material.color.set(material.map ? 0xffffff : 0xe5ddcc)
       material.clippingPlanes = pose.cut ? section : null
       material.clipShadows = pose.cut
+      cuts.forEach(edge => edge.show(pose.cut))
       material.needsUpdate = true
     })
     if (changed) reset()
     else draw()
     ready()
   }
-  const set = (next: Choice) => { void apply(next).catch(() => { if (!disposed && state === next) fail() }) }
+  const set = (next: Choice) => { void apply(next).catch(() => { if (!disposed && pending === next) fail() }) }
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   controls.addEventListener('change', draw)
@@ -204,7 +209,7 @@ export function createViewer(host: HTMLElement, ready: () => void, fail: () => v
       pairs.push(pair)
       scene.add(pair.group)
     }
-    if (state) set(state)
+    if (pending) set(pending)
   })().catch(() => { if (!disposed) fail() })
   return {
     set, reset,

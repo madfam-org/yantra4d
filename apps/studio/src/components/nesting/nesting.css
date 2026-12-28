@@ -58,8 +58,39 @@
 .nest-caption, .nest-lift { display: flex; min-height: 56px; align-items: center; padding: .4rem 1rem; gap: 1rem; }
 .nest-caption { justify-content: space-between; color: hsl(var(--muted-foreground)); }
 .nest-caption label { flex-shrink: 0; }
-.nest-lift input { min-height: 44px; flex: 1; min-width: 4rem; accent-color: hsl(var(--primary-readable)); }
-.nest-lift output { font-variant-numeric: tabular-nums; min-width: 4rem; text-align: right; }
+.nest-measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 .75rem;
+  width: 100%;
+}
+.nest-measure input[type="range"] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  accent-color: hsl(var(--primary-readable));
+  cursor: pointer;
+}
+.nest-value { display: inline-flex; gap: .4rem; align-items: center; }
+.nest-value input {
+  width: 5.5rem;
+  min-height: 44px;
+  text-align: right;
+  padding: .35rem .45rem;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+  border-radius: var(--radius);
+}
+.nest-value input:focus-visible { outline: 2px solid hsl(var(--primary-readable)); outline-offset: 1px; }
+@media (min-width: 541px) {
+  .nest-lift .nest-measure { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .nest-lift input[type="range"] { grid-column: 2; grid-row: 1; }
+}
 .nest-list { margin: .75rem 0 1rem; border-block: 1px solid hsl(var(--border)); }
 .nest-list li + li { border-top: 1px solid hsl(var(--border)); }
 .nest-list button {
@@ -93,7 +124,6 @@
   .nest-caption label { flex-shrink: 1; }
 }
 .nest-fit { display: grid; gap: .5rem; padding-bottom: 1rem; margin-bottom: 1rem; }
-.nest-fit input { width: 100%; min-height: 44px; accent-color: hsl(var(--primary-readable)); cursor: pointer; }
 .nest-fit p { line-height: 1.45; }
 .nest-parts { display: flex; flex-wrap: wrap; gap: .25rem; padding: .4rem .5rem; }
 .nest-parts button { padding: .5rem .8rem; min-height: 44px; border-radius: var(--radius); }

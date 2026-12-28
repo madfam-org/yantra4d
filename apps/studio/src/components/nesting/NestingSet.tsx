@@ -10,6 +10,7 @@ import { useMediaQuery } from '@/hooks/system/useMediaQuery'
 import { asset, figures, gaps, preset, source, type Choice, type Part, type View } from './layout'
 import type { Viewer } from './viewer'
 import CaseKit from './CaseKit'
+import MillimetreControl from './MillimetreControl'
 import './nesting.css'
 
 const views: View[] = ['plate', 'inspect', 'family', 'section']
@@ -87,11 +88,8 @@ function DollSet() {
   const inlineFit = singleColumn && view === 'plate'
   const controlsForFit = <>
     <h2 className="text-base font-semibold" aria-live="polite">{description}</h2>
-    <label htmlFor="nest-gap" className="flex justify-between items-baseline gap-2">
-      <span>{t('nest.gap')}</span><output className="font-mono font-semibold">{(gap / 100).toFixed(2)} mm</output>
-    </label>
-    <input id="nest-gap" type="range" min={gaps[0]} max={gaps[gaps.length - 1]} step={gaps[1] - gaps[0]}
-      value={gap} aria-valuetext={(gap / 100).toFixed(2) + ' mm'} onChange={e => setGap(e.target.valueAsNumber)} />
+    <MillimetreControl id="nest-gap" label={t('nest.gap')} precision={2}
+      min={gaps[0]} max={gaps[gaps.length - 1]} step={gaps[1] - gaps[0]} value={gap} change={setGap} />
   </>
   return (
     <section className="nest-set mx-auto max-w-[1560px] px-4 py-4 sm:px-6 lg:px-9" aria-labelledby="nest-title">
@@ -152,12 +150,10 @@ function DollSet() {
               </li>)}
             </ul>
           </div>}
-          {view === 'inspect' && !fallback && <label className="nest-lift border-t">
-            <span>{t('nest.lift')}</span>
-            <input type="range" min="0" max="60" step="1" value={Math.round(fraction * 100)}
-              aria-valuetext={lift + ' mm'} onChange={e => setFraction(e.target.valueAsNumber / 100)} />
-            <output>{lift} mm</output>
-          </label>}
+          {view === 'inspect' && !fallback && <div className="nest-lift border-t">
+            <MillimetreControl key={current.id} id="nest-lift" label={t('nest.lift')} precision={1}
+              min={0} max={6 * d} step={1} value={Math.round(lift * 10)} change={n => setFraction(n / (10 * d))} />
+          </div>}
         </div>
         <aside aria-label={t('nest.list')}>
           <div className="nest-fit border-b">
@@ -189,7 +185,9 @@ function DollSet() {
           </ol>
           <div className="nest-tools">
             <Button asChild className="min-h-11 h-auto whitespace-normal">
-              <Link to={preset(current, gap, rings)}><SlidersHorizontal aria-hidden />{t(rings ? 'nest.configure_rings' : 'nest.configure')}</Link>
+              {/* The editor reads shared dimensions when it mounts. Revisit the same
+                  preset with a fresh document so an earlier fit cannot win. */}
+              <Link reloadDocument to={preset(current, gap, rings)}><SlidersHorizontal aria-hidden />{t(rings ? 'nest.configure_rings' : 'nest.configure')}</Link>
             </Button>
             {view === 'plate' && <div className="flex gap-2 flex-wrap">
               <Button variant="outline" className="min-h-11 h-auto flex-auto whitespace-normal px-2"

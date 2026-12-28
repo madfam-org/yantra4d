@@ -4,43 +4,67 @@
   "service": "yantra4d",
   "owner": "yantra4d",
   "coverage": "partial",
-  "source_revision": "5620f340bfdd5afa9ee85dae3f6d7d489e114b41",
-  "observed_at": "2026-12-09T13:19:02+00:00",
+  "source_revision": "f8fefffe01f11b84c7ad3efb9a25136c37451e79",
+  "observed_at": "2026-12-28T19:28:02+00:00",
   "capabilities": [
     {
       "id": "catalog",
       "label": "Buscar proyectos paramétricos",
-      "job": "Consultar el catálogo de proyectos y sus facetas.",
+      "job": "Filtrar por facetas, consultar los proyectos visibles y abrir un diseño en el estudio. Un proyecto no listado puede tener un enlace directo.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/projects/catalog_search.py",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/catalog_search.py#L47-L82",
       "surfaces": [
         {
           "kind": "api",
           "entry": "GET /api/catalog/search",
           "action": "read",
-          "access": "anonymous",
+          "access": "anonymous_or_project_access",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/projects/catalog_search.py"
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/catalog_search.py#L47-L82"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/catalog/facets",
+          "action": "read",
+          "access": "anonymous_or_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/catalog_search.py#L98-L105"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/projects",
+          "action": "read",
+          "access": "anonymous_or_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/projects.py#L75-L98"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/projects",
+          "action": "read",
+          "access": "public_or_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/project/ProjectsView.tsx#L421-L454"
         }
       ],
       "offers": []
     },
     {
       "id": "estimate",
-      "label": "Estimar un render",
-      "job": "Consultar la estimación de un render con los parámetros del proyecto.",
+      "label": "Estimar tiempo y material",
+      "job": "Obtener una estimación teórica de duración y peso a partir del modo y los parámetros. La estimación no sustituye al laminado de la pieza.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/render.py#L204-L223",
       "surfaces": [
         {
           "kind": "api",
           "entry": "POST /api/estimate",
           "action": "read",
-          "access": "optional_account",
+          "access": "project_access_render_scope",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py"
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/render.py#L171-L204"
         }
       ],
       "offers": []
@@ -48,18 +72,42 @@
     {
       "id": "render",
       "label": "Generar un modelo paramétrico",
-      "job": "Enviar parámetros al motor de render y obtener la geometría.",
+      "job": "Generar las piezas de un modo, seguir el avance y solicitar la cancelación del trabajo. El servidor aplica límites por nivel y una cuota específica para ciertos modelos de Commons.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/render.py#L226-L275",
       "surfaces": [
         {
           "kind": "api",
           "entry": "POST /api/render",
           "action": "write",
-          "access": "tier_limited",
+          "access": "project_and_engine_quota",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/render.py"
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/render.py#L226-L275"
+        },
+        {
+          "kind": "api",
+          "entry": "POST /api/render-stream",
+          "action": "write",
+          "access": "project_and_engine_quota",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/render.py#L320-L351"
+        },
+        {
+          "kind": "api",
+          "entry": "POST /api/render-cancel",
+          "action": "write",
+          "access": "render_scope_job_reference",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/render.py#L431-L445"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "write",
+          "access": "project_and_engine_quota",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioSidebar.tsx#L32-L82"
         }
       ],
       "offers": []
@@ -67,56 +115,64 @@
     {
       "id": "export",
       "label": "Descargar geometría",
-      "job": "Obtener el artefacto exportado del proyecto en el formato disponible.",
+      "job": "Descargar un archivo disponible en el formato que permitan el proyecto y el nivel de uso. Los datos de generación adjuntos siguen las mismas condiciones.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/download.py",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/download.py#L43-L102",
       "surfaces": [
         {
           "kind": "api",
           "entry": "GET /api/projects/{slug}/download/{file_format}/{filename}",
           "action": "read",
-          "access": "project_access",
+          "access": "project_and_format_access",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/download.py"
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/download.py#L126-L142"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "project_and_format_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioSidebar.tsx#L378-L386"
         }
       ],
       "offers": []
     },
     {
       "id": "thickness",
-      "label": "Analizar espesor",
-      "job": "Solicitar un análisis de espesor de la geometría del proyecto.",
+      "label": "Analizar el espesor de las paredes",
+      "job": "Estimar por muestreo el espesor de las paredes de la última malla generada para el proyecto.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/analysis.py#L28-L60",
       "surfaces": [
         {
           "kind": "api",
           "entry": "POST /api/projects/{slug}/analyze/thickness",
           "action": "read",
-          "access": "project_access",
+          "access": "pro_or_premium_with_project_access",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py"
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/analysis.py#L28-L60"
         }
       ],
       "offers": []
     },
     {
       "id": "overhang",
-      "label": "Analizar voladizos",
-      "job": "Identificar voladizos para evaluar la geometría que se va a fabricar.",
+      "label": "Localizar voladizos",
+      "job": "Identificar por muestreo las zonas de la última malla que superan el ángulo indicado. El resultado orienta la revisión del diseño.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/analysis.py#L78-L114",
       "surfaces": [
         {
           "kind": "api",
           "entry": "POST /api/projects/{slug}/analyze/overhang",
           "action": "read",
-          "access": "project_access",
+          "access": "pro_or_premium_with_project_access",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/apps/api/routes/engine/analysis.py"
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/analysis.py#L78-L114"
         }
       ],
       "offers": []
@@ -124,10 +180,10 @@
     {
       "id": "search-catalog-mcp",
       "label": "Buscar en el catálogo público mediante MCP",
-      "job": "Localizar entradas públicas desde un agente configurado con el servidor MCP del proyecto.",
+      "job": "Consultar proyectos públicos por nombre o identificador desde un cliente MCP con el servidor local configurado.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/scripts/mcp-server/server.py",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/scripts/mcp-server/server.py#L56-L69",
       "surfaces": [
         {
           "kind": "mcp",
@@ -135,7 +191,697 @@
           "action": "read",
           "access": "configured_mcp_client",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/5620f340bfdd5afa9ee85dae3f6d7d489e114b41/scripts/mcp-server/server.py"
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/scripts/mcp-server/server.py#L56-L69"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "commons-gallery",
+      "label": "Explorar la galería de Commons",
+      "job": "Examinar ilustraciones de los diseños publicados, girar modelos cuando el dispositivo admite la vista 3D y abrir un proyecto en Studio.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/landing/src/components/ProjectGallery.astro#L5-L38",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://yantra4d.com/",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/landing/src/components/ProjectGallery.astro#L83-L133"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "project-configurator",
+      "label": "Configurar un diseño en Studio",
+      "job": "Elegir un modo, aplicar un ajuste predefinido y revisar sus medidas. Al abrir un proyecto habitual, Studio puede recuperar ajustes del borrador local.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/hooks/project/useProjectParams.ts#L444-L460",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}/{mode}/{preset}",
+          "action": "configure",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/hooks/project/useProjectParams.ts#L444-L460"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "configure",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/hooks/project/useProjectParams.ts#L130-L164"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/manifest",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/projects.py#L104-L116"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "worksheet-sample",
+      "label": "Abrir medidas de ejemplo sin alterar el borrador",
+      "job": "Revisar cinco ejemplos de Vancouver sin guardar cambios en el borrador ni iniciar una generación automática. Dos tableros y un rodillo usan medidas numéricas. La placa para interruptor y el par de soportes sin perforar usan ajustes predefinidos. Las ilustraciones no acreditan ajuste, aptitud eléctrica ni capacidad de carga.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/lib/sampleDimensions.ts#L93-L120",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "/project/{slug}?sample={example}",
+          "action": "configure",
+          "access": "public_supported_example",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/SampleBoundary.tsx#L21-L41",
+          "first_action": "Abrir el enlace de ejemplo y comprobar las medidas y el aviso de sesión temporal."
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "render-placement",
+      "label": "Elegir dónde generar las piezas",
+      "job": "Generar STL de OpenSCAD en el navegador cuando sea compatible. Studio recurre al servidor si el motor, el formato o los recursos del diseño lo requieren.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/services/engine/renderPlacement.ts#L253-L305",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "configure",
+          "access": "project_and_engine_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/services/engine/renderPlacement.ts#L253-L305"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/wasm-bundle",
+          "action": "read",
+          "access": "project_access_openscad",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/wasm_bundle.py#L43-L77"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "graph-inspection",
+      "label": "Examinar cómo se construye una pieza",
+      "job": "Consultar el grafo declarado para un modo junto al modelo 3D. La vista de lectura distingue el grafo de origen de una representación complementaria.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/projects.py#L193-L230",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/graph",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/projects.py#L193-L230"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "project_access_declared_graph",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/GraphViewFrame.tsx#L68-L81"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "compare-variants",
+      "label": "Comparar variantes del modelo",
+      "job": "Colocar hasta cuatro capturas de piezas y parámetros en visores con cámaras independientes para contrastar alternativas.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/project/ComparisonView.tsx#L30-L45",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioMainView.tsx#L252-L265"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "preset-selection",
+      "label": "Elegir una variante en la vista simplificada",
+      "job": "Aplicar una opción predefinida a un proyecto y obtener el enlace que el servicio genera para esa opción.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/storefront/StorefrontView.tsx#L45-L74",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "/project/{slug}?mode=storefront",
+          "action": "configure",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/App.tsx#L131-L142"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/storefront",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/storefront.py#L80-L101"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/share/{preset_id}",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/storefront.py#L103-L132"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "nesting-layout",
+      "label": "Preparar un juego de figuras encajables",
+      "job": "Inspeccionar las figuras y sus secciones, ajustar la separación en la placa y descargar STL o 3MF. El estuche ofrece placas preparadas por separado.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/nesting/NestingSet.tsx#L16-L57",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "/projects?set=nesting-vessel",
+          "action": "configure",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/nesting/NestingSet.tsx#L88-L119"
+        },
+        {
+          "kind": "browser",
+          "entry": "/projects?set=nesting-vessel&plates=a1",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/nesting/CaseKit.tsx#L93-L115"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "share-parameters",
+      "label": "Compartir los ajustes del diseño",
+      "job": "Copiar un enlace al diseño para quien tenga acceso. En el proyecto habitual se comparten los cambios respecto a los valores iniciales. En los ejemplos temporales se admiten medidas válidas del tablero o del rodillo. Para la placa y los soportes solo se puede copiar el ajuste original.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/hooks/project/useShareableUrl.ts#L69-L102",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "copy",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/export/ExportPanel.tsx#L330-L345"
+        },
+        {
+          "kind": "browser",
+          "entry": "/project/{slug}?sample={example}",
+          "action": "copy",
+          "access": "public_supported_example",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/hooks/project/useProjectActions.ts#L104-L121",
+          "first_action": "Elegir Compartir en la sesión temporal. Si se modificó la placa o el par de soportes, recuperar el ajuste original antes de copiar."
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "project-fork",
+      "label": "Crear una copia editable",
+      "job": "Copiar un diseño permitido a un proyecto público con otro identificador y trabajar sobre la copia sin cambiar el original.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/projects.py#L334-L359",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/projects/{slug}/fork",
+          "action": "write",
+          "access": "pro_or_premium_with_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/projects.py#L334-L359"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "write",
+          "access": "pro_or_premium_with_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/project/ForkDialog.tsx#L18-L34"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "project-source",
+      "label": "Editar los archivos propios",
+      "job": "Consultar el código del proyecto y guardar cambios únicamente en un diseño que admita edición y para el que se tenga permiso de escritura.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/editor/editor.py#L216-L224",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/files",
+          "action": "read",
+          "access": "pro_or_premium_with_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/editor/editor.py#L171-L180"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/files/{path}",
+          "action": "read",
+          "access": "pro_or_premium_with_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/editor/editor.py#L194-L205"
+        },
+        {
+          "kind": "api",
+          "entry": "PUT /api/projects/{slug}/files/{path}",
+          "action": "write",
+          "access": "pro_or_premium_writable_project",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/editor/editor.py#L216-L224"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "bill-of-materials",
+      "label": "Obtener la lista de componentes",
+      "job": "Consultar los componentes declarados y sus cantidades para los parámetros elegidos. La API permite descargar la lista en CSV.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/bom.py#L104-L146",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/bom",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/bom.py#L104-L163"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioSidebar.tsx#L352-L362"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "assembly-guide",
+      "label": "Revisar la secuencia de montaje",
+      "job": "Seguir los pasos disponibles para las piezas del modo activo. En diseños compatibles, consultar los pasos deducidos del código OpenSCAD sin modificar el proyecto.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/assembly.py#L42-L76",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioSidebar.tsx#L356-L362"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/assembly-steps",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/assembly.py#L42-L76"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "design-sheet",
+      "label": "Generar una ficha técnica",
+      "job": "Obtener una ficha del diseño y sus parámetros en HTML o, cuando esté disponible el generador, en PDF.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/datasheet.py#L181-L214",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/projects/{slug}/datasheet",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/projects/datasheet.py#L181-L214"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "part-verification",
+      "label": "Revisar los resultados por pieza",
+      "job": "Solicitar las comprobaciones definidas para el modo y revisar los resultados de las piezas. El informe no certifica su fabricación.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/verify.py#L86-L118",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/verify",
+          "action": "read",
+          "access": "pro_or_premium_with_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/engine/verify.py#L28-L49"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "pro_or_premium_with_project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioSidebar.tsx#L85-L97"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "material-benchmark",
+      "label": "Consultar una referencia de material",
+      "job": "Consultar por material y región la referencia de ForgeSight o el valor de respaldo. La respuesta indica la procedencia y si hubo verificación de mercado.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/pricing.py#L17-L51",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/pricing/benchmark",
+          "action": "read",
+          "access": "anonymous_rate_limited",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/pricing.py#L17-L51"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/pricing/materials",
+          "action": "read",
+          "access": "anonymous_rate_limited",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/pricing.py#L55-L62"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "print-estimate",
+      "label": "Estimar la impresión a partir del volumen",
+      "job": "Revisar estimaciones de tiempo, peso y costo para las piezas generadas según el material y el relleno. No constituyen una cotización.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/export/ExportPanel.tsx#L66-L90",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "project_access_generated_parts",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/export/ExportPanel.tsx#L66-L90"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "cotiza-quote-request",
+      "label": "Solicitar una cotización a Cotiza",
+      "job": "Enviar a Cotiza las medidas de la última malla disponible y las opciones de fabricación. Revisar por separado la verificación de mercado y si se requiere una revisión adicional.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/cotiza_export.py#L340-L373",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/projects/{slug}/cotiza-quote-request",
+          "action": "write",
+          "access": "pro_or_premium_project_and_cotiza_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/cotiza_export.py#L340-L373"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "cotiza-quote-updates",
+      "label": "Recibir cambios de estado desde Cotiza",
+      "job": "Recibir avisos firmados de Cotiza y, si el almacenamiento está disponible, registrar el estado de la cotización sin duplicar el mismo aviso.",
+      "audience": "integrators",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/cotiza_webhook.py#L81-L140",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/webhooks/cotiza",
+          "action": "write",
+          "access": "configured_signed_integration",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/cotiza_webhook.py#L190-L224"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "printer-status",
+      "label": "Consultar las impresoras configuradas",
+      "job": "Seleccionar una impresora configurada mediante OctoPrint o Moonraker y consultar el estado que informa.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/printer.py#L100-L118",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/printers",
+          "action": "read",
+          "access": "pro_or_premium_configured_printer",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/printer.py#L65-L88"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/printers/{id}/status",
+          "action": "read",
+          "access": "pro_or_premium_configured_printer",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/printer.py#L100-L118"
+        },
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "pro_or_premium_configured_printer",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/PrintPanel.tsx#L141-L154"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "printer-job",
+      "label": "Solicitar el inicio o la cancelación de una impresión",
+      "job": "Solicitar por API el envío de un archivo accesible a la impresora configurada o cancelar el trabajo activo. La solicitud no comprueba que el archivo sea apto para la máquina.",
+      "audience": "integrators",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/printer.py#L123-L167",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/printers/{id}/print",
+          "action": "write",
+          "access": "pro_or_premium_configured_printer",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/printer.py#L123-L167"
+        },
+        {
+          "kind": "api",
+          "entry": "DELETE /api/printers/{id}/print",
+          "action": "write",
+          "access": "pro_or_premium_configured_printer",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/api/routes/integrations/printer.py#L176-L194"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "sdk-constraints",
+      "label": "Comprobar parámetros desde otra aplicación",
+      "job": "Leer los valores iniciales de un diseño y detectar medidas fuera de rango o incompatibles con las reglas del manifiesto antes de pedir un render.",
+      "audience": "developers",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/packages/sdk/src/engine.ts#L33-L72",
+      "surfaces": [
+        {
+          "kind": "sdk",
+          "entry": "YantraEngine.getDefaultParams",
+          "action": "read",
+          "access": "local_sdk_manifest",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/packages/sdk/src/engine.ts#L125-L131"
+        },
+        {
+          "kind": "sdk",
+          "entry": "YantraEngine.evaluateConstraints",
+          "action": "read",
+          "access": "local_sdk_manifest",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/packages/sdk/src/engine.ts#L33-L72"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "hardware-compatibility",
+      "label": "Comprobar los vínculos de Fashion Cabinet",
+      "job": "Verificar que sigan existiendo los diseños y parámetros de herrajes que usa la versión registrada de Fashion Cabinet. Los vínculos pendientes se informan por separado.",
+      "audience": "developers",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/scripts/qa/refresh_fc_consumers.py#L364-L391",
+      "surfaces": [
+        {
+          "kind": "cli",
+          "entry": "scripts/qa/refresh_fc_consumers.py --check",
+          "action": "validate",
+          "access": "local_source",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/scripts/qa/refresh_fc_consumers.py#L480-L501"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "self-hosted-studio",
+      "label": "Ejecutar Studio en una instalación propia",
+      "job": "Ejecutar Studio en el equipo local con los diseños de Commons. El nivel de acceso de la instalación es independiente del servicio alojado.",
+      "audience": "operators",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/README.md#L216-L222",
+      "surfaces": [
+        {
+          "kind": "configuration",
+          "entry": "docker-compose.yml",
+          "action": "configure",
+          "access": "local_installation",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/README.md#L216-L222"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "installation-source-notice",
+      "label": "Guardar las referencias de la ilustración",
+      "job": "Descargar la nota con las fuentes, la licencia y los límites de las cinco ilustraciones. El enlace aparece con la ilustración que corresponde a la selección completa y a la revisión del catálogo. Desaparece cuando se muestra el resultado generado.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/lib/installationPreview.ts#L25-L38",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "/project/{slug}?sample={example}",
+          "action": "read",
+          "access": "public_supported_example",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioMainView.tsx#L86-L94",
+          "first_action": "En la ilustración del ejemplo, elegir el enlace de fuentes y licencia."
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "dimension-units",
+      "label": "Editar medidas en milímetros o pulgadas",
+      "job": "Cambiar la unidad en Studio y escribir una medida en los controles compatibles. El editor convierte las pulgadas a milímetros y respeta los límites y el paso del diseño. Cambiar de unidad por sí solo conserva la geometría.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/controls/SliderControl.tsx#L56-L121",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "configure",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioHeader.tsx#L184-L193",
+          "first_action": "Cambiar entre mm e in en la cabecera y abrir el valor de una medida."
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "parameter-history",
+      "label": "Deshacer y rehacer cambios de parámetros",
+      "job": "Recuperar el valor anterior de un parámetro o rehacer el cambio. Un arrastre que termina en un valor distinto cuenta como un solo cambio. Una edición nueva descarta los pasos pendientes de rehacer.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/hooks/editor/useUndoRedo.ts#L49-L98",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "configure",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/studio/StudioHeader.tsx#L165-L172",
+          "first_action": "Ajustar una medida, soltar el control y elegir Deshacer o Rehacer."
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "mesh-distance",
+      "label": "Medir una distancia en el visor",
+      "job": "Seleccionar dos puntos y leer la distancia sobre la malla visible. Las marcas se borran al sustituir la malla. Una edición puede dejar visible la malla anterior hasta que se genere otra. La medida es orientativa.",
+      "audience": "product_users",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/viewer/MeasureTool.tsx#L29-L55",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://app.yantra4d.com/project/{slug}",
+          "action": "read",
+          "access": "project_access",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/yantra4d/blob/f8fefffe01f11b84c7ad3efb9a25136c37451e79/apps/studio/src/components/controls/AppearancePanel.tsx#L153-L174",
+          "first_action": "Activar la herramienta de medición y elegir dos puntos en el visor."
         }
       ],
       "offers": []

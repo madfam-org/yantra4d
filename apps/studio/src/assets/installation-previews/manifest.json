@@ -4,12 +4,18 @@
   "specPin": "3d7e5ca6e16f62cd55ca50760d870ec8d8178c58",
   "sourceSha256": {
     "LICENSE": "c1432111d0aeefc9d1ced8105d2d4ed07d5dcb1fd43abb5d4616c4f9ef96e08f",
+    "outlet-plate/LICENSE": "c1432111d0aeefc9d1ced8105d2d4ed07d5dcb1fd43abb5d4616c4f9ef96e08f",
+    "outlet-plate/main.py": "a9edf09c843506610c75729b793276b502a34dcf2df6b5df911ea1d53c98bd0a",
+    "outlet-plate/project.json": "7660c1d28b20c06a555951979e76f4067885aa429bcc676bf3fc39b7e1096332",
     "paint-roller/LICENSE": "c1432111d0aeefc9d1ced8105d2d4ed07d5dcb1fd43abb5d4616c4f9ef96e08f",
     "paint-roller/main.py": "b791b040b71143c8331be7f2440a1b77bd9d7fc32392b27b71d3fea4e6dbcbb3",
     "paint-roller/project.json": "5d4f64ceb2a4d78a07f26abfd98789cc3d1b92c5fe2194eb8d7f2d94b0ac5687",
     "rectangular-sheet-stock/LICENSE": "f6106b38636bf4a44ce993bc990bf6f28dd7f1968ab9f14be321aa9b45d753bc",
     "rectangular-sheet-stock/project.json": "e3a1ddd0f123981ceb3fda124187dc8c0565398af8b26e8f324d0d4f0f834847",
-    "rectangular-sheet-stock/stock.graph.json": "fd85e5cb13131ce0e95c22b51021401eb65571261b9fb5add0690e04743055fe"
+    "rectangular-sheet-stock/stock.graph.json": "fd85e5cb13131ce0e95c22b51021401eb65571261b9fb5add0690e04743055fe",
+    "shelf-bracket/LICENSE": "c1432111d0aeefc9d1ced8105d2d4ed07d5dcb1fd43abb5d4616c4f9ef96e08f",
+    "shelf-bracket/main.py": "8546e564518e47122d9dfb30acb336d8b60facb91492972ebe802d697f2019eb",
+    "shelf-bracket/project.json": "9da7e193967a1d1d9154b2f480c844ec1890d5e7f4fde623c66aeebd8b437bad"
   },
   "samples": {
     "sheet": {
@@ -73,6 +79,59 @@
         139,
         23.99806207,
         23.99157689
+      ]
+    },
+    "plate": {
+      "slug": "outlet-plate",
+      "mode": "single_gang",
+      "preset": "rocker_outline",
+      "params": {
+        "device": "rocker",
+        "thickness": 5.08,
+        "oversize": 9.398,
+        "extra_width": 2.032,
+        "corner_r": 5,
+        "countersink": true,
+        "eu_dia": 55
+      },
+      "file": "plate.glb",
+      "sha256": "3e5e7c6f469ad9e21c13476ce351c39cfdb5990463339bace24de45e0ce4fd4e",
+      "bytes": 20540,
+      "triangles": 1088,
+      "boundsMm": [
+        -40.63999939,
+        -61.84899902,
+        0.0,
+        40.63999939,
+        61.84899902,
+        5.07999992
+      ]
+    },
+    "pair": {
+      "slug": "shelf-bracket",
+      "mode": "bracket_pair",
+      "preset": "undrilled_pair",
+      "params": {
+        "arm_h": 247.65,
+        "arm_v": 196.85,
+        "width": 28.575,
+        "thickness": 3.175,
+        "brace": false,
+        "screw_d": 4.5,
+        "holes_per_arm": 0,
+        "gap": 381.425
+      },
+      "file": "pair.glb",
+      "sha256": "499af05ae4ed44d1079d6ecea54ba7a859c58add96720c178a124c63e33ac7d6",
+      "bytes": 2372,
+      "triangles": 72,
+      "boundsMm": [
+        -219.2875061,
+        0.0,
+        0.0,
+        219.2875061,
+        247.6499939,
+        196.8500061
       ]
     }
   }

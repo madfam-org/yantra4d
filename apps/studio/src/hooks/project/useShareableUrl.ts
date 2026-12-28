@@ -72,7 +72,7 @@ interface UseShareableUrlResult {
 export function useShareableUrl({ params, mode, projectSlug, defaultParams, sampleManifest }: UseShareableUrlOptions): UseShareableUrlResult {
   const generateShareUrl = useCallback((): string => {
     if (sampleManifest) {
-      const path = samplePath(sampleManifest, params)
+      const path = samplePath(sampleManifest, params, mode)
       return path ? new URL(path, window.location.origin).href : ''
     }
     const encoded = encodeParams(params, defaultParams)

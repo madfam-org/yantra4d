@@ -10,6 +10,9 @@ import zh from '../locales/zh.json'
 // with the same {placeholders} as English (LanguageProvider fills them).
 const LOCALES = { en, es, pt, fr, de, zh }
 const KEYS = {
+  'sample.plate_instructions': [],
+  'sample.bracket_instructions': [],
+  'sample.share_original': [],
   'preview.prerendered_label': [],
   'preview.prerendered_pin': ['{pin}'],
   'preview.params_changed': [],

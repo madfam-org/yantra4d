@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
+import { fittingStudy, matchesStudy } from '../../lib/sampleDimensions'
+import { useSample } from './useSample'
 import { downloadFile, downloadZip } from '../../lib/downloadUtils'
 import { verify } from '../../services/engine/verifyService'
 import { renderParts } from '../../services/engine/renderService'
@@ -99,7 +101,15 @@ export function useProjectActions({
 }: UseProjectActionsOptions): UseProjectActionsResult {
   const [shareToast, setShareToast] = useState(false)
 
+  const sample = useSample()
+  const study = sample ? fittingStudy(projectSlug) : undefined
+  const changedStudy = study !== undefined && !matchesStudy(study, mode, params)
   const handleShare = useCallback(async () => {
+    if (changedStudy) {
+      setShareToast(false)
+      toast.error(t('sample.share_original'))
+      return
+    }
     const ok = await copyShareUrl()
     if (ok) {
       setShareToast(true)
@@ -108,7 +118,7 @@ export function useProjectActions({
     } else {
       toast.error(t('toast.share_failed'))
     }
-  }, [copyShareUrl, t])
+  }, [changedStudy, copyShareUrl, t])
 
   const handleVerify = useCallback(async () => {
     setLogs(prev => prev + `\n${t("log.verify")}`)

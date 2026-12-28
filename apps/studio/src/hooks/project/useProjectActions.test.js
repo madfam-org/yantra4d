@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
+const sample = vi.hoisted(() => ({ current: null }))
+vi.mock('./useSample', () => ({ useSample: () => sample.current }))
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
@@ -15,6 +17,7 @@ vi.mock('../../services/engine/renderService', () => ({
   renderParts: vi.fn(),
 }))
 
+import previews from '../../assets/installation-previews/manifest.json'
 import { useProjectActions } from './useProjectActions'
 import { toast } from 'sonner'
 import { downloadFile, downloadZip } from '../../lib/downloadUtils'
@@ -50,10 +53,34 @@ function renderActions(overrides = {}) {
 describe('useProjectActions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sample.current = null
   })
 
   // ---------- handleShare ----------
   describe('handleShare', () => {
+    it('explains why edited fitting studies cannot copy the original link', async () => {
+      const study = previews.samples.plate
+      sample.current = study.params
+      const { result, opts } = renderActions({
+        projectSlug: study.slug, mode: study.mode, params: { ...study.params, thickness: 7 },
+      })
+      await act(async () => result.current.handleShare())
+      expect(opts.copyShareUrl).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith('sample.share_original')
+      expect(result.current.shareToast).toBe(false)
+    })
+
+    it('leaves ordinary fitting projects and the exact temporary study shareable', async () => {
+      const study = previews.samples.pair
+      const original = renderActions({ projectSlug: study.slug })
+      await act(async () => original.result.current.handleShare())
+      expect(original.opts.copyShareUrl).toHaveBeenCalledTimes(1)
+      sample.current = study.params
+      const exact = renderActions({ projectSlug: study.slug, mode: study.mode, params: study.params })
+      await act(async () => exact.result.current.handleShare())
+      expect(exact.opts.copyShareUrl).toHaveBeenCalledTimes(1)
+    })
+
     it('copies share URL and shows success toast', async () => {
       const { result } = renderActions()
       await act(async () => {

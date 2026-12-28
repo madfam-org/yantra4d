@@ -1,9 +1,22 @@
 # Keep the worksheet previews aligned with the catalogue
 
-Studio offers three temporary illustrations for the Vancouver job review. Two
-depict a single stock piece and the third depicts a paint roller. Studio shows
-an illustration only when both the catalogue revision and the complete set of
-dimensions match. Other revisions use the labelled default preview.
+Studio offers five temporary illustrations for the Vancouver job review.
+The two stock blanks and the paint roller use numeric selections. The other
+two studies use complete presets from the public Solid designs.
+
+| Study | Design, mode and preset | What to compare |
+| --- | --- | --- |
+| Plate | `outlet-plate` · `single_gang` · `rocker_outline` | An 81.28 × 123.698 × 5.08 mm outline. The rocker opening and screw details illustrate the design. Verify fit and electrical suitability independently. |
+| Brackets | `shelf-bracket` · `bracket_pair` · `undrilled_pair` | Two unbraced, undrilled brackets. The 381.425 mm clear gap plus one 28.575 mm width gives 410 mm between centres. No fastener layout or load rating is specified. |
+
+The plate lies in XY with its face towards +Z. Bracket spacing runs along X,
+with the arms extending along +Y and +Z. All coordinates are in millimetres.
+The meshes are static approximations for comparing shape and size.
+
+Keep the exact control types, including checkboxes and the selected opening.
+The plate preset carries the diameter for the unused round mode. The pair
+retains a screw diameter with zero holes per arm. Studio requires the matching
+catalogue revision and complete selection to show the corresponding study.
 
 ## Check a committed catalogue
 
@@ -16,9 +29,26 @@ python3 -IB scripts/dev/installation_previews.py
 
 This reads the checkout under `--repo` when supplied. It checks the published
 model index, the committed gitlink, the checked-out Commons revision,
-the Spec pin, seven committed source and licence files, three GLB meshes,
-their input values and the five links in the source notice. It makes no
+the Spec pin, thirteen committed source and licence files, five GLB meshes,
+their input values and the nine links in the source notice. It makes no
 request to Studio or the render service.
+
+The fast check compares hashes, mesh metadata and the selected controls
+against the pinned inputs. Run the script tests to inspect the two new GLB
+meshes directly, including triangle counts, closed edges, openings and spacing.
+Use the geometry dependencies and landing lockfile listed in the verifier
+for an independent offline rebuild.
+
+```sh
+python3 -m pytest scripts/tests/test_installation_previews.py -q
+python3 scripts/dev/installation_previews.py --rebuild
+```
+
+The rebuild runs the pinned design inputs through the local compiler and
+CadQuery toolchain. It checks native solids and bounds before comparing the
+exported bytes with each recorded mesh digest. Only the roller uses the
+landing compressor. Pass `--landing-deps` with a prepared landing directory
+if its locked dependencies are installed elsewhere.
 
 Studio first looks up each design in the landing index. Both this verifier
 and the CI script tests require the first row for each design to have a plain
@@ -42,7 +72,7 @@ cat "$patch_file"
 
 Stop on any error. An empty successful result means the links already match.
 Otherwise review the proposed change. Expect one replacement in
-`apps/studio/src/assets/installation-previews/manifest.json` and five
+`apps/studio/src/assets/installation-previews/manifest.json` and nine
 replacements in the adjacent `NOTICE.md`. Check the target is the reviewed
 public Commons revision. Apply the reviewed patch from the repository root.
 
@@ -53,12 +83,11 @@ git diff -- apps/studio/src/assets/installation-previews
 
 Commit the two files with the catalogue update. Run the committed check
 again and verify the worksheet previews and source links in Studio before
-release. The helper leaves the index, working files and all three display
+release. The helper leaves the index, working files and all five display
 meshes untouched. It reads committed submodule sources. Local edits inside
 the submodule are outside the proposed update.
 
 If a source, licence, compiler revision or geometry changes, review it
 separately. Check the design, attribution, dimensions and display mesh
-against the new source. See the version notes in the verifier before using
-`--rebuild` for a local byte comparison. The illustrations convey shape
-and size only. They cannot establish fit or capacity.
+against the new source. No pin-only patch can approve a change in design
+or establish fit, electrical suitability or load capacity.

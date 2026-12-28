@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { SampleBoundary, SampleNotice } from './SampleBoundary'
 import { useProjectParams } from '../../hooks/project/useProjectParams'
+import { samples } from '../../assets/installation-previews/manifest.json'
 import { samplePath } from '../../lib/sampleDimensions'
 
 const state = vi.hoisted(() => ({ manifest: null, preview: vi.fn(), generate: vi.fn() }))
@@ -35,11 +36,12 @@ const draft = { mode: 'roller', preset: 'trim', params: { sleeve_width: 165, sle
 const readDraft = () => Object.fromEntries(Object.keys(draft).map(k => [k, JSON.parse(localStorage.getItem('paint-roller-' + k))]))
 
 function Editor() {
-  const { params, setParams, handleApplyPreset, copyShareUrl } = useProjectParams({ viewerRef: { current: null } })
+  const { mode, params, setParams, handleApplyPreset, copyShareUrl } = useProjectParams({ viewerRef: { current: null } })
   return (
     <>
       <SampleNotice />
-      <output>{JSON.stringify(params)}</output>
+      <output data-mode={mode}>{JSON.stringify(params)}</output>
+      <button onClick={() => setParams(prev => ({ ...prev, thickness: prev.thickness + 1 }))}>Thicker</button>
       <button onClick={() => setParams(prev => ({ ...prev, sleeve_width: 250 }))}>Edit</button>
       <button onClick={() => handleApplyPreset(manifest.presets[0])}>Trim</button>
       <button onClick={copyShareUrl}>Copy</button>
@@ -84,6 +86,47 @@ afterEach(() => {
 })
 
 describe('temporary Studio editor', () => {
+  it.each([samples.plate, samples.pair])('selects the correct mode and never touches a saved $slug draft', study => {
+    const { slug, mode, preset, params } = study
+    const presetRecord = { id: preset, mode, values: params, visible_in_modes: [mode] }
+    const design = {
+      project: { slug },
+      modes: [{ id: 'other', parts: ['other'] }, { id: mode, parts: [mode] }],
+      parameters: Object.entries(params).map(([id, v]) => {
+        if (typeof v === 'string') return { id, type: 'select', options: [{ value: v }] }
+        if (typeof v === 'boolean') return { id, type: 'checkbox' }
+        return { id, type: 'slider', min: 0, max: 500, step: 0.001 }
+      }),
+      presets: [{ id: 'other', mode: 'other', values: {} }, presetRecord],
+      parts: [],
+    }
+    const before = { mode: 'other', preset: 'other', params: { thickness: 7 }, colors: {}, looks: {} }
+    for (const [key, value] of Object.entries(before)) localStorage.setItem(slug + '-' + key, JSON.stringify(value))
+    Object.assign(state.manifest, {
+      projectSlug: slug, manifest: design, presets: design.presets, getDefaultParams: () => ({}),
+    })
+    const writeText = vi.fn().mockResolvedValue()
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const path = samplePath(design, params, mode)
+    const view = open(path)
+    expect(screen.getByRole('status').dataset.mode).toBe(mode)
+    expect(point()).toStrictEqual(params)
+    const label = samples.plate === study ? 'sample.plate_instructions' : 'sample.bracket_instructions'
+    expect(screen.getByTestId('sample-notice').textContent).toContain(label)
+    press('Copy')
+    expect(writeText).toHaveBeenCalledWith(window.location.origin + path)
+    press('Thicker')
+    press('Copy')
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(point().thickness).toBe(params.thickness + 1)
+    view.unmount()
+    act(() => vi.advanceTimersByTime(5000))
+    expect(state.generate).not.toHaveBeenCalled()
+    for (const [key, value] of Object.entries(before)) {
+      expect(JSON.parse(localStorage.getItem(slug + '-' + key))).toEqual(value)
+    }
+  })
+
   it('keeps presets, edits, Copy, Back and all five stored fields independent', () => {
     const writeText = vi.fn().mockResolvedValue()
     vi.stubGlobal('navigator', { clipboard: { writeText } })

@@ -52,9 +52,13 @@ export function useUndoRedo<T>(initialValue: T | (() => T)): [T, (updater: SetVa
     const prev = latestValueRef.current
     const next = typeof updater === 'function' ? (updater as (prev: T) => T)(prev) : updater
 
-    if (JSON.stringify(prev) === JSON.stringify(next)) return
-
-    if (history) {
+    // Slider previews update the view without moving the history cursor.
+    // A release can repeat the last preview, or return to the starting point.
+    // Compare commits to the cursor and display changes to the latest value.
+    const encoded = JSON.stringify(next)
+    const changed = JSON.stringify(prev) !== encoded
+    const committed = historyRef.current[indexRef.current]
+    if (history && (prev === committed ? changed : JSON.stringify(committed) !== encoded)) {
       // Truncate redo history and push
       const newHistory = historyRef.current.slice(0, indexRef.current + 1)
       newHistory.push(next)
@@ -65,8 +69,10 @@ export function useUndoRedo<T>(initialValue: T | (() => T)): [T, (updater: SetVa
       setCanRedo(false)
     }
 
-    latestValueRef.current = next
-    setValueRaw(next)
+    if (changed) {
+      latestValueRef.current = next
+      setValueRaw(next)
+    }
   }, [])
 
   // undo: move back in history (no push)

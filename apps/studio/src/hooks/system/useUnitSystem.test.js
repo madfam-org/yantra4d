@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useUnitSystem } from './useUnitSystem'
 
@@ -7,6 +7,41 @@ beforeEach(() => {
 })
 
 describe('useUnitSystem', () => {
+  it('updates existing consumers, late mounts and the reverse switch in the same tab', () => {
+    const header = renderHook(useUnitSystem)
+    const controls = renderHook(useUnitSystem)
+    act(() => header.result.current.toggle())
+    expect(controls.result.current.convert(25.4)).toBeCloseTo(1)
+    const view = renderHook(useUnitSystem)
+    expect(view.result.current.formatVolume(16387.064)).toBe('1 in³')
+    act(() => controls.result.current.setUnit('mm'))
+    expect(header.result.current.unit).toBe('mm')
+    expect(view.result.current.format(25.4)).toBe('25.4mm')
+  })
+
+  it('ignores unsupported stored units', () => {
+    localStorage.setItem('yantra4d-unit', 'cm')
+    const { result } = renderHook(useUnitSystem)
+    expect(result.current.unit).toBe('mm')
+    act(() => result.current.toggle())
+    expect(result.current.unit).toBe('in')
+  })
+
+  it.each([false, true])('shares a session choice when persistence fails (read blocked %s)', blocked => {
+    const denied = () => { throw new Error('Storage unavailable') }
+    vi.stubGlobal('localStorage', { getItem: blocked ? denied : () => 'mm', setItem: denied })
+    const header = renderHook(useUnitSystem)
+    const controls = renderHook(useUnitSystem)
+    try {
+      act(() => header.result.current.toggle())
+      expect(controls.result.current.unit).toBe('in')
+      expect(renderHook(useUnitSystem).result.current.unit).toBe('in')
+    } finally {
+      vi.unstubAllGlobals()
+      act(() => header.result.current.setUnit('mm'))
+    }
+  })
+
   it('defaults to mm', () => {
     const { result } = renderHook(() => useUnitSystem())
     expect(result.current.unit).toBe('mm')

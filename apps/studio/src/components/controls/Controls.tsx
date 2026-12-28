@@ -224,6 +224,22 @@ function ComponentPickerWidget({ param, setParams, getLabel, language }: Compone
 
 const DEFAULT_TEXT_MAX_LENGTH = 255
 
+// Attach once per sample strip. A change of selection or a manual swipe
+// must not reposition it. Physical edges also work when the strip is RTL.
+function revealSamplePreset(strip: HTMLDivElement | null) {
+    const active = strip?.querySelector('button[aria-pressed="true"]')
+    if (!strip || !active) return
+
+    const view = strip.getBoundingClientRect()
+    const chip = active.getBoundingClientRect()
+    if (!view.width || chip.width > view.width) return
+
+    const left = chip.left < view.left ? Math.floor(chip.left - view.left) : Math.ceil(chip.right - view.right)
+    if (chip.left < view.left || chip.right > view.right) {
+        strip.scrollBy({ left, behavior: 'instant' })
+    }
+}
+
 interface ControlsProps {
     params: Record<string, unknown>
     setParams: (updater: (prev: Record<string, unknown>) => Record<string, unknown>, options?: { history?: boolean }) => void
@@ -347,13 +363,16 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
 
             {/* Size Presets */}
             {visiblePresets.length > 0 && (
-                <div className="flex overflow-x-auto gap-2 pb-3 scrollbar-thin sm:no-scrollbar max-w-full">
+                <div
+                    ref={sample ? revealSamplePreset : undefined}
+                    className={`flex overflow-x-auto pb-3 scrollbar-thin sm:no-scrollbar max-w-full ${sample ? 'gap-1 sm:gap-2' : 'gap-2'}`}
+                >
                     {visiblePresets.map(p => (
                         <button
                             key={p.id}
                             data-testid={`preset-${p.id}`}
                             type="button"
-                            className={`flex-shrink-0 px-3 py-1.5 text-sm rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 flex items-center justify-center whitespace-nowrap min-h-[44px] ${activePresetId === p.id
+                            className={`flex-shrink-0 py-1.5 text-sm rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 flex items-center justify-center whitespace-nowrap min-h-[44px] ${sample ? 'min-w-[44px] px-2 sm:min-w-[auto] sm:px-3' : 'px-3'} ${activePresetId === p.id
                                 ? 'bg-primary text-primary-foreground border-primary'
                                 : 'bg-background text-muted-foreground border-border hover:text-foreground'
                                 }`}

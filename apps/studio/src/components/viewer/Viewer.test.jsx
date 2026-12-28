@@ -1243,6 +1243,18 @@ describe('Viewer', () => {
   // Measure tool (Sprint 2.2)
   // ────────────────────────────────────────
 
+  it('restarts only the two-click tool when the measured mesh changes', () => {
+    const props = { ...defaultProps, measureMode: true, parts: [], prerenderedPreviewUrl: '/pair.glb' }
+    const { rerender } = render(<Viewer {...props} />)
+    const tool = screen.getByTestId('measure-tool')
+    const canvas = screen.getByTestId('mock-canvas')
+    rerender(<Viewer {...props} orthoCamera unit="in" />)
+    expect(screen.getByTestId('measure-tool')).toBe(tool)
+    rerender(<Viewer {...props} prerenderedPreviewUrl="/fallback.glb" />)
+    expect(screen.getByTestId('measure-tool')).not.toBe(tool)
+    expect(screen.getByTestId('mock-canvas')).toBe(canvas)
+  })
+
   it('does not render measure tool when not active', () => {
     render(<Viewer {...defaultProps} measureMode={false} />)
     expect(screen.queryByTestId('measure-tool')).not.toBeInTheDocument()

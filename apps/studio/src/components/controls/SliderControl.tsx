@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MM_PER_INCH } from '../../hooks/system/useUnitSystem'
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip } from "@/components/ui/tooltip"
@@ -38,41 +39,86 @@ interface SliderControlProps {
     unitSystem?: UnitSystemValue
 }
 
+// Ignore binary arithmetic noise in generated bounds (11.200000000000001)
+// while retaining small steps and fractional grid origins.
+function decimalPlaces(value: number) {
+    const [coefficient, exponent = '0'] = String(Number(value.toPrecision(14))).split('e')
+    return Math.max(0, (coefficient.split('.')[1]?.length ?? 0) - Number(exponent))
+}
+
 export default function SliderControl({ param, value, onSliderChange, getLabel, language, t, unitSystem }: SliderControlProps) {
-    const [editing, setEditing] = useState(false)
+    const [editing, setEditing] = useState<'in' | 'mm' | null>(null)
     const [editValue, setEditValue] = useState('')
     const step = param.step || DEFAULT_STEP
-    const decimals = step % 1 === 0 ? 0 : (step.toString().split('.')[1]?.length || 0)
-    const safeValue = value ?? param.default
+    const decimals = Math.max(...[step, param.min, param.max].map(decimalPlaces))
+    const safeValue = Number(value ?? param.default)
 
     // Detect dimensional params by checking if the English label contains "(mm)"
     const rawLabel = getLabel(param as unknown as Record<string, unknown>, 'label', 'en') || ''
     const isDimensional = rawLabel.includes('(mm)')
     const isInches = isDimensional && unitSystem?.unit === 'in'
 
-    // Convert display value for dimensional params when in inches mode
-    const rawDisplay = typeof safeValue === 'number' ? parseFloat(safeValue.toFixed(decimals)) : safeValue
-    const displayValue = isInches && typeof rawDisplay === 'number'
-        ? parseFloat(unitSystem!.convert(rawDisplay).toFixed(decimals + 1))
-        : rawDisplay
+    const unit = isInches ? 'in' : 'mm'
+    // A unit switch must never reinterpret a pending edit.
+    if (editing && editing !== unit) setEditing(null)
 
-    // Replace (mm) with (in) in the displayed label when in inches mode
-    const paramLabel = isInches
-        ? getLabel(param as unknown as Record<string, unknown>, 'label', language).replace('(mm)', '(in)')
-        : getLabel(param as unknown as Record<string, unknown>, 'label', language)
+    const display = (mm: number) => isInches ? unitSystem.convert(mm) : mm
+    const min = display(param.min)
+    const max = display(param.max)
+    // Two extra places distinguish adjacent mm steps after division by 25.4.
+    const rounded = (mm: number) => {
+        // Some design defaults are finer than the slider step. Keep enough
+        // precision to tell an unchanged default from its neighbouring ticks.
+        const places = Math.max(decimals, decimalPlaces(Number(mm.toFixed(decimals + 2))))
+        return Number(display(mm).toFixed(places + (isInches ? 2 : 0)))
+    }
+    const displayValue = rounded(safeValue)
+    const editorValue = (mm: number) => String(Math.min(max, Math.max(min, rounded(mm))))
+    const nativeLabel = getLabel(param as unknown as Record<string, unknown>, 'label', language)
+    const paramLabel = isInches ? nativeLabel.replace('(mm)', '(in)') : nativeLabel
+
+    const beginEdit = () => {
+        setEditing(unit)
+        setEditValue(editorValue(safeValue))
+    }
+
+    const steppedValue = (value: number, offset = 0) => {
+        const clamp = (n: number) => Math.min(param.max, Math.max(param.min, n))
+        const atMax = value >= max || value === Number(editorValue(param.max))
+        const mm = atMax ? param.max : clamp(isInches ? value * MM_PER_INCH : value)
+        // Match the slider's grid, anchored at the manifest minimum. Some
+        // defaults and end stops (e.g. 60 and 120 with 35 + 2n) are off-grid.
+        const position = (mm - param.min) / step
+        const nearest = Math.round(position)
+        const tick = (index: number) => param.min + index * step
+        if (!offset) return Number((atMax ? param.max : clamp(tick(nearest))).toFixed(decimals))
+
+        // A converted tick can round either way. Advance from that tick if
+        // displayed, otherwise use the first tick in the requested direction.
+        const candidate = Number(tick(nearest).toFixed(decimals))
+        const onTick = candidate <= param.max && value === Number(editorValue(candidate))
+        const from = onTick ? nearest : offset > 0 ? Math.floor(position) : Math.ceil(position)
+        return Number(clamp(tick(from + offset)).toFixed(decimals))
+    }
 
     const commitEdit = () => {
-        let num = parseFloat(editValue)
-        if (!isNaN(num)) {
-            // If user entered inches, convert back to mm for backend
-            if (isInches) {
-                num = num * 25.4
-            }
-            const clamped = Math.min(param.max, Math.max(param.min, num))
-            const stepped = Math.round(clamped / step) * step
-            onSliderChange(param.id, [parseFloat(stepped.toFixed(4))])
+        const num = parseFloat(editValue)
+        if (Number.isFinite(num) && num !== Number(editorValue(safeValue))) {
+            onSliderChange(param.id, [steppedValue(num)])
         }
-        setEditing(false)
+        setEditing(null)
+    }
+
+    const editKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') commitEdit()
+        if (e.key === 'Escape') setEditing(null)
+        // Most mm increments repeat indefinitely in inches. An HTML step would
+        // reject valid dimensions, so advance by native ticks before converting.
+        if (isInches && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            e.preventDefault()
+            const num = e.currentTarget.valueAsNumber
+            if (Number.isFinite(num)) setEditValue(editorValue(steppedValue(num, e.key === 'ArrowUp' ? 1 : -1)))
+        }
     }
 
     const labelId = `param-label-${param.id}`
@@ -85,9 +131,11 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                 <Tooltip content={getLabel(param as unknown as Record<string, unknown>, 'tooltip', language)}>
                     <Label id={labelId} className="flex items-center gap-1 cursor-help flex-1 text-sm truncate" title={paramLabel}>
                         {paramLabel}
+                        {/* The slider thumb reports its native mm range and value. */}
+                        {isInches && <span className="sr-only">{`: ${displayValue}. ${nativeLabel}`}</span>}
                     </Label>
                 </Tooltip>
-                <div className="flex-shrink-0 text-right w-16">
+                <div className={`flex-shrink-0 text-right ${isInches ? 'w-24' : 'w-16'}`}>
                     {editing ? (
                         <input
                             type="number"
@@ -95,20 +143,21 @@ export default function SliderControl({ param, value, onSliderChange, getLabel, 
                             aria-label={paramLabel}
                             className="w-full text-base md:text-sm font-mono text-right bg-background border border-border rounded px-1 py-1 h-11 lg:h-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             value={editValue}
-                            min={param.min} max={param.max} step={step}
+                            min={min} max={max} step={isInches ? 'any' : step}
+                            data-mm-step={isInches ? step : undefined}
                             autoFocus
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditValue(e.target.value)}
                             onBlur={commitEdit}
-                            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') setEditing(false) }}
+                            onKeyDown={editKey}
                         />
                     ) : (
                         <span
                             className="font-mono text-sm text-foreground cursor-pointer hover:text-foreground transition-colors border-b border-dashed border-muted-foreground/60 hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-sm h-11 lg:h-7 inline-flex items-center justify-end w-full"
-                            onClick={() => { setEditing(true); setEditValue(String(displayValue)) }}
+                            onClick={beginEdit}
                             role="button"
                             tabIndex={0}
                             aria-label={`${paramLabel}: ${displayValue}. ${t('ctrl.click_to_edit')}`}
-                            onKeyDown={(e: React.KeyboardEvent<HTMLSpanElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEditing(true); setEditValue(String(displayValue)) } }}
+                            onKeyDown={(e: React.KeyboardEvent<HTMLSpanElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); beginEdit() } }}
                         >
                             {displayValue}
                         </span>

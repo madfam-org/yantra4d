@@ -1,6 +1,6 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useSyncExternalStore, useCallback, useMemo } from 'react'
 
-const MM_PER_INCH = 25.4
+export const MM_PER_INCH = 25.4
 const MM3_PER_IN3 = MM_PER_INCH ** 3 // 16387.064
 
 type UnitType = 'mm' | 'in'
@@ -16,29 +16,41 @@ interface UnitSystem {
   toggle: () => void
 }
 
-/**
- * Hook for display-only unit conversion (mm <-> inches).
- * All internal values remain in mm. This only affects formatted output.
- */
+const STORAGE_KEY = 'yantra4d-unit'
+const listeners = new Set<() => void>()
+let sessionUnit: UnitType | undefined
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+function getUnit(): UnitType {
+  if (sessionUnit) return sessionUnit
+  try {
+    return localStorage.getItem(STORAGE_KEY) === 'in' ? 'in' : 'mm'
+  } catch {
+    return 'mm'
+  }
+}
+
+function setUnit(next: UnitType) {
+  // The header, sidebar and viewer must agree even when storage is blocked.
+  sessionUnit = next
+  try {
+    localStorage.setItem(STORAGE_KEY, next)
+    if (localStorage.getItem(STORAGE_KEY) === next) sessionUnit = undefined
+  } catch { /* keep the session choice */ }
+  listeners.forEach(listener => listener())
+}
+
+function toggle() {
+  setUnit(getUnit() === 'mm' ? 'in' : 'mm')
+}
+
+/** Display units only. Parameter values and geometry stay in millimetres. */
 export function useUnitSystem(): UnitSystem {
-  const [unit, setUnit] = useState<UnitType>(() => {
-    try {
-      return (localStorage.getItem('yantra4d-unit') as UnitType) || 'mm'
-    } catch {
-      return 'mm'
-    }
-  })
-
-  const setUnitPersist = useCallback((newUnit: UnitType) => {
-    setUnit(newUnit)
-    try {
-      localStorage.setItem('yantra4d-unit', newUnit)
-    } catch { /* ignore */ }
-  }, [])
-
-  const toggle = useCallback(() => {
-    setUnitPersist(unit === 'mm' ? 'in' : 'mm')
-  }, [unit, setUnitPersist])
+  const unit = useSyncExternalStore(subscribe, getUnit, () => 'mm' as const)
 
   /** Convert mm value to current unit */
   const convert = useCallback((mmValue: number): number => {
@@ -69,12 +81,12 @@ export function useUnitSystem(): UnitSystem {
 
   return useMemo(() => ({
     unit,
-    setUnit: setUnitPersist,
+    setUnit,
     convert,
     format,
     convertVolume,
     formatVolume,
     label,
     toggle,
-  }), [unit, setUnitPersist, convert, format, convertVolume, formatVolume, label, toggle])
+  }), [unit, convert, format, convertVolume, formatVolume, label])
 }

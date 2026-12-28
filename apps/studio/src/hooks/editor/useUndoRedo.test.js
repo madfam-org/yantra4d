@@ -102,6 +102,57 @@ describe('useUndoRedo', () => {
     expect(result.current[2].canUndo).toBe(false)
   })
 
+  it('saves a full slider drag as one step even when the commit repeats the last preview', () => {
+    const { result } = renderHook(() => useUndoRedo({ thickness: 5.08 }), { reactStrictMode: true })
+    const update = (thickness, history) => {
+      result.current[1](p => ({ ...p, thickness }), { history })
+    }
+
+    act(() => { update(5.1, false) })
+    act(() => { update(5.09, false) })
+    expect(result.current[0].thickness).toBe(5.09)
+    expect(result.current[2].canUndo).toBe(false)
+    act(() => { update(5.09, true) })
+    expect(result.current[2].canUndo).toBe(true)
+    act(() => { result.current[2].undo() })
+    expect(result.current[0].thickness).toBe(5.08)
+    expect(result.current[2].canUndo).toBe(false)
+    act(() => { result.current[2].redo() })
+    expect(result.current[0].thickness).toBe(5.09)
+  })
+
+  it('commits consecutive keyboard steps once each and replaces a discarded redo branch', () => {
+    const { result } = renderHook(() => useUndoRedo({ width: 10 }), { reactStrictMode: true })
+    const step = width => act(() => {
+      result.current[1]({ width }, { history: false })
+      result.current[1]({ width }, { history: true })
+    })
+    step(11)
+    step(12)
+    act(() => { result.current[2].undo() })
+    expect(result.current[0].width).toBe(11)
+    expect(result.current[2].canRedo).toBe(true)
+    step(10)
+    expect(result.current[2].canRedo).toBe(false)
+    act(() => { result.current[2].undo() })
+    expect(result.current[0].width).toBe(11)
+    act(() => { result.current[2].undo() })
+    expect(result.current[0].width).toBe(10)
+  })
+
+  it('restores the original value without consuming redo when a drag ends at its starting point', () => {
+    const { result } = renderHook(() => useUndoRedo({ width: 10 }))
+    act(() => { result.current[1]({ width: 12 }) })
+    act(() => { result.current[2].undo() })
+    act(() => { result.current[1]({ width: 11 }, { history: false }) })
+    act(() => { result.current[1]({ width: 10 }) })
+    expect(result.current[0].width).toBe(10)
+    expect(result.current[2].canUndo).toBe(false)
+    expect(result.current[2].canRedo).toBe(true)
+    act(() => { result.current[2].redo() })
+    expect(result.current[0].width).toBe(12)
+  })
+
   it('handles multiple undo steps', () => {
     const { result } = renderHook(() => useUndoRedo({ x: 1 }))
 

@@ -85,7 +85,7 @@ Recomputed over **693 cartridges** (`docs/commons-catalog.json` `counts.cartridg
 | Cartridges declaring ≥1 `camera_views` entry | 573 | 693 | 82.7% | 293 / 326 = 89.9% | -7.2 pp |
 | Curated camera angles per cartridge | 1468 | 693 | 2.12 | 883 / 326 = 2.71 | -0.59 |
 | Cartridges shipping ≥1 preset | 659 | 693 | 95.1% | 303 / 326 = 92.9% | +2.1 pp |
-| Proven configurations (presets) per cartridge | 2121 | 693 | 3.06 | 1021 / 326 = 3.13 | -0.07 |
+| Proven configurations (presets) per cartridge | 2123 | 693 | 3.06 | 1021 / 326 = 3.13 | -0.07 |
 | Cartridges declaring ≥1 constraint | 688 | 693 | 99.3% | 287 / 326 = 88.0% | +11.2 pp |
 | Bilingual constraints per cartridge | 2100 | 693 | 3.03 | 555 / 326 = 1.70 | +1.33 |
 | Cartridges carrying `hyperobject.material_awareness` | 595 | 693 | 85.9% | 310 / 326 = 95.1% | -9.2 pp |

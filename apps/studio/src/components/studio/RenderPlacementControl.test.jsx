@@ -14,6 +14,7 @@ import RenderPlacementControl from './RenderPlacementControl'
 import { useProject } from '../../contexts/project/ProjectProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { renderParts, resetPlacementState } from '../../services/engine/renderService'
+import * as apiClient from '../../services/core/apiClient'
 import { CAPABILITY_VERSION } from '../../services/engine/renderCapability'
 import { createSSEStream } from '../../test/mock-streams'
 
@@ -70,6 +71,27 @@ beforeEach(() => {
   useLanguage.mockReturnValue({ t: key => en[key] ?? key })
 })
 
+describe('RenderPlacementControl before Generate', () => {
+  it.each([
+    [null, null, 'Server rendering'],
+    [0, 10, 'Server rendering · 0 left this hour'],
+    [1, 10, 'Server rendering · 1 left this hour'],
+    [5, 10, 'Server rendering · 5 left this hour'],
+    [null, apiClient.UNLIMITED, 'Server rendering · Unlimited'],
+    [5, apiClient.UNLIMITED, 'Server rendering · Unlimited'],
+  ])('labels the server allowance before Generate (%s of %s)', async (remaining, limit, label) => {
+    vi.spyOn(apiClient, 'useRateLimit').mockReturnValue({ remaining, limit, tier: null })
+    await show(project('heavy', 100))
+    expect(badge()).toBe(label)
+  })
+
+  it('keeps the server allowance off the browser label', async () => {
+    vi.spyOn(apiClient, 'useRateLimit').mockReturnValue({ remaining: 1, limit: 10, tier: null })
+    await show(project('light', 1))
+    expect(badge()).toBe('Browser rendering (free)')
+  })
+})
+
 describe('RenderPlacementControl while a render runs', () => {
   it('names the browser as soon as it takes over from a full server', async () => {
     const heavy = project('heavy', 100)
@@ -78,7 +100,7 @@ describe('RenderPlacementControl while a render runs', () => {
       ? bundle
       : { ok: false, status: 429, headers: { get: () => null }, text: async () => '{"error":"Rate limit exceeded"}' })
     await show(heavy)
-    expect(badge()).toBe('Rendering on our server')
+    expect(badge()).toBe('Server rendering')
 
     let done
     await act(async () => {
@@ -86,11 +108,11 @@ describe('RenderPlacementControl while a render runs', () => {
       await vi.waitFor(() => expect(held).toHaveLength(1))
     })
     // Still rendering, and already right.
-    expect(badge()).toBe('Rendering in your browser (free)')
+    expect(badge()).toBe('Browser rendering (free)')
     expect(reason()).toBe(en['placement.reason.server_limit_reached'])
 
     await act(async () => { held[0](); await done })
-    expect(badge()).toBe('Rendering in your browser (free)')
+    expect(badge()).toBe('Browser rendering (free)')
   })
 
   it('names the server when the browser fails and the server takes over', async () => {
@@ -104,10 +126,10 @@ describe('RenderPlacementControl while a render runs', () => {
           body: createSSEStream(['data: {"event":"complete","parts":[{"type":"main","url":"http://x/a.stl"}],"progress":100}', '']),
         })
     await show(light)
-    expect(badge()).toBe('Rendering in your browser (free)')
+    expect(badge()).toBe('Browser rendering (free)')
 
     await act(async () => { await renderParts('unit', {}, light, { project: 'light' }) })
-    expect(badge()).toBe('Rendering on our server')
+    expect(badge()).toBe('Server rendering')
     expect(reason()).toBe(en['placement.reason.browser_failed'])
   })
 })

@@ -94,7 +94,7 @@ test.describe('Render placement indicator', () => {
 
     await expect(placement(page)).toBeVisible()
     await expect(placement(page)).toHaveAttribute('data-placement', 'browser')
-    await expect(badge(page)).toHaveText('Rendering in your browser (free)')
+    await expect(badge(page)).toHaveText('Browser rendering (free)')
   })
 
   test('the browser badge never shows a rate-limit quota', async ({ page }) => {
@@ -103,7 +103,7 @@ test.describe('Render placement indicator', () => {
     await seedCapability(page, 'capable')
     await goToStudio(page)
 
-    await expect(badge(page)).toHaveText('Rendering in your browser (free)')
+    await expect(badge(page)).toHaveText('Browser rendering (free)')
     await expect(badge(page)).not.toContainText('left this hour')
   })
 
@@ -112,7 +112,7 @@ test.describe('Render placement indicator', () => {
     await goToStudio(page)
 
     await expect(placement(page)).toHaveAttribute('data-placement', 'server')
-    await expect(badge(page)).toContainText('Rendering on our server')
+    await expect(badge(page)).toContainText('Server rendering')
     await expect(reason(page)).toHaveText('This device is too limited for browser rendering.')
   })
 

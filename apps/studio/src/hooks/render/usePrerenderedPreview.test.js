@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
+import previews from '../../assets/installation-previews/manifest.json'
 import { usePrerenderedPreview } from './usePrerenderedPreview'
-import landing from '../../../../landing/public/models/manifest.json'
 import { resetPrerenderManifestCache } from '../../lib/prerenderedPreview'
 
 const manifest = {
@@ -27,7 +27,7 @@ describe('usePrerenderedPreview', () => {
     ['panel', 'rectangular-sheet-stock', 'blank', { width: 609.6, length: 304.8, thickness: 15.875 }],
     ['roller', 'paint-roller', 'roller', { sleeve_width: 240, sleeve_diameter: 48, grip_length: 112 }],
   ])('offers the bundled %s only for the entire matching example and falls back if it fails', async (name, slug, mode, params) => {
-    const pin = landing.source.commons_pin
+    const pin = previews.commonsPin
     const catalog = { version: 2, source: { commons_pin: pin }, models: [{ slug, lod0: { file: 'ordinary.glb' } }] }
     fetch.mockResolvedValue({ ok: true, json: async () => catalog })
     const selected = { mode, params }

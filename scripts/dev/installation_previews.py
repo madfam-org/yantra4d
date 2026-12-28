@@ -6,13 +6,17 @@ Rebuild with the geometry versions pinned by Solid's SPEC_PIN.
 Reference: Python 3.13.7, cadquery 2.7.0, cadquery-ocp 7.8.1.1.post1,
 trimesh 4.7.4, numpy 1.26.4, Node 24 and the landing lockfile. A difference
 needs review. This command never replaces the checked-in assets.
+--pin-patch prints a proposed diff for the staged projects revision when the
+published design inputs, licence files, compiler pin and meshes still match.
 """
 
 import argparse
+import difflib
 import hashlib
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -20,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ASSETS = HERE.parents[1] / "apps/studio/src/assets/installation-previews"
+PREVIEWS = Path("apps/studio/src/assets/installation-previews")
 STOCK, ROLLER = "rectangular-sheet-stock", "paint-roller"
 PRESETS = {"sheet": "sheet-48x96", "panel": "panel-24x12"}
 SOURCES = {
@@ -50,12 +54,61 @@ def git(root, *args):
     )
 
 
-def read_inputs(repo, manifest):
+def check_notice(notice, pin):
+    origin = "https://github.com/madfam-org/solid-hyperobjects"
+    expected = [f"{origin}/blob/{pin}/LICENSE"]
+    for slug in (STOCK, ROLLER):
+        expected.extend([f"{origin}/tree/{pin}/{slug}", f"{origin}/blob/{pin}/{slug}/LICENSE"])
+    links = re.findall(r"\]\(([^)]+)\)", notice)
+    require(sorted(links) == sorted(expected) and notice.count(pin) == 5, "preview source links changed")
+
+
+def propose_pin(originals, old, new):
+    # Only replace the one metadata field and five reviewed credit links. Preserve formatting.
+    changes = []
+    for name, source in originals.items():
+        path = (PREVIEWS / name).as_posix()
+        target = source.replace(old, new)
+        changes.extend(
+            difflib.unified_diff(
+                source.splitlines(keepends=True), target.splitlines(keepends=True), f"a/{path}", f"b/{path}"
+            )
+        )
+    return "".join(changes)
+
+
+def check_landing(models, manifest):
+    """Studio looks up the first matching model before it can show an illustration."""
+    require(manifest["version"] == 1 and models["version"] == 2, "unexpected manifest version")
+    require(
+        models["source"]["commons_pin"] == manifest["commonsPin"],
+        "landing pin changed. Review docs/reference/installation-previews.md before using --pin-patch.",
+    )
+    # Match parsePrerenderManifest and previewFromManifest in Studio's prerenderedPreview.ts.
+    rows = models.get("models")
+    require(isinstance(rows, list), "expected a landing model list")
+    for slug in (STOCK, ROLLER):
+        row = next((m for m in rows if isinstance(m, dict) and m.get("slug") == slug), {})
+        usable = any(
+            isinstance(level, dict)
+            and isinstance(level.get("file"), str)
+            and re.fullmatch(r"[A-Za-z0-9._-]+\.glb", level["file"])
+            for level in (row.get("lod0"), row.get("lod1"))
+        )
+        require(usable, f"no usable landing model for {slug}")
+
+
+def read_inputs(repo, manifest, *, staged=False):
     pin = manifest["commonsPin"]
     models = json.loads((repo / "apps/landing/public/models/manifest.json").read_bytes())
-    require(manifest["version"] == 1 and models["version"] == 2, "unexpected manifest version")
-    require(models["source"]["commons_pin"] == pin, "landing pin changed")
-    require(git(repo, "rev-parse", "HEAD:projects").decode().strip() == pin, "gitlink changed")
+    check_landing(models, manifest)
+    if staged:
+        require(
+            git(repo, "ls-files", "--stage", "--", "projects") == f"160000 {pin} 0\tprojects\n".encode(),
+            "stage the projects gitlink for the landing revision",
+        )
+    else:
+        require(git(repo, "rev-parse", "HEAD:projects").decode().strip() == pin, "gitlink changed")
     projects = repo / "projects"
     require(git(projects, "rev-parse", "HEAD").decode().strip() == pin, "initialize pinned projects")
     ci = git(projects, "show", f"{pin}:.github/workflows/ci.yml").decode()
@@ -149,15 +202,27 @@ def rebuild(repo, deps, rows, sources, tmp):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=HERE.parents[1], help="local Yantra4D checkout")
-    parser.add_argument("--rebuild", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--rebuild", action="store_true")
+    modes.add_argument(
+        "--pin-patch", action="store_true", help="print an attribution-only patch for the staged projects revision"
+    )
     parser.add_argument("--landing-deps", type=Path, help="existing landing dependency directory")
     args = parser.parse_args()
     repo = args.repo.resolve()
-    manifest = json.loads((ASSETS / "manifest.json").read_bytes())
-    sources = read_inputs(repo, manifest)
+    assets = repo / PREVIEWS
+    originals = {name: (assets / name).read_bytes().decode() for name in ("manifest.json", "NOTICE.md")}
+    manifest = json.loads(originals["manifest.json"])
+    before = manifest["commonsPin"]
+    require(re.fullmatch("[0-9a-f]{40}", before), "bad preview revision")
+    require(originals["manifest.json"].count(before) == 1, "ambiguous preview revision")
+    check_notice(originals["NOTICE.md"], before)
+    if args.pin_patch:
+        manifest["commonsPin"] = git(repo / "projects", "rev-parse", "HEAD").decode().strip()
+    sources = read_inputs(repo, manifest, staged=args.pin_patch)
     rows = manifest["samples"]
     require(
-        set(p.name for p in ASSETS.glob("*.glb")) == {"sheet.glb", "panel.glb", "roller.glb"},
+        set(p.name for p in assets.glob("*.glb")) == {"sheet.glb", "panel.glb", "roller.glb"},
         "wrong preview files",
     )
     require(set(rows) == {"sheet", "panel", "roller"}, "wrong sample set")
@@ -175,7 +240,11 @@ def main():
             == (slug, mode["id"], expected, f"{key}.glb"),
             f"wrong selection: {key}",
         )
-        check_mesh((ASSETS / row["file"]).read_bytes(), row)
+        check_mesh((assets / row["file"]).read_bytes(), row)
+    if args.pin_patch:
+        patch = propose_pin(originals, before, manifest["commonsPin"])
+        sys.stdout.buffer.write(patch.encode())
+        return
     if args.rebuild:
         with tempfile.TemporaryDirectory() as temp:
             rebuild(repo, args.landing_deps or repo / "apps/landing", rows, sources, Path(temp))

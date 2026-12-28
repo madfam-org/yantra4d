@@ -23,6 +23,7 @@ import { meshVolumeMm3, meshBoundingBox, cachedGeomCoreMetrics, prefetchGeomCore
 import { isGeomCoreBrowserEnabled } from '../../lib/geomCoreBrowser'
 import ClippingPlane from './ClippingPlane'
 import MeasureTool, { type Measurement } from './MeasureTool'
+import { measurementKeyFor } from '../../lib/measurementKey'
 import ThicknessOverlay from './ThicknessOverlay'
 import OverhangOverlay from './OverhangOverlay'
 import type { HoveredParam } from './AxisScaleHint'
@@ -865,7 +866,10 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(({ parts = [], prerenderedP
                     )}
 
                     {measureMode && (
-                        <MeasureTool active={measureMode} onMeasure={onMeasure} measurements={measurements} formatDimension={formatDimension ?? undefined} />
+                        <MeasureTool
+                            key={measurementKeyFor({ parts, headDiffMode, headParts, prerenderedPreviewUrl, sweepFrames, sweepFrameIndex })}
+                            active={measureMode} onMeasure={onMeasure} measurements={measurements} formatDimension={formatDimension ?? undefined}
+                        />
                     )}
 
                     {thicknessData && thicknessData.points?.length > 0 && (

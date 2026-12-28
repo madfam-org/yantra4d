@@ -9,21 +9,9 @@ const READ_TIMEOUT_MS = 2_000
 /**
  * The number a slider row will DISPLAY once `requested` is committed.
  *
- * Mirrors SliderControl exactly, because the app does not necessarily store what
- * the test typed. commitEdit is:
- *
- *   const clamped = Math.min(param.max, Math.max(param.min, num))
- *   const stepped = Math.round(clamped / param.step) * param.step
- *   onSliderChange(param.id, [parseFloat(stepped.toFixed(4))])
- *
- * and the row then renders `parseFloat(safeValue.toFixed(decimals))`, with
- * `decimals` derived from the step. So 03-sidebar's deliberate 9999 lands on the
- * slider's max, and a helper that waits for "9999" waits for something the app
- * will never show — the regression this function exists to remove.
- *
- * bounds come from the row's own number input (`min`/`max`/`step` are the same
- * param values commitEdit uses), so no manifest is duplicated here. A bound the
- * DOM does not carry is skipped rather than guessed.
+ * Mirror the app's minimum-based step and display precision. 03-sidebar's
+ * deliberate 9999 must settle at the slider's upper bound, not at 9999.
+ * The native slider always uses mm, even when the edit field accepts inches.
  *
  * @param {number|string} requested
  * @param {{min: number|null, max: number|null, step: number|null, inches: boolean}} bounds
@@ -32,21 +20,15 @@ const READ_TIMEOUT_MS = 2_000
 export function expectedSliderDisplay(requested, { min, max, step, inches }) {
   let num = Number(requested)
   if (!Number.isFinite(num)) return String(requested)
-  // In inches mode the typed number is inches while min/max/step stay in mm —
-  // commitEdit converts before clamping, so mirror that order.
   if (inches) num *= MM_PER_INCH
   if (Number.isFinite(min)) num = Math.max(min, num)
   if (Number.isFinite(max)) num = Math.min(max, num)
-  const hasStep = Number.isFinite(step) && step > 0
-  if (hasStep) num = parseFloat((Math.round(num / step) * step).toFixed(4))
-  // `decimals` is the step's own precision, exactly as SliderControl derives it.
-  // With no step readable there is nothing to derive it from, so leave the number
-  // alone rather than rounding it to an integer the app never chose.
-  const decimals = hasStep ? (step % 1 === 0 ? 0 : (String(step).split('.')[1]?.length || 0)) : null
-  const rawDisplay = decimals === null ? num : parseFloat(num.toFixed(decimals))
-  if (!inches) return String(rawDisplay)
-  const asInches = rawDisplay / MM_PER_INCH
-  return String(decimals === null ? asInches : parseFloat(asInches.toFixed(decimals + 1)))
+  if (!Number.isFinite(step) || step <= 0) return String(inches ? num / MM_PER_INCH : num)
+  const origin = min ?? 0
+  const decimals = Math.max(...[step, min, max].map(n => String(n).split('.')[1]?.length || 0))
+  const snapped = origin + Math.round((num - origin) / step) * step
+  const native = Number(Math.min(max ?? Infinity, snapped).toFixed(decimals))
+  return String(inches ? Number((native / MM_PER_INCH).toFixed(decimals + 2)) : native)
 }
 
 export class StudioSidebarPage extends BasePage {
@@ -447,13 +429,9 @@ export class StudioSidebarPage extends BasePage {
   /**
    * The clamp/step bounds the app will apply to this row, read from the DOM.
    *
-   * `min`/`max`/`step` come off the row's own number input — SliderControl
-   * renders them straight from the same `param` object commitEdit clamps with —
-   * so nothing here has to know a manifest. Called while the row is still in
-   * edit mode; if the input has gone by then, fall back to the slider thumb's
-   * aria bounds (which carry min/max but no step) and finally to no bounds,
-   * which reduces the expectation to the number as typed — the behaviour before
-   * bounds were considered at all, never something stricter.
+   * Inch edits use step="any" because most mm increments produce repeating
+   * decimals. Read their native step from the editor and bounds from the thumb.
+   * Fall back to the thumb when the input was already unmounted.
    *
    * @param {string} paramId
    * @param {import('@playwright/test').Locator} input
@@ -464,6 +442,16 @@ export class StudioSidebarPage extends BasePage {
       const parsed = raw === null ? NaN : Number(raw)
       return Number.isFinite(parsed) ? parsed : null
     }
+    const nativeStep = await num(input, 'data-mm-step')
+    if (nativeStep !== null) {
+      const thumb = this.slider(paramId)
+      return {
+        min: await num(thumb, 'aria-valuemin'),
+        max: await num(thumb, 'aria-valuemax'),
+        step: nativeStep,
+        inches: true,
+      }
+    }
     let min = await num(input, 'min')
     let max = await num(input, 'max')
     const step = await num(input, 'step')
@@ -472,7 +460,7 @@ export class StudioSidebarPage extends BasePage {
       min = min ?? await num(thumb, 'aria-valuemin')
       max = max ?? await num(thumb, 'aria-valuemax')
     }
-    // isInches is `label.includes("(mm)") && unit === "in"`, and the label the
+    // As a fallback when the input unmounts, the label the
     // row renders is the one with "(mm)" already swapped for "(in)" — so the
     // rendered label is the app's own statement of which unit the typed number
     // is in. No spec switches units today; this keeps the mirror honest if one does.

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { within, screen, fireEvent, waitFor } from '@testing-library/react'
 import { axe, toHaveNoViolations } from 'jest-axe'
 import Controls from './Controls'
+import { SampleContext } from '../../hooks/project/useSample'
 import { renderWithProviders } from '../../test/render-with-providers'
 // eslint-disable-next-line no-unused-vars
 import fallbackManifest from '../../config/fallback-manifest.json'
@@ -402,6 +403,59 @@ describe('Controls', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'US Blank Plate' }))
     expect(onApplyPreset).toHaveBeenCalledWith(covers[2])
+  })
+
+  it('keeps full spacing in the ordinary editor and compacts only the narrow sample strip', () => {
+    const props = { mode: 'single_gang', params: rocker, presets: covers, onApplyPreset: vi.fn() }
+    const ordinary = renderControls(props)
+    const original = screen.getByTestId('preset-rocker_outline')
+    expect(original).toHaveClass('px-3', 'min-h-[44px]')
+    expect(original.parentElement).toHaveClass('gap-2', 'overflow-x-auto')
+    ordinary.unmount()
+
+    renderWithProviders(<SampleContext.Provider value={rocker}><Controls {...props} /></SampleContext.Provider>)
+    for (const preset of covers) {
+      const chip = screen.getByTestId('preset-' + preset.id)
+      expect(chip).toHaveClass('min-w-[44px]', 'min-h-[44px]', 'px-2', 'sm:px-3')
+      expect(chip.parentElement).toHaveClass('gap-1', 'sm:gap-2', 'overflow-x-auto')
+    }
+  })
+
+  it.each([
+    ['clip on right', rocker, 220, 20],
+    ['clip on left', rocker, -20, -20],
+    ['already visible', rocker, 100, 0],
+    ['edited example', { ...rocker, thickness: 5.09 }, 220, 0],
+    ['ordinary editor', null, 220, 0],
+  ])('reveals the active sample on mount only (%s)', (_case, sample, left, offset) => {
+    const scroll = vi.fn()
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.matches('button[aria-pressed="true"]')) return new DOMRect(left, 0, 100, 44)
+      if (this.firstElementChild?.dataset.testid === 'preset-duplex_us') this.scrollBy = scroll
+      return new DOMRect(0, 0, 300, 44)
+    })
+    try {
+      const onApplyPreset = vi.fn()
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no backend'))
+      function Example() {
+        const [params, setParams] = useState(sample ?? rocker)
+        return (
+          <SampleContext.Provider value={sample}>
+            <Controls mode="single_gang" params={params} presets={covers} onApplyPreset={onApplyPreset} />
+            <button onClick={() => setParams({ device: 'duplex' })}>Change parameters</button>
+          </SampleContext.Provider>
+        )
+      }
+      const focus = document.activeElement
+      renderWithProviders(<Example />)
+      expect(document.activeElement).toBe(focus)
+      expect(onApplyPreset).not.toHaveBeenCalled()
+      if (offset) expect(scroll).toHaveBeenCalledWith({ left: offset, behavior: 'instant' })
+      fireEvent.click(screen.getByText('Change parameters'))
+      expect(scroll).toHaveBeenCalledTimes(offset ? 1 : 0)
+    } finally {
+      rect.mockRestore()
+    }
   })
 
   it('preset with visible_in_modes filters by current mode', () => {

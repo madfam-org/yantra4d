@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react'
 import Viewer from '../viewer/Viewer'
+import { measurementKeyFor } from '../../lib/measurementKey'
 import ComparisonView, { type ComparisonSlot } from '../project/ComparisonView'
 import PrintEstimateOverlay from '../export/PrintEstimateOverlay'
 import WelcomeOverlay from '../feedback/WelcomeOverlay'
@@ -153,6 +154,22 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
   const prerendered = usePrerenderedPreview(projectSlug, sample ? { mode, params } : undefined)
   const notice = prerendered.current?.notice
   const previewUrl = parts.length === 0 ? prerendered.current?.url ?? null : null
+  // Edits can keep the same mesh on screen until Generate completes, or
+  // immediately replace a study with the default illustration. A measurement
+  // belongs to the displayed mesh until the asset changes.
+  const geometry = {
+    parts, headDiffMode, headParts, prerenderedPreviewUrl: previewUrl,
+    sweepFrames: sweepShowing ? sweep!.frames : null,
+    sweepFrameIndex: sweep?.index ?? 0,
+  }
+  const measurementKey = measureMode || measurements?.length ? measurementKeyFor(geometry) : undefined
+  const lastMesh = React.useRef(measurementKey)
+  React.useLayoutEffect(() => {
+    if (lastMesh.current === measurementKey) return
+    lastMesh.current = measurementKey
+    if (measurements?.length) setMeasurements([])
+  }, [measurementKey, measurements, setMeasurements])
+
   const previewChanged = useMemo(() => {
     if (!previewUrl || notice) return false
     const m = manifest as { modes?: Array<{ id?: string }>; parameters?: Array<{ id?: string; default?: unknown }> } | null
@@ -256,7 +273,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
     <div className={showPreviewLabel && notice ? 'relative grid h-full grid-rows-[minmax(0,1fr)_auto]' : 'relative h-full'} aria-busy={loading}>
       <Viewer
         ref={viewerRef}
-        parts={parts}
+        {...geometry}
         colors={colors}
         looks={looks}
         wireframe={wireframe}
@@ -272,8 +289,6 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         assemblyActive={assemblyActive}
         highlightedParts={highlightedParts}
         visibleParts={visibleParts}
-        headDiffMode={headDiffMode}
-        headParts={headParts}
         hoveredParam={hoveredParam}
         cachedVariants={cachedVariants}
         orthoCamera={orthoCamera}
@@ -293,10 +308,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         physicsFrames={physicsFrames}
         formatDimension={formatDim}
         unit={unit}
-        prerenderedPreviewUrl={previewUrl}
         onPrerenderedPreviewError={prerendered.reportFailure}
-        sweepFrames={sweepShowing ? sweep!.frames : null}
-        sweepFrameIndex={sweep?.index ?? 0}
       />
       {showPreviewLabel && (
         <PrerenderedPreviewBadge

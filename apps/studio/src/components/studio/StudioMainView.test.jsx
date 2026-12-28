@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import React from 'react'
+import { measurementKeyFor } from '../../lib/measurementKey'
 
 // The layout callback is captured so a test can fire it; it is how the console
 // reports a new size, and it guards against writing a size while collapsed.
@@ -21,7 +22,7 @@ vi.mock('@/components/ui/resizable', () => ({
 
 vi.mock('../viewer/Viewer', () => ({
   default: React.forwardRef(function MockViewer(props) {
-    return <div data-testid="viewer" data-loading={props.loading} data-has-cached-variants={props.cachedVariants ? 'true' : 'false'} data-preview-url={props.prerenderedPreviewUrl ?? ''} data-sweep-frames={props.sweepFrames ? props.sweepFrames.length : ''} data-sweep-index={props.sweepFrameIndex ?? ''} />
+    return <div data-measurement-key={measurementKeyFor(props)} data-testid="viewer" data-loading={props.loading} data-has-cached-variants={props.cachedVariants ? 'true' : 'false'} data-preview-url={props.prerenderedPreviewUrl ?? ''} data-sweep-frames={props.sweepFrames ? props.sweepFrames.length : ''} data-sweep-index={props.sweepFrameIndex ?? ''} />
   }),
 }))
 
@@ -587,6 +588,60 @@ describe('StudioMainView', () => {
     render(<StudioMainView onConsoleResize={onConsoleResize} consoleCollapsed={false} />)
     layoutCb.onLayoutChanged?.({ sidebar: 20 })
     expect(onConsoleResize).not.toHaveBeenCalled()
+  })
+})
+
+describe('measurements belong to the mesh on screen', () => {
+  const marked = { ...baseContext, measureMode: true, measurements: [{ distance: 10 }] }
+  const key = () => screen.getByTestId('viewer').dataset.measurementKey
+
+  it('drops the pair’s marks on fallback, keeps the fallback’s until Generate replaces it', () => {
+    const study = { ...marked, projectSlug: 'shelf-bracket', mode: 'bracket_pair', params: { gap: 381.425 } }
+    useProject.mockReturnValue(study)
+    previewState.current = { url: '/pair.glb', notice: 'study' }
+    const { rerender } = render(<StudioMainView />)
+    const pair = key()
+    previewState.current = { url: '/default.glb' }
+    useProject.mockReturnValue({ ...study, params: { gap: 385 } })
+    rerender(<StudioMainView />)
+    expect(marked.setMeasurements).toHaveBeenCalledWith([])
+    const fallback = key()
+    expect(fallback).not.toBe(pair)
+
+    // New measurements on that same fallback survive a second edit and a pending generation.
+    marked.setMeasurements.mockClear()
+    const edit = { ...study, params: { gap: 390 } }
+    useProject.mockReturnValue({ ...edit, loading: true })
+    rerender(<StudioMainView />)
+    expect(marked.setMeasurements).not.toHaveBeenCalled()
+    expect(key()).toBe(fallback)
+    useProject.mockReturnValue({ ...edit, parts: [{ type: 'bracket_pair', url: 'blob:pair' }] })
+    rerender(<StudioMainView />)
+    expect(marked.setMeasurements).toHaveBeenCalledWith([])
+    expect(key()).not.toBe(fallback)
+  })
+
+  it('keeps the same mesh through display changes and clears replaced parts even with Measure off', () => {
+    const part = { type: 'body', url: '/body.stl?t=1' }
+    useProject.mockReturnValue({ ...marked, parts: [part] })
+    const { rerender } = render(<StudioMainView />)
+    const before = key()
+    useProject.mockReturnValue({ ...marked, orthoCamera: true, wireframe: true, params: { width: 80 }, parts: [{ ...part }] })
+    rerender(<StudioMainView />)
+    expect(key()).toBe(before)
+    expect(marked.setMeasurements).not.toHaveBeenCalled()
+    useProject.mockReturnValue({ ...marked, measureMode: false, parts: [{ ...part, url: '/body.stl?t=2' }] })
+    rerender(<StudioMainView />)
+    expect(marked.setMeasurements).toHaveBeenCalledWith([])
+  })
+
+  it('retires a first point even before a full distance has been measured', () => {
+    useProject.mockReturnValue({ ...baseContext, measureMode: true, parts: [{ type: 'a', url: '/a.stl' }] })
+    const { rerender } = render(<StudioMainView />)
+    const before = key()
+    useProject.mockReturnValue({ ...baseContext, measureMode: true, mode: 'other' })
+    rerender(<StudioMainView />)
+    expect(key()).not.toBe(before)
   })
 })
 

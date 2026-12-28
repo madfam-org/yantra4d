@@ -20,6 +20,13 @@ the Spec pin, seven committed source and licence files, three GLB meshes,
 their input values and the five links in the source notice. It makes no
 request to Studio or the render service.
 
+Studio first looks up each design in the landing index. Both this verifier
+and the CI script tests require the first row for each design to have a plain
+GLB filename at either `lod0` or `lod1`. A missing or malformed entry prevents
+the temporary illustration from appearing even when the pin matches. Fix the
+index at its source before updating the attribution. Check the deployed meshes
+separately, since a valid filename alone cannot establish availability.
+
 ## Review a revision change
 
 If the Commons revision moves while these particular designs stay the same,

@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.dev.installation_previews import check_landing
+
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts/dev/installation_previews.py"
 ASSETS = Path("apps/studio/src/assets/installation-previews")
@@ -21,10 +23,21 @@ def test_released_illustrations_are_available_at_the_landing_revision():
     # Compare the two committed inputs even in a checkout without submodules.
     models = json.loads((REPO / MODELS).read_bytes())
     previews = json.loads((REPO / ASSETS / "manifest.json").read_bytes())
-    assert previews["commonsPin"] == models["source"]["commons_pin"], (
-        "Landing and the temporary Studio previews name different Commons revisions. "
-        "Review docs/reference/installation-previews.md and run installation_previews.py --pin-patch."
-    )
+    check_landing(models, previews)
+
+
+def test_catalogue_selection_matches_studio_when_only_one_level_is_usable():
+    catalog = json.loads((REPO / MODELS).read_bytes())
+    previews = json.loads((REPO / ASSETS / "manifest.json").read_bytes())
+    catalog["models"] = [
+        None,
+        {"slug": "rectangular-sheet-stock", "lod0": {"file": 42}, "lod1": {"file": "stock-A_1.lod1.glb"}},
+        {"slug": "paint-roller", "lod0": {"file": "roller.glb"}, "lod1": None},
+    ]
+    check_landing(catalog, previews)
+    catalog["models"][1]["lod1"]["file"] = "stock.glb?retry"
+    with pytest.raises(ValueError, match="no usable landing model for rectangular-sheet-stock"):
+        check_landing(catalog, previews)
 
 
 def git(repo, *args, data=None):
@@ -55,7 +68,11 @@ def verify(root, *args):
 
 def set_pin(root, pin):
     git(root, "update-index", "--add", "--cacheinfo", f"160000,{pin},projects")
-    write(root / MODELS, json.dumps({"version": 2, "source": {"commons_pin": pin}}))
+    models = [
+        {"slug": "rectangular-sheet-stock", "lod1": {"file": "blank.lod1.glb"}},
+        {"slug": "paint-roller", "lod0": {"file": "roller.glb"}},
+    ]
+    write(root / MODELS, json.dumps({"version": 2, "source": {"commons_pin": pin}, "models": models}))
 
 
 @pytest.fixture
@@ -164,3 +181,21 @@ def test_no_partial_output_on_disagreement(revisions, target):
         git(root / "projects", "checkout", "-q", "--detach", old)
     result = verify(root, "--pin-patch")
     assert result.returncode and not result.stdout
+
+
+@pytest.mark.parametrize("problem", ["missing", "bad-lod", "first-invalid", "not-a-list"])
+def test_no_patch_when_studio_cannot_select_a_design(revisions, problem):
+    root, _, _ = revisions
+    catalog = json.loads((root / MODELS).read_bytes())
+    rows = catalog["models"]
+    if problem == "missing":
+        rows.pop()
+    elif problem == "bad-lod":
+        rows[0]["lod1"]["file"] = "inventory.txt"
+    elif problem == "first-invalid":
+        rows.insert(0, {"slug": rows[1]["slug"], "lod1": {"file": "../roller.glb"}})
+    else:
+        catalog["models"] = {}
+    write(root / MODELS, json.dumps(catalog))
+    proposed = verify(root, "--pin-patch")
+    assert proposed.returncode and not proposed.stdout and b"landing model" in proposed.stderr

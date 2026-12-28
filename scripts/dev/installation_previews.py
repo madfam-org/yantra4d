@@ -77,11 +77,31 @@ def propose_pin(originals, old, new):
     return "".join(changes)
 
 
+def check_landing(models, manifest):
+    """Studio looks up the first matching model before it can show an illustration."""
+    require(manifest["version"] == 1 and models["version"] == 2, "unexpected manifest version")
+    require(
+        models["source"]["commons_pin"] == manifest["commonsPin"],
+        "landing pin changed. Review docs/reference/installation-previews.md before using --pin-patch.",
+    )
+    # Match parsePrerenderManifest and previewFromManifest in Studio's prerenderedPreview.ts.
+    rows = models.get("models")
+    require(isinstance(rows, list), "expected a landing model list")
+    for slug in (STOCK, ROLLER):
+        row = next((m for m in rows if isinstance(m, dict) and m.get("slug") == slug), {})
+        usable = any(
+            isinstance(level, dict)
+            and isinstance(level.get("file"), str)
+            and re.fullmatch(r"[A-Za-z0-9._-]+\.glb", level["file"])
+            for level in (row.get("lod0"), row.get("lod1"))
+        )
+        require(usable, f"no usable landing model for {slug}")
+
+
 def read_inputs(repo, manifest, *, staged=False):
     pin = manifest["commonsPin"]
     models = json.loads((repo / "apps/landing/public/models/manifest.json").read_bytes())
-    require(manifest["version"] == 1 and models["version"] == 2, "unexpected manifest version")
-    require(models["source"]["commons_pin"] == pin, "landing pin changed")
+    check_landing(models, manifest)
     if staged:
         require(
             git(repo, "ls-files", "--stage", "--", "projects") == f"160000 {pin} 0\tprojects\n".encode(),

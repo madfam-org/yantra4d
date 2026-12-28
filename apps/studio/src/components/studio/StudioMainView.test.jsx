@@ -612,6 +612,28 @@ describe('prerendered default preview', () => {
     expect(screen.queryByTestId('prerendered-preview-changed')).not.toBeInTheDocument()
   })
 
+  it('labels the selected illustration and offers sources only until a real render replaces it', () => {
+    previewState.current = { ...previewState.current, notice: '/assets/credits.md' }
+    const custom = { ...atDefaults, params: { ...atDefaults.params, width: 7 } }
+    useProject.mockReturnValue(custom)
+    const { rerender } = render(<StudioMainView />)
+    expect(screen.queryByTestId('prerendered-preview-changed')).toBeNull()
+    const link = screen.getByTestId('sample-source')
+    const label = screen.getByTestId('prerendered-preview-badge')
+    expect(label).not.toHaveClass('absolute')
+    expect(label.parentElement).toHaveClass('grid')
+    expect(link).toHaveAttribute('download', 'Yantra4D-sources.md')
+    expect(link).toHaveAttribute('href', '/assets/credits.md')
+    expect(link).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(link).toHaveTextContent('sample.preview')
+    expect(link).toHaveTextContent('sample.sources')
+    expect(screen.getByTestId('prerendered-preview-badge')).not.toHaveTextContent('preview.prerendered_label')
+    useProject.mockReturnValue({ ...custom, parts: [{ type: 'bin', url: 'blob:result' }] })
+    rerender(<StudioMainView />)
+    expect(screen.queryByTestId('sample-source')).toBeNull()
+    expect(viewerUrl()).toBe('')
+  })
+
   it('is replaced by a real render result', () => {
     useProject.mockReturnValue(atDefaults)
     const { rerender } = render(<StudioMainView />)

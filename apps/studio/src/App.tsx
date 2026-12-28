@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button"
 import { PanelLeft, Lock, SearchX, CloudOff, X } from 'lucide-react'
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable"
+import { SampleNotice } from './components/studio/SampleBoundary'
+import { useSample } from './hooks/project/useSample'
 import { useProject } from './contexts/project/ProjectProvider'
 import { useManifest } from './contexts/project/ManifestProvider'
 import { useThemeAndLanguage } from './hooks/system/useThemeAndLanguage'
@@ -37,19 +39,20 @@ function App() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
 
+  const sample = useSample()
   const isEmbed = searchParams.get('embed') === 'true'
   const isStorefront = searchParams.get('mode') === 'storefront'
-  const [editorOpen, setEditorOpen] = useState(() => sessionStorage.getItem('yantra4d-editor-open') === 'true')
+  const [editorOpen, setEditorOpen] = useState(() => !sample && sessionStorage.getItem('yantra4d-editor-open') === 'true')
   const toggleEditor = () => setEditorOpen(prev => {
     const next = !prev
-    sessionStorage.setItem('yantra4d-editor-open', String(next))
+    if (!sample) sessionStorage.setItem('yantra4d-editor-open', String(next))
     return next
   })
 
-  const [aiPanelOpen, setAiPanelOpen] = useState(() => sessionStorage.getItem('yantra4d-ai-panel') === 'true')
+  const [aiPanelOpen, setAiPanelOpen] = useState(() => !sample && sessionStorage.getItem('yantra4d-ai-panel') === 'true')
   const toggleAiPanel = () => setAiPanelOpen(prev => {
     const next = !prev
-    sessionStorage.setItem('yantra4d-ai-panel', String(next))
+    if (!sample) sessionStorage.setItem('yantra4d-ai-panel', String(next))
     return next
   })
 
@@ -121,8 +124,8 @@ function App() {
     setForkDialogSlug(null)
     navigate(`/project/${newSlug}`)
     setEditorOpen(true)
-    sessionStorage.setItem('yantra4d-editor-open', 'true')
-  }, [navigate])
+    if (!sample) sessionStorage.setItem('yantra4d-editor-open', 'true')
+  }, [navigate, sample])
 
   if (isStorefront) {
     return (
@@ -225,7 +228,7 @@ function App() {
   const editorSheet = editorOpen && !isDesktop
 
   return (
-    <div className="flex flex-col h-dvh w-full bg-background text-foreground">
+    <div className={`flex flex-col h-dvh w-full bg-background text-foreground${sample ? ' overflow-y-auto' : ''}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:text-sm focus:font-medium">
         {t('a11y.skip_to_content')}
       </a>
@@ -240,6 +243,7 @@ function App() {
         />
       )}
 
+      <SampleNotice />
       {!isEmbed && <RateLimitBanner />}
 
       {/*
@@ -253,7 +257,10 @@ function App() {
         tabIndex={-1} lets the skip link move focus here without adding a tab
         stop of its own.
       */}
-      <main id="main-content" tabIndex={-1} className="flex flex-1 overflow-hidden min-h-0 outline-none">
+      {/* On short screens let the sample notice scroll away. Keep the
+          controls in view above the canvas so a swipe can return to it. */}
+      <main id="main-content" tabIndex={-1}
+        className={`flex flex-1 overflow-hidden outline-none ${sample ? 'min-h-[min(28rem,100dvh)]' : 'min-h-0'}`}>
 
       {/*
         Only the tree that is actually on screen is mounted.

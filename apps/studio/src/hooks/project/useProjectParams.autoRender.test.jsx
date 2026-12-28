@@ -57,6 +57,7 @@ vi.mock('../../services/engine/renderService', () => ({
 }))
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }))
 
+import { SampleContext } from './useSample'
 import { useProjectParams } from './useProjectParams'
 import { TierProvider } from '../../contexts/auth/TierProvider'
 import { apiFetch } from '../../services/core/apiClient'
@@ -88,7 +89,7 @@ function deferred() {
 const advance = ms => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const settle = fn => act(async () => { fn(); await vi.advanceTimersByTimeAsync(0) })
 
-function open(manifest) {
+function open(manifest, sample = null) {
   const defaults = { size: 20 }
   mocks.manifestContext = {
     manifest,
@@ -99,7 +100,10 @@ function open(manifest) {
     projectSlug: 'demo',
     presets: [],
   }
-  return renderHook(() => useProjectParams({ viewerRef: { current: null } }), { wrapper: TierProvider })
+  const wrapper = ({ children }) => (
+    <TierProvider><SampleContext.Provider value={sample}>{children}</SampleContext.Provider></TierProvider>
+  )
+  return renderHook(() => useProjectParams({ viewerRef: { current: null } }), { wrapper })
 }
 
 let me, tiers
@@ -343,6 +347,37 @@ describe('a render that finishes after the settings moved on', () => {
     expect(result.current.params.size).toBe(20)
     expect(shown(result)).toEqual(['/20.glb'])
     expect(result.current.loading).toBe(false)
+  })
+
+  it.each(['cadquery', 'graph'])('holds temporary %s examples until Generate and retires obsolete results', async engine => {
+    const sample = { size: 25 }
+    const { result } = open({ ...cadquery, engine, modes: [{ id: 'bin', parts: ['bin'] }] }, sample)
+    await settle(() => { me.resolve(ok({ tier: 'pro', limits: PRO })); tiers.resolve(ok(TIERS)) })
+    await advance(4000)
+    expect(result.current.params).toEqual(sample)
+    expect(held).toHaveLength(0)
+
+    await act(async () => { result.current.handleGenerate() })
+    expect(held).toHaveLength(1)
+    await held[0].finish('/25.glb')
+    expect(shown(result)).toEqual(['/25.glb'])
+
+    await setSize(result, 26)
+    expect(shown(result)).toEqual([])
+    await advance(4000)
+    expect(held).toHaveLength(1)
+
+    await act(async () => { result.current.handleGenerate() })
+    await setSize(result, 27)
+    await held[1].finish('/26.glb')
+    await advance(4000)
+    expect(result.current.loading).toBe(false)
+    expect(shown(result)).toEqual([])
+    expect(held).toHaveLength(2)
+
+    await act(async () => { result.current.handleGenerate() })
+    await held[2].finish('/27.glb')
+    expect(shown(result)).toEqual(['/27.glb'])
   })
 
   it('keeps the finished model for when its settings are selected again', async () => {

@@ -1,4 +1,6 @@
 import { useCallback } from 'react'
+import type { Manifest } from '../../contexts/project/ManifestProvider'
+import { samplePath } from '../../lib/sampleDimensions'
 import { buildHash } from '../system/useHashNavigation'
 
 /**
@@ -56,6 +58,7 @@ interface UseShareableUrlOptions {
   mode: string
   projectSlug: string
   defaultParams: Record<string, unknown>
+  sampleManifest?: Manifest
 }
 
 interface UseShareableUrlResult {
@@ -66,8 +69,12 @@ interface UseShareableUrlResult {
 /**
  * Hook for generating and reading shareable configuration URLs.
  */
-export function useShareableUrl({ params, mode, projectSlug, defaultParams }: UseShareableUrlOptions): UseShareableUrlResult {
+export function useShareableUrl({ params, mode, projectSlug, defaultParams, sampleManifest }: UseShareableUrlOptions): UseShareableUrlResult {
   const generateShareUrl = useCallback((): string => {
+    if (sampleManifest) {
+      const path = samplePath(sampleManifest, params)
+      return path ? new URL(path, window.location.origin).href : ''
+    }
     const encoded = encodeParams(params, defaultParams)
     const url = new URL(window.location.href)
     // Strip existing search params and hash
@@ -79,10 +86,11 @@ export function useShareableUrl({ params, mode, projectSlug, defaultParams }: Us
       url.searchParams.set('p', encoded)
     }
     return url.toString()
-  }, [params, mode, projectSlug, defaultParams])
+  }, [params, mode, projectSlug, defaultParams, sampleManifest])
 
   const copyShareUrl = useCallback(async (): Promise<boolean> => {
     const url = generateShareUrl()
+    if (!url) return false
     try {
       await navigator.clipboard.writeText(url)
       return true

@@ -74083,11 +74083,12 @@
         "eu_round"
       ],
       "parts": 3,
-      "parameters": 6,
+      "parameters": 7,
       "parameter_ids": [
         "device",
         "thickness",
         "oversize",
+        "extra_width",
         "corner_r",
         "eu_dia",
         "countersink"
@@ -74109,7 +74110,7 @@
           "type": "slider",
           "min": 1.6,
           "max": 8.0,
-          "step": 0.2,
+          "step": 0.01,
           "modes": [
             "single_gang",
             "blank_plate",
@@ -74120,7 +74121,17 @@
           "type": "slider",
           "min": 0.0,
           "max": 20.0,
-          "step": 1.0,
+          "step": 0.002,
+          "modes": [
+            "single_gang",
+            "blank_plate"
+          ]
+        },
+        "extra_width": {
+          "type": "slider",
+          "min": 0.0,
+          "max": 20.0,
+          "step": 0.002,
           "modes": [
             "single_gang",
             "blank_plate"
@@ -74164,8 +74175,8 @@
       ],
       "commons_license": "CERN-OHL-W-2.0",
       "societal_benefit": {
-        "en": "Broken or missing cover plates are a common shock and dust hazard, and odd device combinations often have no off-the-shelf plate. Printing a plate on the real 3.28 in (US) or 60 mm (EU) screw pattern restores a safe, finished wall opening for pennies, and blanks safely close off unused boxes. Custom windows accommodate mixed devices that retail plates do not.",
-        "es": "Las placas rotas o faltantes son un riesgo común de descarga y polvo, y las combinaciones raras de dispositivos a menudo no tienen placa comercial. Imprimir una placa con el patrón real de 3.28 in (US) o 60 mm (EU) restaura una abertura de pared segura y terminada por centavos, y las tapas ciegas cierran de forma segura cajas sin uso. Las ventanas personalizadas acomodan dispositivos mixtos que las placas comerciales no cubren."
+        "en": "Compare the plate outlines and see how much border surrounds each opening.",
+        "es": "Compara los contornos de las placas y observa cuánto borde rodea cada abertura."
       },
       "material_awareness": {
         "shrinkage_compensation": false,
@@ -96095,7 +96106,7 @@
           "type": "slider",
           "min": 20,
           "max": 250,
-          "step": 1,
+          "step": 0.05,
           "modes": [
             "bracket",
             "bracket_pair"
@@ -96105,7 +96116,7 @@
           "type": "slider",
           "min": 20,
           "max": 250,
-          "step": 1,
+          "step": 0.05,
           "modes": [
             "bracket",
             "bracket_pair"
@@ -96115,7 +96126,7 @@
           "type": "slider",
           "min": 12,
           "max": 80,
-          "step": 1,
+          "step": 0.025,
           "modes": [
             "bracket",
             "bracket_pair"
@@ -96125,7 +96136,7 @@
           "type": "slider",
           "min": 2.0,
           "max": 20.0,
-          "step": 0.5,
+          "step": 0.025,
           "modes": [
             "bracket",
             "bracket_pair"
@@ -96161,8 +96172,8 @@
         "gap": {
           "type": "slider",
           "min": 2.0,
-          "max": 60.0,
-          "step": 1,
+          "max": 400.0,
+          "step": 0.025,
           "modes": [
             "bracket_pair"
           ]

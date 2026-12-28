@@ -318,7 +318,10 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
     // chamfer_pocket) that is still satisfied in assembly mode, so it matched
     // ahead of `assembly_rack_slides` and applying that preset appeared to do
     // nothing at all.
+    // A visible choice can switch modes. Even an empty values map (such as
+    // the blank outlet cover) can be active only in its target mode.
     const activePresetId = visiblePresets.find(p =>
+        (!p.mode || p.mode === mode) &&
         Object.entries(p.values).every(([k, v]) => params[k] === v)
     )?.id || null
 

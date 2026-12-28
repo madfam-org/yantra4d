@@ -375,6 +375,35 @@ describe('Controls', () => {
     expect(btn.className).toContain('bg-primary')
   })
 
+  // All four outlet-plate choices are offered together. A choice may take
+  // the user to another mode, but only the current mode can be active.
+  const rocker = {
+    device: 'rocker', thickness: 5.08, oversize: 9.398, extra_width: 2.032,
+    corner_r: 5, countersink: true, eu_dia: 55,
+  }
+  const covers = [
+    { id: 'duplex_us', label: { en: 'US Duplex Outlet' }, mode: 'single_gang', values: { device: 'duplex' } },
+    { id: 'rocker_outline', label: { en: 'Rocker 81.28 mm' }, mode: 'single_gang', values: rocker },
+    { id: 'blank_us', label: { en: 'US Blank Plate' }, mode: 'blank_plate', values: {} },
+    { id: 'eu_cover', label: { en: 'EU Round Cover' }, mode: 'eu_round', values: { eu_dia: 55 } },
+  ]
+
+  it.each([
+    ['single_gang', rocker, 'rocker_outline'],
+    ['single_gang', { ...rocker, thickness: 5.09 }, null],
+    ['blank_plate', rocker, 'blank_us'],
+    ['eu_round', { ...rocker, device: 'duplex' }, 'eu_cover'],
+  ])('marks the current plate in %s with %o', (mode, params, selected) => {
+    const onApplyPreset = vi.fn()
+    renderControls({ mode, params, presets: covers, onApplyPreset })
+    for (const p of covers) {
+      const button = screen.getByRole('button', { name: p.label.en })
+      expect(button).toHaveAttribute('aria-pressed', String(p.id === selected))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'US Blank Plate' }))
+    expect(onApplyPreset).toHaveBeenCalledWith(covers[2])
+  })
+
   it('preset with visible_in_modes filters by current mode', () => {
     renderControls({
       presets: [

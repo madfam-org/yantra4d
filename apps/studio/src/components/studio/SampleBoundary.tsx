@@ -44,13 +44,16 @@ export function SampleBoundary({ children }: { children: ReactNode }) {
 export function SampleNotice() {
   const { t } = useLanguage()
   const sample = useSample()
+  const { projectSlug } = useManifest()
   if (!sample) return null
+  const instructions = projectSlug === 'outlet-plate' ? t('sample.plate_instructions')
+    : projectSlug === 'shelf-bracket' ? t('sample.bracket_instructions') : t('sample.instructions')
   return (
     <aside data-testid="sample-notice"
       className="flex shrink-0 items-center justify-between gap-3 border-b bg-muted px-3 py-1 text-xs leading-snug text-foreground sm:px-5 sm:text-sm">
       <p>
         <strong className="block font-semibold sm:mr-2 sm:inline">{t('sample.title')}</strong>
-        {t('sample.instructions')}
+        {instructions}
       </p>
       <OpenProject />
     </aside>

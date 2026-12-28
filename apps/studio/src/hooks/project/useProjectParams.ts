@@ -8,6 +8,7 @@ import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useUndoRedo } from '../editor/useUndoRedo'
 import { useLocalStoragePersistence } from '../system/useLocalStoragePersistence'
 import { useSample } from './useSample'
+import { fittingStudy } from '../../lib/sampleDimensions'
 import { useShareableUrl, getSharedParams } from './useShareableUrl'
 import { useConstraints } from '../editor/useConstraints'
 import { useHashNavigation, parseHash, buildHash } from '../system/useHashNavigation'
@@ -149,7 +150,8 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   const storedModeId = !skipDraft ? safeParse<string | null>(`${projectSlug}-mode`, null) : null
   const storedPresetId = !skipDraft ? safeParse<string | null>(`${projectSlug}-preset`, null) : null
 
-  const initialHash = parseHash(location.pathname, presets, modes, storedModeId, storedPresetId)
+  const study = temporary ? fittingStudy(projectSlug) : undefined
+  const initialHash = parseHash(location.pathname, presets, modes, study?.mode ?? storedModeId, study?.preset ?? storedPresetId)
   const initialPresetValues = (initialHash.preset as Preset)?.values || {}
 
   const [mode, setModeState] = useState<string>(() => initialHash.mode?.id || (modes.length > 0 ? modes[0].id : ''))

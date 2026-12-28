@@ -31,7 +31,7 @@ redis~=8.2
 # Only used by the s3 render-artifact backend (RENDER_ARTIFACT_STORE=s3), which
 # is off by default. Shipped anyway so flipping that flag is a config change,
 # not an image rebuild — see docs/operations/render-artifact-storage.md.
-boto3~=1.34
+boto3~=1.45
 paho-mqtt~=2.1
 # CadQuery 2.8 uses OCCT 7.9 and patched VTK wheels; keep the kernel explicit.
 cadquery==2.8.0

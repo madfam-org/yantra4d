@@ -1,14 +1,15 @@
 import React from 'react'
+import publicSheet from '../../assets/installation-previews/sheet.glb?url&no-inline'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { Box3, BufferAttribute, BufferGeometry, Scene, Mesh, BoxGeometry, MeshStandardMaterial, Texture } from 'three'
 
-const { loadAsync, bearerHeaderForSameOrigin, setMeshoptDecoder, meshoptDecoder } = vi.hoisted(() => ({
-  loadAsync: vi.fn(), bearerHeaderForSameOrigin: vi.fn(), setMeshoptDecoder: vi.fn(),
+const { loadAsync, parseAsync, bearerHeaderForSameOrigin, setMeshoptDecoder, meshoptDecoder } = vi.hoisted(() => ({
+  loadAsync: vi.fn(), parseAsync: vi.fn(), bearerHeaderForSameOrigin: vi.fn(), setMeshoptDecoder: vi.fn(),
   meshoptDecoder: { supported: true, ready: Promise.resolve() },
 }))
 vi.mock('three/examples/jsm/loaders/GLTFLoader', () => ({
-  GLTFLoader: class { loadAsync = loadAsync; setRequestHeader = vi.fn(); setMeshoptDecoder = setMeshoptDecoder },
+  GLTFLoader: class { loadAsync = loadAsync; parseAsync = parseAsync; setRequestHeader = vi.fn(); setMeshoptDecoder = setMeshoptDecoder },
 }))
 vi.mock('three/examples/jsm/libs/meshopt_decoder.module.js', () => ({ MeshoptDecoder: meshoptDecoder }))
 vi.mock('../../lib/januaSso', () => ({ bearerHeaderForSameOrigin }))
@@ -49,6 +50,7 @@ beforeEach(async () => {
   workers = []
   vi.stubGlobal('Worker', MockWorker)
   loadAsync.mockReset()
+  parseAsync.mockReset()
   setMeshoptDecoder.mockReset()
   bearerHeaderForSameOrigin.mockReset().mockReturnValue(null)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -256,6 +258,34 @@ describe('consumer-owned viewer resources', () => {
 })
 
 describe('prerendered previews (meshopt, silent failure)', () => {
+  it('loads a public installation illustration without looking up or sending session data', async () => {
+    const bytes = new ArrayBuffer(4)
+    const data = scene()
+    parseAsync.mockResolvedValue(data)
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => bytes })))
+    const { result } = renderHook(() => useWorkerLoader(publicSheet, true, { meshopt: true }))
+    await act(async () => {})
+    expect(bearerHeaderForSameOrigin).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledWith(publicSheet, {
+      credentials: 'omit', mode: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer',
+    })
+    expect(parseAsync).toHaveBeenCalledWith(bytes, '')
+    expect(loadAsync).not.toHaveBeenCalled()
+    expect(result.current.scene).toBe(data.scene)
+  })
+
+  it('reports a failed illustration fetch without staging a model or trying the protected loader', async () => {
+    const onError = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })))
+    const { result } = renderHook(() => useWorkerLoader(publicSheet, true, { meshopt: true, onError }))
+    await act(async () => {})
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(result.current.scene).toBeNull()
+    expect(loadAsync).not.toHaveBeenCalled()
+    expect(parseAsync).not.toHaveBeenCalled()
+    expect(bearerHeaderForSameOrigin).not.toHaveBeenCalled()
+  })
+
   it('wires the meshopt decoder on the loader before loading', async () => {
     const data = scene()
     loadAsync.mockImplementation(async () => {

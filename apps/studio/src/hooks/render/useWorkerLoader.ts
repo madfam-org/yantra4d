@@ -6,6 +6,7 @@ import { STLPayloadCache, type STLPayload } from '../../lib/stlPayloadCache'
 import { addCreaseNormals, createSTLGeometry, mergeGLTFGeometry, disposeGLTF, scaleToMillimetres } from '../../lib/viewerResources'
 import { RENDER_CREASE_ANGLE_DEG } from '../../lib/creaseNormals'
 import { computeCreaseNormalsOffThread } from '../../lib/creaseNormalsWorker'
+import { isBundledPreview } from '../../lib/installationPreview'
 import { bearerHeaderForSameOrigin } from '../../lib/januaSso'
 
 interface WorkerMessage {
@@ -162,13 +163,24 @@ export function useWorkerLoader(url: string | null | undefined, isGLTF: boolean 
         }
         if (request.isGLTF) {
             const loader = new GLTFLoader()
-            const auth = bearerHeaderForSameOrigin(request.url)
+            const bundled = isBundledPreview(request.url)
+            const auth = bundled ? null : bearerHeaderForSameOrigin(request.url)
             if (auth) loader.setRequestHeader({ Authorization: auth })
             const url = request.url
             // Without meshopt the load starts synchronously, exactly as before.
             const loading: Promise<GLTF> = request.meshopt
                 ? loadMeshoptDecoder().then(decoder => {
                     loader.setMeshoptDecoder(decoder)
+                    if (bundled) {
+                        // These small public GLBs contain their own buffers. Fetch
+                        // without session data, then parse with no external base.
+                        return fetch(url, {
+                            credentials: 'omit', mode: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer',
+                        }).then(async response => {
+                            if (!response.ok) throw new Error('Preview unavailable')
+                            return loader.parseAsync(await response.arrayBuffer(), '')
+                        })
+                    }
                     return loader.loadAsync(url)
                 })
                 : loader.loadAsync(url)

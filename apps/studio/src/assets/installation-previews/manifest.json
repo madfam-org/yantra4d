@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "commonsPin": "e1b34543f1c9f5fadfb4d8d7af70cf1d95805147",
+  "specPin": "3d7e5ca6e16f62cd55ca50760d870ec8d8178c58",
+  "sourceSha256": {
+    "LICENSE": "c1432111d0aeefc9d1ced8105d2d4ed07d5dcb1fd43abb5d4616c4f9ef96e08f",
+    "paint-roller/LICENSE": "c1432111d0aeefc9d1ced8105d2d4ed07d5dcb1fd43abb5d4616c4f9ef96e08f",
+    "paint-roller/main.py": "b791b040b71143c8331be7f2440a1b77bd9d7fc32392b27b71d3fea4e6dbcbb3",
+    "paint-roller/project.json": "5d4f64ceb2a4d78a07f26abfd98789cc3d1b92c5fe2194eb8d7f2d94b0ac5687",
+    "rectangular-sheet-stock/LICENSE": "f6106b38636bf4a44ce993bc990bf6f28dd7f1968ab9f14be321aa9b45d753bc",
+    "rectangular-sheet-stock/project.json": "e3a1ddd0f123981ceb3fda124187dc8c0565398af8b26e8f324d0d4f0f834847",
+    "rectangular-sheet-stock/stock.graph.json": "fd85e5cb13131ce0e95c22b51021401eb65571261b9fb5add0690e04743055fe"
+  },
+  "samples": {
+    "sheet": {
+      "slug": "rectangular-sheet-stock",
+      "mode": "blank",
+      "params": {
+        "width": 1219.2,
+        "length": 2438.4,
+        "thickness": 12.7
+      },
+      "file": "sheet.glb",
+      "sha256": "67518513eaccf5cf05740fdbca7b2f02ed7db17b81baa77fd0aeff8545076062",
+      "bytes": 1248,
+      "triangles": 12,
+      "boundsMm": [
+        -609.59997559,
+        -1219.19995117,
+        -6.3499999,
+        609.59997559,
+        1219.19995117,
+        6.3499999
+      ]
+    },
+    "panel": {
+      "slug": "rectangular-sheet-stock",
+      "mode": "blank",
+      "params": {
+        "width": 609.6,
+        "length": 304.8,
+        "thickness": 15.875
+      },
+      "file": "panel.glb",
+      "sha256": "13642652b1788ebc91b3ecef97742825c54ef6dc052201c553b8364a37a8d52a",
+      "bytes": 1232,
+      "triangles": 12,
+      "boundsMm": [
+        -304.79998779,
+        -152.3999939,
+        -7.9375,
+        304.79998779,
+        152.3999939,
+        7.9375
+      ]
+    },
+    "roller": {
+      "slug": "paint-roller",
+      "mode": "roller",
+      "params": {
+        "sleeve_width": 240,
+        "sleeve_diameter": 48,
+        "grip_length": 112
+      },
+      "file": "roller.glb",
+      "sha256": "110a02a0a3328fd2d28a01a4dbf053ab23a31fbbcdb19e48c3dcaebe20756e30",
+      "bytes": 54544,
+      "triangles": 17370,
+      "boundsMm": [
+        -122,
+        -213.99806207,
+        -23.99157689,
+        139,
+        23.99806207,
+        23.99157689
+      ]
+    }
+  }
+}

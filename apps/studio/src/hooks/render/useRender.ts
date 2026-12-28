@@ -61,6 +61,8 @@ interface UseRenderOptions {
   project?: string
   exportFormat?: string
   renderRevision?: string
+  /** No automatic work or previous results while waiting for Generate. */
+  manualOnly?: boolean
 }
 
 /** How a render was asked for. */
@@ -127,7 +129,7 @@ interface UseRenderResult {
 /**
  * Hook encapsulating render orchestration: generate, cancel, confirm dialog, cache.
  */
-export function useRender({ mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision }: UseRenderOptions): UseRenderResult {
+export function useRender({ mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, manualOnly = false }: UseRenderOptions): UseRenderResult {
   const [parts, setParts] = useState<RenderPart[]>([])
   const [logs, setLogs] = useState(t("log.ready"))
   const [loading, setLoading] = useState(false)
@@ -164,6 +166,13 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
 
   /** The settings selected now. A render's own are the ones it started with. */
   const selectedKey = getCacheKey(mode, params)
+  // A temporary selection never queues a replacement. Retire its old parts
+  // synchronously so they cannot be downloaded under the new dimensions.
+  const [manualKey, setManualKey] = useState(selectedKey)
+  if (manualOnly && manualKey !== selectedKey) {
+    setManualKey(selectedKey)
+    if (parts.length) setParts([])
+  }
   const selectedRef = useRef({ mode, key: selectedKey })
 
   // An IndexedDB lookup can outlive its settings, or finish after a forced
@@ -182,6 +191,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
 
   const handleGenerate = useCallback(async (forceRender: boolean = false, overridePayload: Record<string, unknown> | null = null, { automatic = false, confirmed = false, join = false }: GenerateOptions = {}): Promise<GenerateOutcome | undefined> => {
     const payload = overridePayload || { ...params, mode }
+    if (manualOnly && automatic) return
     const cacheKey = getCacheKey(mode, params)
 
     // Already on its way: the visitor pressed Generate while the automatic
@@ -365,7 +375,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
       // stopped earlier: a free tier's daily render is spent either way.
       const selected = selectedRef.current
       const belongsOnStage = selected.key === cacheKey
-        || (selected.mode === mode && !partsCacheRef.current[selected.key])
+        || (!manualOnly && selected.mode === mode && !partsCacheRef.current[selected.key])
       if (belongsOnStage) setParts(result as unknown as RenderPart[])
       setProgress(100)
       setLogs(prev => prev + `\n${t("log.gen_stl")}`)
@@ -435,7 +445,7 @@ export function useRender({ mode, params, manifest, t, getCacheKey, project, exp
       }
     }
     return outcome
-  }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, triggerUpgradePrompt, tier, limits, limitsState])
+  }, [mode, params, manifest, t, getCacheKey, project, exportFormat, renderRevision, manualOnly, triggerUpgradePrompt, tier, limits, limitsState])
 
   const handleCancelGenerate = useCallback(async () => {
     lookupRef.current = null

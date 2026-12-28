@@ -1,4 +1,11 @@
 {
+  "sample.preview": "Illustration of this selection",
+  "sample.sources": "Sources and licence",
+  "sample.title": "Temporary example",
+  "sample.instructions": "Changes here won’t affect your draft.",
+  "sample.open_project": "Open project",
+  "sample.invalid": "This example couldn’t open",
+  "sample.unavailable": "The design or its dimensions are unavailable. Your draft is unchanged.",
   "btn.gen": "Generate",
   "btn.force_gen": "Force Regenerate",
   "btn.proc": "Processing...",

@@ -23,6 +23,7 @@ interface HashNavigationOptions {
   modes: ModeConfig[]
   projectSlug: string
   onHashChange?: (parsed: ParsedHash) => void
+  temporary?: boolean
   defaultModeId?: string | null
   defaultPresetId?: string | null
 }
@@ -144,6 +145,7 @@ export function useHashNavigation({
   modes,
   projectSlug,
   onHashChange,
+  temporary = false,
   defaultModeId,
   defaultPresetId
 }: HashNavigationOptions): HashNavigationResult {
@@ -159,7 +161,7 @@ export function useHashNavigation({
 
   // Set initial path if missing or invalid, BUT ONLY if we are in studio view.
   useEffect(() => {
-    if (currentView !== 'studio') return
+    if (temporary || currentView !== 'studio') return
     if (!modes || modes.length === 0) return
     const parsed = parseHash(location.pathname, presets, modes, defaultModeId, defaultPresetId)
     const presetId = parsed.preset?.id || presets[0]?.id
@@ -202,8 +204,8 @@ export function useHashNavigation({
       return
     }
     setCurrentView('studio')
-    followPath(location.pathname)
-  }, [location.pathname, presets, modes])
+    if (!temporary) followPath(location.pathname)
+  }, [location.pathname, presets, modes, temporary])
 
   return { currentView, isDemo }
 }

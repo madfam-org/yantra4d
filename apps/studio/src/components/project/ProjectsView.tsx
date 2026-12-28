@@ -274,7 +274,7 @@ function ProjectCard({ project, displayName, description, t }: ProjectCardProps)
 
   return (
     <Link
-      to={`/project/${project.slug}`}
+      to={project.slug === 'nesting-vessel' ? '/projects?set=nesting-vessel' : `/project/${project.slug}`}
       className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Card className="flex h-full flex-col overflow-hidden transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:shadow-md">

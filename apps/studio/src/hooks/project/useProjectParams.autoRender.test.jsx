@@ -8,6 +8,7 @@ import { renderHook, act } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({
   isAuthEnabled: true,
+  preview: vi.fn(),
   isAuthenticated: false,
   manifest: null,
   replies: {},
@@ -28,7 +29,7 @@ vi.mock('../../contexts/system/LanguageProvider', () => ({
   useLanguage: () => ({ t: mocks.t }),
 }))
 vi.mock('../system/useHashNavigation', () => ({
-  useHashNavigation: () => ({ currentView: 'studio', isDemo: false }),
+  useHashNavigation: () => ({ currentView: mocks.currentView, isDemo: false }),
   parseHash: () => ({}),
   buildHash: () => '#',
 }))
@@ -42,7 +43,10 @@ vi.mock('../render/useImageExport', () => ({
 }))
 vi.mock('../editor/useKeyboardShortcuts', () => ({ useKeyboardShortcuts: vi.fn() }))
 vi.mock('../render/useParameterPreviewCache', () => ({
-  useParameterPreviewCache: () => ({ cachedVariants: new Map(), preRenderStatus: 'idle' }),
+  useParameterPreviewCache: options => {
+    mocks.preview(options)
+    return { cachedVariants: new Map(), preRenderStatus: 'idle' }
+  },
 }))
 vi.mock('../system/useUpgradePrompt', () => ({
   useUpgradePrompt: () => ({ triggerUpgradePrompt: mocks.triggerUpgradePrompt }),
@@ -112,6 +116,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
   localStorage.clear()
+  mocks.currentView = 'studio'
   mocks.isAuthEnabled = true
   mocks.isAuthenticated = false
   mocks.t = (key, params) => (params ? `${key} ${Object.values(params).join(' ')}` : key)
@@ -124,6 +129,34 @@ beforeEach(() => {
 })
 
 afterEach(() => { vi.useRealTimers() })
+
+it.each(['projects', 'onboard'])('does not auto-render the fallback project in %s', async view => {
+  mocks.currentView = view
+  const { rerender } = open(openscad)
+  await settle(() => { me.resolve(ok({ tier: 'pro', limits: PRO })); tiers.resolve(ok(TIERS)) })
+  await advance(4000)
+  expect(renderParts).not.toHaveBeenCalled()
+
+  mocks.currentView = 'studio'
+  rerender()
+  await advance(4000)
+  expect(renderParts).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  ['studio', null, true],
+  ['projects', null, false],
+  ['onboard', null, false],
+  ['studio', { size: 25 }, false],
+])('limits background previews to an active editor (%s, sample %j)', async (view, sample, enabled) => {
+  mocks.currentView = view
+  open(openscad, sample)
+  const limits = { ...PRO, backend_renders_per_hour: -1 }
+  await settle(() => { me.resolve(ok({ tier: 'pro', limits })); tiers.resolve(ok({ ...TIERS, pro: limits })) })
+  await advance(4000)
+  expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ backgroundRenders: enabled }))
+  if (!enabled) expect(renderParts).not.toHaveBeenCalled()
+})
 
 describe('opening a project whose engine the tier meters', () => {
   it('waits for limits that answer after the debounce, then leaves the render to Generate', async () => {

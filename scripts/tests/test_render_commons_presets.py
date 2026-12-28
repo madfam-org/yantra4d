@@ -253,3 +253,81 @@ def test_malformed_json_types_are_integrity_errors(tmp_path, malformed):
     (tmp_path / "manifest.json").write_text(json.dumps(malformed))
     with pytest.raises(archive.ArchiveError, match="malformed"):
         archive.check_archive(tmp_path)
+
+
+def test_id_only_preset_and_curated_graph_twin_use_the_script(frozen):
+    root, _, manifest = frozen
+    mode = manifest["modes"][0]
+    mode["graph_file"] = "widget.graph.json"
+    for preset in manifest["presets"]:
+        preset["id"] = preset.pop("slug")
+    (root / "widget/project.json").write_text(json.dumps(manifest))
+    (root / "widget/widget.graph.json").write_text("{}")
+    _git(root, "add", ".")
+    _git(root, "commit", "-qm", "curated graph twin")
+    items, _ = archive.preset_items(root, "widget", {"small"})
+    assert items[0]["source_file"] == "main.py"
+    assert items[0]["key"] == "solid/widget/small"
+    assert archive.projection_files(root, items[0]) == [
+        ("front", "widget/docs/projections/small-front.svg")]
+    (root / "widget/project.meta.json").write_text('{"source":{"type":"fork"}}')
+    with pytest.raises(archive.ArchiveError, match="trusted public"):
+        archive.preset_items(root, "widget")
+
+
+def test_conflicting_ids_and_primary_graph_still_fail(frozen):
+    root, _, manifest = frozen
+    path = root / "widget/project.json"
+    manifest["presets"].append({"id": "small"})
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(archive.ArchiveError, match="duplicate"):
+        archive.preset_items(root, "widget")
+    manifest["presets"].pop()
+    manifest["modes"][0]["scad_file"] = "widget.graph.json"
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(archive.ArchiveError, match="native CadQuery"):
+        archive.preset_items(root, "widget")
+
+
+def test_warm_worker_fallback_is_only_for_declined_jobs(tmp_path):
+    submissions, calls = [], []
+    script, stl = tmp_path / "main.py", tmp_path / "result.stl"
+    runner = SimpleNamespace(run_cadquery_part=lambda *args, **kw: (calls.append(args) is None, "spawn"))
+    decisions = iter([(False, "rejected"), (True, "missing"), None, (True, "done")])
+
+    def submit(*args, **kwargs):
+        submissions.append((args, kwargs))
+        return next(decisions)
+
+    pool = SimpleNamespace(submit=submit)
+    params = {"height": 2}
+    args = runner, pool, tmp_path, script, stl, params, "top", 43
+    assert archive._part(*args) == (False, "rejected")
+    assert not archive._part(*args)[0]
+    assert not calls
+    assert archive._part(*args) == (True, "spawn")
+    stl.write_bytes(b"fixture")
+    assert archive._part(*args) == (True, "done")
+    assert len(calls) == 1
+    positional, kwargs = submissions[0]
+    assert json.loads(positional[2]) == {"height": 2, "target_part": "top"}
+    assert params == {"height": 2}
+    assert kwargs["timeout"] == 43
+    assert kwargs["env"]["YANTRA4D_CURATED_ROOTS"] == str(tmp_path)
+
+
+def test_pool_is_scoped_to_one_archive_even_on_export_error(frozen, runtime, monkeypatch, tmp_path):
+    root, pin, _ = frozen
+    shutdown = []
+    pool = SimpleNamespace(shutdown=lambda: shutdown.append(True))
+    monkeypatch.setattr(archive, "_pool", lambda: pool)
+    monkeypatch.setattr(archive, "runtime_identity", lambda **kwargs: runtime)
+
+    def crash(*args):
+        assert args[-1] is pool
+        raise RuntimeError("renderer stopped")
+
+    monkeypatch.setattr(archive, "render_entry", crash)
+    with pytest.raises(RuntimeError, match="renderer stopped"):
+        archive.build_archive(root, pin, ["widget"], tmp_path / "out", {"small"}, reuse_worker=True)
+    assert shutdown == [True]

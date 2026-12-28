@@ -80,6 +80,10 @@ The Commons is a demand-grounded catalog of **Bounded 4D Hyperobjects**, authore
 self-contained cartridge (`main.py` + `project.json` + docs); the flagship interfaces
 are also published as independent `madfam-org` git submodules.
 
+For a printable example, open the [nesting set](docs/reference/nesting-set.md)
+in Studio. Inspect the halves and joint clearance, then try the
+[folding case and clue cards](docs/reference/fold-flat-case.md).
+
 Counts below are generated from the manifests, not maintained by hand — see
 [`docs/commons-catalog.json`](docs/commons-catalog.json):
 
@@ -87,12 +91,12 @@ Counts below are generated from the manifests, not maintained by hand — see
 
 | | |
 | :-- | --: |
-| Cartridges | 691 |
+| Cartridges | 693 |
 | With declared CDG interfaces | 602 |
-| Carrying an explicit license | 691 |
+| Carrying an explicit license | 693 |
 | Dual-engine (CadQuery B-Rep + OpenSCAD CSG) | 20 |
 | Distinct external standards referenced | 491 |
-| Licensed CERN-OHL-W-2.0 | 691 of 691 |
+| Licensed CERN-OHL-W-2.0 | 693 of 693 |
 
 <!-- END COMMONS_COUNTS -->
 

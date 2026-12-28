@@ -2,13 +2,13 @@
   "schema_version": "commons_catalog_v1",
   "upstream": "https://github.com/madfam-org/yantra4d",
   "counts": {
-    "cartridges": 691,
+    "cartridges": 693,
     "with_cdg_interfaces": 602,
-    "with_commons_license": 691,
+    "with_commons_license": 693,
     "dual_engine": 20
   },
   "domains": {
-    "household": 209,
+    "household": 211,
     "industrial": 194,
     "commercial": 78,
     "wearable": 72,
@@ -38613,6 +38613,89 @@
       }
     },
     {
+      "slug": "fold-flat-panel",
+      "name": "Fold-flat case panels",
+      "domain": "household",
+      "engines": [
+        "cadquery"
+      ],
+      "dual_engine": false,
+      "modes": 1,
+      "mode_ids": [
+        "leaf"
+      ],
+      "parts": 1,
+      "parameters": 5,
+      "parameter_ids": [
+        "detail",
+        "width",
+        "length",
+        "thickness",
+        "ordinal"
+      ],
+      "parameter_contracts": {
+        "detail": {
+          "type": "select",
+          "options": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ]
+        },
+        "width": {
+          "type": "slider",
+          "min": 14,
+          "max": 240,
+          "step": 0.1
+        },
+        "length": {
+          "type": "slider",
+          "min": 8,
+          "max": 240,
+          "step": 0.1
+        },
+        "thickness": {
+          "type": "slider",
+          "min": 0.6,
+          "max": 1.6,
+          "step": 0.2
+        },
+        "ordinal": {
+          "type": "slider",
+          "min": 1,
+          "max": 5,
+          "step": 1
+        }
+      },
+      "export_formats": [
+        "stl",
+        "step"
+      ],
+      "commons_license": "CERN-OHL-W-2.0",
+      "societal_benefit": {
+        "en": "Trial one corner before making a reusable case.",
+        "es": "Prueba una esquina antes de fabricar un estuche reutilizable.",
+        "fr": "Testez un coin avant de fabriquer un coffret réutilisable.",
+        "pt": "Teste um canto antes de produzir uma caixa reutilizável."
+      },
+      "material_awareness": null,
+      "cdg_interfaces": [],
+      "standards": [],
+      "source": {
+        "repo": "https://github.com/madfam-org/solid-hyperobjects",
+        "manifest": "fold-flat-panel/project.json",
+        "has_cadquery": true,
+        "has_openscad": false
+      },
+      "clone": {
+        "kind": "sparse",
+        "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set fold-flat-panel"
+      }
+    },
+    {
       "slug": "folding-board",
       "name": "Folding Board",
       "domain": "wearable",
@@ -72646,6 +72729,67 @@
       "clone": {
         "kind": "sparse",
         "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set nema-damper"
+      }
+    },
+    {
+      "slug": "nesting-vessel",
+      "name": "Matryoshka nesting vessel",
+      "domain": "household",
+      "engines": [
+        "cadquery"
+      ],
+      "dual_engine": false,
+      "modes": 1,
+      "mode_ids": [
+        "pair"
+      ],
+      "parts": 2,
+      "parameters": 3,
+      "parameter_ids": [
+        "diameter",
+        "clearance",
+        "coupon"
+      ],
+      "parameter_contracts": {
+        "diameter": {
+          "type": "slider",
+          "min": 32,
+          "max": 96,
+          "step": 1
+        },
+        "clearance": {
+          "type": "slider",
+          "min": 0.15,
+          "max": 0.5,
+          "step": 0.05
+        },
+        "coupon": {
+          "type": "checkbox"
+        }
+      },
+      "export_formats": [
+        "stl",
+        "step"
+      ],
+      "commons_license": "CERN-OHL-W-2.0",
+      "societal_benefit": {
+        "en": "Check one fit with low-material rings before making reusable vessels.",
+        "es": "Comprueba el ajuste con aros de poco material antes de fabricar recipientes reutilizables.",
+        "fr": "Testez le jeu avec des bagues économes en matière avant de fabriquer les récipients réutilisables.",
+        "pt": "Teste o encaixe com anéis de baixo consumo de material antes de fabricar recipientes reutilizáveis."
+      },
+      "material_awareness": null,
+      "cdg_interfaces": [],
+      "standards": [],
+      "source": {
+        "repo": "https://github.com/madfam-org/solid-hyperobjects",
+        "manifest": "nesting-vessel/project.json",
+        "has_cadquery": true,
+        "has_openscad": false
+      },
+      "clone": {
+        "kind": "sparse",
+        "command": "git clone --filter=blob:none --sparse https://github.com/madfam-org/solid-hyperobjects && cd solid-hyperobjects && git sparse-checkout set nesting-vessel"
       }
     },
     {

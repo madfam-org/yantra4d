@@ -1,0 +1,139 @@
+ROOM FOR ONE MORE   /   DONDE CABE UNO
+Flat case + four cards + five clues   /   Estuche, cuatro tarjetas y cinco pistas
+A1, 256 × 256 mm. Geometry only. Rev 1.   •   Escala 100 %. Unidades en mm.
+
+EN    Print 01 and 02 first. Continue with 03–17 and either 18 (Spanish)
+      or 19 (English). You need only one language. plates.csv lists parts
+      and quantities. Open one 3MF at a time in the A1 profile. Do not
+      also print the individual STLs. Those are for identifying or replacing
+      parts. Locations reserve 8 mm per edge and 4 mm between rectangles.
+      Confirm keep-out zones, adhesion aids, purge space and every layer
+      in your slicer. No toolpath, printer connection or settings are included.
+      Rotate or move individual parts if needed. Never resize mating parts.
+
+      Use opaque dark PLA for ink, ivory PLA for the decks and ochre PLA
+      for the gold details. Feed the flexible connectors and slings on a
+      separate TPU run from the external holder. Keep flexible stock out
+      of the AMS lite. Try a 0.20 mm layer, including the first layer. Check
+      that the 0.4 mm web has two layers and that every tiny raised dot is
+      present. The letters start at 0.60 mm. For contrast, switch from dark
+      to gold above layer three, or colour the raised surfaces by hand.
+      The files contain geometry only. Assign the filaments in the slicer.
+      Each plate uses one colour except optional two-colour finishes.
+      Lid faces, reveal cards and clues leave one 60 × 60 mm square free
+      for a possible prime tower. The square is empty space. Check the
+      actual tower, brim and exclusions in your slicer before printing.
+      Keep the case supported underneath whenever it is loaded.
+
+01    T1 × 2, T2 square, T3 hinge. Trial before making the full case.
+      Clean faces down, align the 28 mm edges with 1.2 mm of air between
+      them. If T2 measures 1.2 mm thick, use it on edge as a spacer.
+      Apply removable tape on the outside. Take the spacer out.
+      Face the recessed channel of T3 towards the panels. Test the bond.
+      Mark the first land 5.4 to 11.4 mm in from the floor edge. Dry-fit
+      first. Centre the short strip, leaving 3 mm clear at each end.
+      Fix just that land. Keep the middle 6 mm free of adhesive.
+      Lift the rigid leaf slowly. Round the web into the inner corner.
+      Seat the edge on the floor. Check 90° with T2 beside the hinge,
+      then secure the other land about 4.2 to 10.2 mm above the floor.
+      Respect the adhesive maker's cure time.
+      Remove the temporary tape. Stop for peeling, pinching, whitening or
+      loss of square. Flex the bridge only. Never crease a rigid plate.
+
+02    B base and L lid, both open side up. Join the two 1s edge to edge.
+      The 8 and two 9s line the base floor. Centre B8 over the join.
+      Fit L9 along the lid join inside. Bond each pair of long 2s to
+      a centred 7 on the inside. Leave 8 mm free top and bottom.
+      Tape a 1.2 mm flat gap. Position the 4s at the long edges, the
+      5s at the short edges. Repeat the trial fold, long walls first.
+      The two 3s fit between the long walls. Check equal diagonals and add
+      the four 6s vertically inside the corners. Before bonding, check the
+      inside diagonals at the rim. The base should read about 367.7 mm,
+      the lid 376.9 mm. Recheck both ways. Once cured, turn over the
+      lid and centre the pierced L8 over the outside join. The backing
+      shows through the five windows. Test a straight lift without force.
+      Inside base 340 × 140 × 92. Inside lid 347 × 147 × 32 before hinges.
+      Let the rolled inside webs rest lightly on the rim. The preview allows
+      1.4 mm between rim and roof. Check all four corners with the real stock.
+      This version has its own dimensions. Do not use cardboard cut sizes.
+
+03    Work from the inner left wall, front edge towards you. Centre all
+      shelves front to back. Mark the four R1–R4 rails 44, 100, 168 and
+      248 mm from the left. Stand them on the liner with R5 joints and
+      keep their top edges at 89.2, 87.8, 86.4 and 85 above the original
+      floor. Fit R6 on each short wall up to the 85 mark. Laminate R7
+      flush with the top of the right R6, inside. Protect the landing edges.
+      Keep the slide path clear of any adhesive squeeze-out.
+
+04    Match D and F numbers. Attach two F feet to the underside of each
+      of D1–D4 with F5. The feet are parallel to the long edges, 11 mm
+      in from either side. Fold down to 90°. Keep F5 on the outside of
+      each foot, against the underside of the deck. D5 sits on the liner.
+      Shelf centres from the inner left wall are 22, 72, 134, 208, 294.
+      Top heights above the original floor are 49.6, 37.6, 25.6, 13.6, 1.6.
+      Fit two E stops edge up on each deck with their inner faces 54,
+      72, 90, 108 or 126 apart. Centre one S sling across each waist.
+      Tuck the tails below the cards. Check each doll can lift out easily.
+
+05    Join both C2 leaves into one 295 × 138 card with C6 centred above
+      the seam. Back the joint with a matching dark finish if light shows.
+      Keep C3, C4 and C5 whole. Bond C7 on top at the right edge of
+      each of those three. Put the matching P pull on top near the front.
+      Its centre sits 2 mm right of the left edge and 42 mm forward of
+      the centreline. Leave the 12 mm pierced overhang free. Dry-fit the
+      whole stack before bonding. Use opaque stock and check against light.
+
+06    Put one cue and one bead into each figure. Add the cord and clasp
+      to the largest only after checking the packet. Lay the figures face
+      up, crowns away, smallest at left. Cover in reverse order, C5 to C2.
+      Align all right edges 1 mm inside the right wall. Check each pull
+      hides under the previous card. Lift the lid to reveal only the mouse.
+      Open each doll before lifting the next card. Save nesting for last.
+      Keep small parts contained. Adult exchange.
+
+ES    Imprime 01 y 02 de prueba, luego 03–17 y solo 18 (español) o 19
+      (inglés). Abre cada 3MF por separado en el perfil A1 a escala 100 %.
+      Los STL son repuestos. Revisa los márgenes, la primera capa, los
+      puntos en relieve y los colores en el laminador. Usa PLA negro,
+      marfil y ocre en placas distintas. Imprime el TPU por separado desde
+      el portabobinas externo, fuera del AMS lite. Con capas de 0,20 mm
+      comprueba dos capas en la bisagra. Cambia a ocre después de la
+      tercera para las letras, o píntalas a mano. Las caras de la tapa,
+      las tarjetas y las pistas reservan 60 × 60 mm para una posible torre.
+      Comprueba las dimensiones reales y los márgenes en el laminador.
+
+      Ensaya con T1, T2 y T3. Cara vista abajo. Deja 1,2 mm entre los
+      cantos de 28 mm. Si T2 mide 1,2 mm de espesor, úsala de canto como
+      separador. Sujeta por fuera con cinta provisional y retira T2.
+      Centra T3 con el canal hacia las placas y deja 3 mm en cada extremo.
+      Marca la primera ala entre 5,4 y 11,4 mm del borde de la base. Pega
+      solo esa ala. Deja libres los 6 mm centrales. Levanta la pared,
+      redondea la unión y comprueba los 90° con T2. La segunda ala queda
+      entre 4,2 y 10,2 mm por encima de la base. Ajusta antes de pegar. No
+      dobles las placas rígidas. Respeta el curado. Detente si se despega.
+
+      Une las mitades B1 y L1. Refuerza por dentro con B8 y B9, y L9
+      en la tapa. Une las paredes largas con las piezas 7. Levanta primero
+      las largas con las bisagras 4 y luego los extremos con las 5.
+      Comprueba las diagonales interiores antes de fijar las cuatro
+      esquinas 6. Calcula 367,7 mm en la base y 376,9 mm en la tapa.
+      Centra el lomo dorado L8 por fuera. Presenta la tapa sin forzarla.
+
+      Desde el interior izquierdo marca 44, 100, 168 y 248 para R1–R4.
+      Sujeta con R5. Pega los dos R6 hasta la cota 85 y remata el derecho
+      con R7. Abate los pies F a 11 mm de los bordes
+      largos de D1–D4. Pega las uniones F5 por fuera de cada pie.
+      D5 descansa en el fondo. Centra los topes E y las cintas S. Usa la
+      guía interactiva para revisar las cotas de cada hueco.
+
+      Une las dos mitades C2 con C6. Pega C7 al borde derecho de C3–C5.
+      Fija cada tirador por su mitad maciza y deja volar el extremo calado.
+      Guarda una pista y una cuenta en cada figura. Coloca el ratón a la
+      izquierda y el elefante a la derecha. Cubre de C5 a C2 dejando 1 mm
+      a la derecha. Al levantar la tapa solo debe verse el ratón. Sostén
+      siempre el estuche cargado por debajo. Regalo para adultos.
+
+References / Referencias
+https://cdn1.bambulab.com/documentation/quick-start-b5f1a684f77/A1%20Combo%20Quick%20Start_V0%28EN%29.pdf#page=30
+https://cdn1.bambulab.com/documentation/quick-start-a75adcb1d5d5e/Quick%20Start%20Guide%20for%20A1%20Combo.pdf#page=25
+https://github.com/3MFConsortium/spec_core

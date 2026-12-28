@@ -8,8 +8,10 @@ are unsigned; entry_digest is a cache identity, not a cryptographic signature or
 
 It evaluates trusted public CadQuery modes through the existing sandboxed
 `cq_runner.py`, produces a GLB and WebP for every selected preset, and copies any
-matching committed source SVG projections. Other engines explicitly fail in this
-first producer. Run in the existing native geometry environment with CadQuery,
+matching committed source SVG projections. For a curated script with a graph twin, the worker's
+source resolver selects the script. A graph as primary source remains unsupported.
+Preset selection and projection lookup both use `slug`, falling back to `id` when
+no slug is declared. Duplicate keys are rejected before filtering. Run in the existing native geometry environment with CadQuery,
 commons-sandbox, trimesh, numpy, Pillow and matplotlib installed.
 
 ```sh
@@ -39,6 +41,12 @@ the manifest's first mode; `--mode` explicitly overrides it. Every declared mode
 part must produce a nonempty mesh. A missing/failed part fails that preset rather
 than silently publishing incomplete geometry. No arbitrary caller overrides or
 multiple parameter instances under one preset key are introduced here.
+
+For groups of small parts, pass `--reuse-worker` to load CadQuery once in the
+standard worker pool. Jobs run serially in one source snapshot. The archive
+fingerprint records the worker policy. A declined submission uses the normal
+one-shot sandbox. A failed render remains a failure. The pool shuts down
+before the temporary source directory is removed, including on exceptions.
 
 ## Identity and parameters
 
@@ -157,3 +165,6 @@ Tests cover full-pin mismatch, dirty source, typed preset parameters, mode/part
 coverage, missing/stale artifacts, source/runtime/parameter changes, and a real GLB
 round-trip proving 100 mm→0.1 m, Z→Y and part-name preservation. Native smoke renders
 remain separate evidence from the synthetic-producer orchestration tests.
+
+For a Studio consumer of the original model, plate image and paint elevation,
+see the [nesting-set workflow](nesting-set.md).

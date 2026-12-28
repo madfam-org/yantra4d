@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "generated": "2026-12-27T10:38:40Z",
+  "generated": "2026-12-27T12:30:49Z",
   "generator": "scripts/dev/optimize-commons-models.mjs",
   "source": {
     "kind": "render-api",
-    "commons_pin": "e1b34543f1c9f5fadfb4d8d7af70cf1d95805147"
+    "commons_pin": "b017504beaa44cd089d54930943dcdf71d70aad3"
   },
   "budgets": {
     "lod1Bytes": 12288,
@@ -2634,6 +2634,15 @@
         "file": "fluted-spacer-bead.lod1.glb",
         "bytes": 4256,
         "triangles": 816
+      }
+    },
+    {
+      "slug": "fold-flat-panel",
+      "size": 1324,
+      "lod1": {
+        "file": "fold-flat-panel.lod1.glb",
+        "bytes": 1324,
+        "triangles": 12
       }
     },
     {
@@ -5810,6 +5819,20 @@
         "file": "nema-damper.lod1.glb",
         "bytes": 7968,
         "triangles": 1896
+      }
+    },
+    {
+      "slug": "nesting-vessel",
+      "size": 10820,
+      "lod1": {
+        "file": "nesting-vessel.lod1.glb",
+        "bytes": 10820,
+        "triangles": 2500
+      },
+      "lod0": {
+        "file": "nesting-vessel.lod0.glb",
+        "bytes": 56580,
+        "triangles": 16294
       }
     },
     {

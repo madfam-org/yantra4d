@@ -43,6 +43,14 @@
        sections nobody had scrolled to yet. `auto` intrinsic size remembers the
        real height once rendered, so no layout jump on the way back up. */
     .cv-auto { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+    /* In a short two-column stage, leave room for the fixed header when
+       centering the mesh or scrolling a keyboard target into view. */
+    @screen short-stage {
+        .stage-scroll-target {
+            /* The header has a 1px border. Keep 4px clear for the focus ring on both edges. */
+            scroll-margin-block: calc(4rem + 5px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-bottom, 0px));
+        }
+    }
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
     .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
     .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }

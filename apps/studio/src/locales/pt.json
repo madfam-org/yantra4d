@@ -1,4 +1,11 @@
 {
+  "sample.preview": "Ilustração desta seleção",
+  "sample.sources": "Fontes e licença",
+  "sample.title": "Exemplo temporário",
+  "sample.instructions": "Estas alterações não afetam seu rascunho.",
+  "sample.open_project": "Abrir projeto",
+  "sample.invalid": "Não foi possível abrir o exemplo",
+  "sample.unavailable": "O modelo ou suas medidas não estão disponíveis. Seu rascunho permanece intacto.",
   "btn.gen": "Gerar",
   "btn.force_gen": "Forçar Regeneração",
   "btn.proc": "Processando...",

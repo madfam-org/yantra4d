@@ -260,7 +260,9 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
   const showAssemblyGuide = guideAppliesTo(steps, currentModeParts as string[])
 
   return (
-    <Tabs defaultValue="config" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden relative">
+    // In a short landscape drawer a fixed action dock would consume the
+    // controls' scroll area. Let the tabs, fields and dock scroll together.
+    <Tabs defaultValue="config" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden relative phone-landscape:[@media(max-height:480px)]:overflow-y-auto phone-landscape:[@media(max-height:480px)]:scroll-py-1">
       <div className="px-4 pt-1 lg:pt-4 pb-2 bg-background/95 backdrop-blur z-20">
         {/* On desktop the collapse button sits at the end of this row. */}
         <TabsList className="grid w-full lg:w-[calc(100%-2.25rem)] grid-cols-4 h-auto min-h-[52px] bg-muted/60">
@@ -284,7 +286,7 @@ function SidebarContent({ compareMode, onToggleCompare }: SidebarContentProps) {
         <ModeTabs className="hidden lg:block" />
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-thin px-4 pb-6 min-h-0">
+      <div className="flex-1 overflow-y-auto scrollbar-thin px-4 pb-6 min-h-0 phone-landscape:[@media(max-height:480px)]:flex-none phone-landscape:[@media(max-height:480px)]:overflow-visible">
         <TabsContent value="config" className="m-0 space-y-5 animate-in fade-in-50 duration-300">
           {worksWithSlug === 'fold-flat-panel' && (
             <Button asChild className="w-full min-h-11" variant="outline">
@@ -468,7 +470,7 @@ export default function StudioSidebar({ compareMode, onToggleCompare, variant, o
               </Button>
             </SheetTrigger>
             {/* The sheet's own 16 px close button lay under the tab bar and is English only: hidden, with a full-size one in a row of its own. */}
-            <SheetContent side="bottom" className="max-h-[90dvh] phone-landscape:max-h-[75dvh] p-0 flex flex-col gap-0 pb-safe [&>button]:hidden">
+            <SheetContent side="bottom" className="max-h-[90dvh] phone-landscape:max-h-[75dvh] phone-landscape:[@media(max-height:480px)]:max-h-[90dvh] p-0 flex flex-col gap-0 pb-safe [&>button]:hidden">
               <div className="relative flex shrink-0 items-center justify-between pl-4 pr-1 pt-2 phone-landscape:pt-0">
                 <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30" aria-hidden="true" />
                 <SheetTitle className="text-sm">{t('sidebar.controls')}</SheetTitle>

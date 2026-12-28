@@ -7,6 +7,7 @@ import { useManifest } from '../../contexts/project/ManifestProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useUndoRedo } from '../editor/useUndoRedo'
 import { useLocalStoragePersistence } from '../system/useLocalStoragePersistence'
+import { useSample } from './useSample'
 import { useShareableUrl, getSharedParams } from './useShareableUrl'
 import { useConstraints } from '../editor/useConstraints'
 import { useHashNavigation, parseHash, buildHash } from '../system/useHashNavigation'
@@ -141,21 +142,24 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   const defaultColors = getDefaultColors()
   const modes = manifest.modes
 
-  const isHardReload = manifest.project?.hard_reload === true
+  const sample = useSample()
+  const temporary = sample !== null
+  const skipDraft = temporary || manifest.project?.hard_reload === true
 
-  const storedModeId = !isHardReload ? safeParse<string | null>(`${projectSlug}-mode`, null) : null
-  const storedPresetId = !isHardReload ? safeParse<string | null>(`${projectSlug}-preset`, null) : null
+  const storedModeId = !skipDraft ? safeParse<string | null>(`${projectSlug}-mode`, null) : null
+  const storedPresetId = !skipDraft ? safeParse<string | null>(`${projectSlug}-preset`, null) : null
 
   const initialHash = parseHash(location.pathname, presets, modes, storedModeId, storedPresetId)
   const initialPresetValues = (initialHash.preset as Preset)?.values || {}
 
   const [mode, setModeState] = useState<string>(() => initialHash.mode?.id || (modes.length > 0 ? modes[0].id : ''))
 
-  const sharedParams = getSharedParams()
+  const sharedParams = temporary ? null : getSharedParams()
 
   const [params, setParams, { undo: undoParams, redo: redoParams, canUndo, canRedo }] = useUndoRedo(() => {
+    if (sample) return { ...sample }
     let stored: Record<string, unknown> = {}
-    if (!isHardReload && storedPresetId === (initialHash.preset as Preset)?.id) {
+    if (!skipDraft && storedPresetId === (initialHash.preset as Preset)?.id) {
        // Only apply localStorage parameter tweaks if we're loading the exact same preset
        // that was active when we saved them. Otherwise start fresh.
        stored = safeParse<Record<string, unknown>>(`${projectSlug}-params`, {})
@@ -171,12 +175,12 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   })
   const [colors, setColors] = useState<Record<string, string>>(() => ({
     ...defaultColors,
-    ...(isHardReload ? {} : safeParse<Record<string, string>>(`${projectSlug}-colors`, {}))
+    ...(skipDraft ? {} : safeParse<Record<string, string>>(`${projectSlug}-colors`, {}))
   }))
   // Only what the visitor chose is kept, so a cartridge that gains or changes a default
   // look later still shows it to people who have been here before.
   const [chosenLooks, setLooks] = useState<Record<string, MaterialLook>>(() =>
-    isHardReload ? {} : parseSavedLooks(safeParse<unknown>(`${projectSlug}-looks`, {})))
+    skipDraft ? {} : parseSavedLooks(safeParse<unknown>(`${projectSlug}-looks`, {})))
   const looks = useMemo(
     () => ({ ...defaultLooks(manifest.parts), ...chosenLooks }),
     [manifest.parts, chosenLooks],
@@ -232,7 +236,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   const { violations: constraintViolations, byParam: constraintsByParam, hasErrors: constraintErrors } = useConstraints(manifest.constraints, params)
 
   // Shareable URL
-  const { copyShareUrl } = useShareableUrl({ params, mode, projectSlug, defaultParams })
+  const { copyShareUrl } = useShareableUrl({ params, mode, projectSlug, defaultParams, sampleManifest: temporary ? manifest : undefined })
 
   // Parameters that belong to other modes go back to their defaults, so they do
   // not leak into the mode the page is switching to.
@@ -280,6 +284,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     modes,
     projectSlug,
     onHashChange: handleHashChange,
+    temporary,
     defaultModeId: storedModeId,
     defaultPresetId: storedPresetId
   })
@@ -348,15 +353,16 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
 
     // The path must name the new mode even when no preset has an `id` to put
     // after it: it is what a reload, Back and a copied address go by.
-    if (!repeated) navigate(buildHash(projectSlug, newMode, validPresetId || presets[0]?.id))
+    if (!temporary && !repeated) navigate(buildHash(projectSlug, newMode, validPresetId || presets[0]?.id))
   }
 
-  // Persistence
-  useLocalStoragePersistence(`${projectSlug}-params`, params)
-  useLocalStoragePersistence(`${projectSlug}-colors`, colors)
-  useLocalStoragePersistence(`${projectSlug}-looks`, chosenLooks)
-  useLocalStoragePersistence(`${projectSlug}-mode`, mode, { debounce: 0 })
-  useLocalStoragePersistence(`${projectSlug}-preset`, activePresetId, { debounce: 0 })
+  // The example has its own in-memory history and no project draft.
+  const enabled = !temporary
+  useLocalStoragePersistence(`${projectSlug}-params`, params, { enabled })
+  useLocalStoragePersistence(`${projectSlug}-colors`, colors, { enabled })
+  useLocalStoragePersistence(`${projectSlug}-looks`, chosenLooks, { enabled })
+  useLocalStoragePersistence(`${projectSlug}-mode`, mode, { debounce: 0, enabled })
+  useLocalStoragePersistence(`${projectSlug}-preset`, activePresetId, { debounce: 0, enabled })
 
   // The viewer consumes STL (or its GLB derivative). Changing a file
   // selector must not enqueue a second job or feed STEP bytes to the viewer.
@@ -392,7 +398,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     handleConfirmRender,
     handleCancelRender,
     automaticRenderHeld,
-  } = useRender({ mode, params, manifest: manifest as Parameters<typeof useRender>[0]['manifest'], t, getCacheKey, project: projectSlug, exportFormat: previewFormat, renderRevision })
+  } = useRender({ mode, params, manifest: manifest as Parameters<typeof useRender>[0]['manifest'], t, getCacheKey, project: projectSlug, exportFormat: previewFormat, renderRevision, manualOnly: temporary })
 
   // Auto-scroll console
   useEffect(() => {
@@ -448,13 +454,13 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
       setModeState(targetMode)
       setPrintEstimate(null)
     }
-    navigate(buildHash(projectSlug, targetMode, preset.id))
+    if (!temporary) navigate(buildHash(projectSlug, targetMode, preset.id))
   }
 
   // The provider also wraps the catalogue, set viewers and onboarding.
   // Never render the fallback project or charge a render there.
   useEffect(() => {
-    if (currentView !== 'studio') return
+    if (temporary || currentView !== 'studio') return
     if (!modes || modes.length === 0) return
     const visibilityParams = manifest.parameters.filter(
       (p: ParamDef) => p.group === 'visibility' && (parameterModes(p) || []).includes(mode)
@@ -482,7 +488,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     return () => clearTimeout(timer)
     // automaticRenderHeld: this timer's handleGenerate knows only the tier limits
     // of the render it was set in, so ask again once they are known.
-  }, [currentView, params, mode, getCacheKey, manifest, automaticRenderHeld]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentView, params, mode, getCacheKey, manifest, automaticRenderHeld, temporary]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wrapper that clears data when disabling overhang
   const handleSetOverhangEnabled = useCallback((val: boolean) => {
@@ -535,7 +541,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
   const { cachedVariants, preRenderStatus } = useParameterPreviewCache({
     manifest: manifest as Parameters<typeof useParameterPreviewCache>[0]['manifest'],
     mode, params, parts, loading, project: projectSlug,
-    backgroundRenders: backgroundRendersAllowed(tierLimits),
+    backgroundRenders: currentView === 'studio' && !temporary && backgroundRendersAllowed(tierLimits),
   })
 
   return {
@@ -577,7 +583,7 @@ export function useProjectParams({ viewerRef }: UseProjectParamsOptions) {
     exportFormat, setExportFormat,
     handleExportImage, handleExportAllViews,
     // Print estimate
-    printEstimate, setPrintEstimate,
+    printEstimate: temporary && !parts.length ? null : printEstimate, setPrintEstimate,
     // 3D Diff state
     headDiffMode, setHeadDiffMode,
     headParts, setHeadParts,

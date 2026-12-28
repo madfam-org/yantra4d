@@ -3,6 +3,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { useLanguage } from "../../contexts/system/LanguageProvider"
+import { useSample } from '../../hooks/project/useSample'
 import { useManifest } from "../../contexts/project/ManifestProvider"
 import { useUnitSystem } from "../../hooks/system/useUnitSystem"
 import { Tooltip } from "@/components/ui/tooltip"
@@ -266,7 +267,9 @@ export default function Controls({ params, setParams, mode, presets = [], onAppl
     // ordinary field for their type, including selects and checkboxes.
     const widgetFor = (p: ManifestParam) => parameterWidget(p, manifest.project.engine)
     const ordinary = parametersForMode.filter(p => !widgetFor(p))
-    const isMaterialAware = !!(manifest?.hyperobject as Record<string, unknown> | undefined)?.material_awareness
+    // Temporary links carry dimensions only. A material also changes geometry.
+    const sample = useSample()
+    const isMaterialAware = !sample && !!(manifest?.hyperobject as Record<string, unknown> | undefined)?.material_awareness
     const activeMaterialData = materials.find(m => m.material.slug === params.target_material)
     // The API drops a parameter the manifest does not declare, so on any other
     // project this slider would change nothing.

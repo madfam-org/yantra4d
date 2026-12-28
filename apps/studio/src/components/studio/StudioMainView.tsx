@@ -11,6 +11,7 @@ import GraphViewFrame from './GraphViewFrame'
 import { modeDeclaresGraph } from '../../services/domain/graphViewService'
 import type { ManifestParameterLike } from '../../lib/graph/graphExpressions'
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable"
+import { useSample } from '../../hooks/project/useSample'
 import { useProject } from '../../contexts/project/ProjectProvider'
 import { useLanguage } from '../../contexts/system/LanguageProvider'
 import { useUnitSystem } from '../../hooks/system/useUnitSystem'
@@ -56,6 +57,7 @@ function RenderStatusChip({ loading, progress, progressPhase, parts, besidePlayB
 }
 
 interface PrerenderedPreviewBadgeProps {
+  notice?: string
   commonsPin: string | null
   changed: boolean
   /** The viewer shows its play button, which sits on this row at the left edge. */
@@ -64,22 +66,33 @@ interface PrerenderedPreviewBadgeProps {
 }
 
 /**
- * Says what the stage shows while nothing has rendered: the defaults, prerendered.
+ * Labels an illustration or the catalogue default while no render is on the stage.
  *
  * It has a row of its own under the viewer's top controls. On their row it
  * covered the camera buttons, whose width depends on the project's own labels
  * and the language. On a phone it spans the stage, so there it also goes below
  * the play button.
  */
-function PrerenderedPreviewBadge({ commonsPin, changed, belowPlayButton, t }: PrerenderedPreviewBadgeProps) {
+function PrerenderedPreviewBadge({ notice, commonsPin, changed, belowPlayButton, t }: PrerenderedPreviewBadgeProps) {
   return (
     <div
       data-testid="prerendered-preview-badge"
       role="status"
-      className={`absolute ${belowPlayButton ? 'top-28' : 'top-14'} sm:top-16 left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-1rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none`}
+      className={notice
+        ? 'border-t border-border bg-card px-1 text-center text-xs'
+        : `absolute ${belowPlayButton ? 'top-28' : 'top-14'} sm:top-16 left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-1rem)] px-3 py-1.5 bg-card/95 border border-border rounded-lg text-xs text-center pointer-events-none`}
     >
-      <div className="font-medium">{t('preview.prerendered_label')}</div>
-      {commonsPin && (
+      {notice ? (
+        <a data-testid="sample-source" href={notice} download="Yantra4D-sources.md" rel="noreferrer" referrerPolicy="no-referrer"
+          className="mx-auto flex min-h-11 w-fit max-w-full flex-col justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2">
+          <span className="font-medium">{t('sample.preview')}</span>
+          <span>
+            <span className="underline underline-offset-2">{t('sample.sources')} ↓</span>
+            {commonsPin && <span className="ml-2 text-muted-foreground">{t('preview.prerendered_pin', { pin: commonsPin.slice(0, 7) })}</span>}
+          </span>
+        </a>
+      ) : <div className="font-medium">{t('preview.prerendered_label')}</div>}
+      {!notice && commonsPin && (
         <div className="text-xs text-muted-foreground">
           {t('preview.prerendered_pin', { pin: commonsPin.slice(0, 7) })}
         </div>
@@ -135,19 +148,20 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
   const sweepActive = !!sweep && sweep.status !== 'idle'
   const sweepShowing = !!sweep && (sweep.status === 'playing' || sweep.status === 'paused') && sweep.frames.length > 0
   const sweepLabel = sweep?.sweep ? (getLabel(sweep.sweep as never, 'label', language) || sweep.sweep.id) : ''
-  // Prerendered default mesh from the landing (lib/prerenderedPreview.ts): shown
-  // until the first real render arrives, for every tier.
-  const prerendered = usePrerenderedPreview(projectSlug)
+  // These are display meshes only. A successful render always takes precedence.
+  const sample = useSample()
+  const prerendered = usePrerenderedPreview(projectSlug, sample ? { mode, params } : undefined)
+  const notice = prerendered.current?.notice
   const previewUrl = parts.length === 0 ? prerendered.current?.url ?? null : null
   const previewChanged = useMemo(() => {
-    if (!previewUrl) return false
+    if (!previewUrl || notice) return false
     const m = manifest as { modes?: Array<{ id?: string }>; parameters?: Array<{ id?: string; default?: unknown }> } | null
     // The same defaults ManifestProvider.getDefaultParams builds, and what the
     // prerender pipeline renders: the first mode with an empty parameter set.
     const defaults: Record<string, unknown> = {}
     for (const p of m?.parameters ?? []) if (p?.id) defaults[p.id] = p.default
     return differsFromPrerenderedDefault(mode, m?.modes?.[0]?.id, params ?? {}, defaults)
-  }, [previewUrl, manifest, mode, params])
+  }, [previewUrl, notice, manifest, mode, params])
   // Same 1024px breakpoint as the `lg:` classes below, so the mounted tree and
   // the visible tree are always the same one. App.tsx makes the identical call.
   const isDesktop = useIsDesktop()
@@ -222,6 +236,9 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
   // state is where the first variation is added. It used to mount only once a
   // slot existed, while the only control that adds one lives inside it.
   const comparing = Boolean(compareMode)
+  const showPreviewLabel = previewUrl && !loading && !sweepActive
+  // Give the source link its own row so it never hides the top of a sheet
+  // or intercepts a drag over the model on a small screen.
   const stageContent = comparing ? (
     <div className="relative h-full">
       <ComparisonView
@@ -236,7 +253,7 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
       />
     </div>
   ) : (
-    <div className="relative h-full" aria-busy={loading}>
+    <div className={showPreviewLabel && notice ? 'relative grid h-full grid-rows-[minmax(0,1fr)_auto]' : 'relative h-full'} aria-busy={loading}>
       <Viewer
         ref={viewerRef}
         parts={parts}
@@ -281,8 +298,9 @@ export default function StudioMainView({ compareMode, comparisonSlots, onAddComp
         sweepFrames={sweepShowing ? sweep!.frames : null}
         sweepFrameIndex={sweep?.index ?? 0}
       />
-      {previewUrl && !loading && !sweepActive && (
+      {showPreviewLabel && (
         <PrerenderedPreviewBadge
+          notice={notice}
           commonsPin={prerendered.current?.commonsPin ?? null}
           changed={previewChanged}
           belowPlayButton={mode === 'grid'}

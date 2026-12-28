@@ -6,6 +6,7 @@ initPostHog();
 import { ThemeProvider } from "./contexts/system/ThemeProvider"
 import { AuthProvider } from "./contexts/auth/AuthProvider"
 import { ManifestProvider } from "./contexts/project/ManifestProvider"
+import { SampleBoundary } from "./components/studio/SampleBoundary"
 import { ProjectProvider } from "./contexts/project/ProjectProvider"
 import { TierProvider } from "./contexts/auth/TierProvider"
 import { UpgradePromptProvider } from "./contexts/auth/UpgradePromptProvider"
@@ -68,9 +69,11 @@ createRoot(document.getElementById('root')!).render(
                 <ManifestAwareLanguageProvider>
                   <PlatformProvider>
                     <UpgradePromptProvider>
-                      <ProjectProvider>
-                        <App />
-                      </ProjectProvider>
+                      <SampleBoundary>
+                        <ProjectProvider>
+                          <App />
+                        </ProjectProvider>
+                      </SampleBoundary>
                     </UpgradePromptProvider>
                   </PlatformProvider>
                 </ManifestAwareLanguageProvider>

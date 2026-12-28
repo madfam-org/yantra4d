@@ -26,7 +26,7 @@ import type { Tier } from '../lib/tier';
  */
 
 const DragIcon = ({ browse, tilt }: { browse: boolean; tilt: boolean }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0" aria-hidden="true">
     {browse && <path d="M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4" />}
     {tilt && <path d="M12 2v20M8 6l4-4 4 4m-8 12 4 4 4-4" />}
   </svg>
@@ -180,10 +180,10 @@ function CarouselDetails({
   live: boolean;
   step: (by: number) => void;
 }) {
-  const navigation = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const navigation = 'stage-scroll-target inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
   return (
-    <div className="flex min-w-0 flex-col gap-3 bg-card p-4 text-card-foreground sm:p-5 lg:gap-5 lg:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex min-w-0 flex-col gap-3 bg-card p-4 text-card-foreground sm:p-5 short-stage:gap-2 lg:gap-5 lg:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-2 short-stage:gap-1">
         <div className="flex items-center gap-1">
           {total > 1 && (
             <button type="button" className={navigation} aria-label={labels.prev} onClick={() => step(-1)}>
@@ -200,13 +200,13 @@ function CarouselDetails({
           )}
         </div>
         {(total > 1 || (mouse && live)) && (
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground short-stage:flex-1 short-stage:gap-1">
             <DragIcon browse={total > 1} tilt={mouse && live} />
             {mouse ? labels.drag : labels.swipe}
           </span>
         )}
       </div>
-      <div className="my-auto min-w-0 space-y-2">
+      <div className="my-auto min-w-0 space-y-2 short-stage:space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
           {project.isHyperobject && (
             <span className="font-medium uppercase tracking-wide text-primary-readable">{labels.hyperobject}</span>
@@ -216,14 +216,14 @@ function CarouselDetails({
         <h3 aria-live="polite" className="text-lg font-bold leading-tight tracking-tight [overflow-wrap:anywhere] lg:text-2xl">
           {project.name}
         </h3>
-        <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground lg:line-clamp-3 lg:text-base">{project.description}</p>
+        <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground short-stage:leading-5 lg:line-clamp-3 lg:text-base">{project.description}</p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 short-stage:pt-2">
         <a
           href={`${studioUrl}/project/${project.slug}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="stage-scroll-target inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {labels.openStudio}
           <span aria-hidden="true">→</span>
@@ -309,7 +309,7 @@ export default function ProjectCarousel3D({ tier, labels, projects, manifest, no
       <div className="grid min-w-0 sm:grid-cols-[minmax(0,1fr)_minmax(18rem,39%)]">
         <div
           data-testid="stage-viewport"
-          className={`relative min-h-[clamp(13rem,40svh,22rem)] min-w-0 bg-zinc-950 sm:min-h-[clamp(16rem,48svh,32rem)] ${count > 1 ? 'touch-pan-y touch-pinch-zoom' : ''} ${count > 1 || live ? 'select-none cursor-grab active:cursor-grabbing' : ''}`}
+          className={`stage-scroll-target relative min-h-[clamp(13rem,40svh,22rem)] min-w-0 bg-zinc-950 sm:min-h-[clamp(16rem,48svh,32rem)] ${count > 1 ? 'touch-pan-y touch-pinch-zoom' : ''} ${count > 1 || live ? 'select-none cursor-grab active:cursor-grabbing' : ''}`}
           // A pen press can generate a second, pressed mouse enter.
           // Only an idle hover or a new press should change the hint.
           onPointerEnter={(event) => { if (event.buttons === 0) notePointer(event); }}

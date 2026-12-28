@@ -58,19 +58,26 @@ export function filterItems(items: readonly GalleryItem[], f: GalleryFilter): Ga
  * The stage exists to show live geometry, so anything with a mesh goes first —
  * hyperobjects ahead of the rest, since they are what the section is about.
  * Unmodelled hyperobjects fill any remaining slots so a filtered view still
- * populates instead of emptying. Stable within groups. The grid is everything
- * the stage did not take, in the original order, derived from the stage rather
- * than assembled separately so a project can never appear in both.
+ * populates instead of emptying. An exact design slug with a mesh outranks
+ * references to that design. Otherwise order is stable within groups.
+ * The grid keeps every remaining project in the original order. Derive it
+ * from the stage so a project can never appear in both.
  */
 export function partitionGallery(
   items: readonly GalleryItem[],
   modelled: ReadonlySet<string>,
   limit: number = CAROUSEL_LIMIT,
+  query = '',
 ): { carousel: GalleryItem[]; grid: GalleryItem[] } {
   const hyper = items.filter((p) => p.isHyperobject);
   const others = items.filter((p) => !p.isHyperobject);
   const has = (p: GalleryItem) => modelled.has(p.slug);
   const ranked = [...hyper.filter(has), ...others.filter(has), ...hyper.filter((p) => !has(p))];
+  const slug = query.trim().toLowerCase();
+  if (slug && limit > 0) {
+    const exact = ranked.findIndex((p) => has(p) && p.slug.toLowerCase() === slug);
+    if (exact > 0) ranked.unshift(...ranked.splice(exact, 1));
+  }
   const carousel = ranked.slice(0, limit);
   const taken = new Set(carousel.map((p) => p.slug));
   return { carousel, grid: items.filter((p) => !taken.has(p.slug)) };

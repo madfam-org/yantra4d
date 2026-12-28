@@ -1,4 +1,11 @@
 {
+  "sample.preview": "Abbildung dieser Auswahl",
+  "sample.sources": "Quellen und Lizenz",
+  "sample.title": "Temporäres Beispiel",
+  "sample.instructions": "Änderungen hier lassen Ihren Entwurf unberührt.",
+  "sample.open_project": "Projekt öffnen",
+  "sample.invalid": "Dieses Beispiel lässt sich nicht öffnen",
+  "sample.unavailable": "Das Modell oder seine Maße sind nicht verfügbar. Ihr Entwurf bleibt unverändert.",
   "btn.gen": "Generieren",
   "btn.force_gen": "Neu generieren erzwingen",
   "btn.proc": "Verarbeitung...",

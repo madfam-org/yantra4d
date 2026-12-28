@@ -390,6 +390,32 @@ test.describe('Responsive Design', () => {
     }
   })
 
+  test('a short landscape sheet can scroll from a complete width control to Generate', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 })
+    await goToStudioMobile(page)
+    const sheet = await openMobileSheet(page)
+    for (const control of [
+      sheet.getByRole('button', { name: /^Width:/i }),
+      sheet.getByRole('button', { name: 'Generate', exact: true }),
+    ]) {
+      await expect(control).toBeVisible()
+      // Focus and scrollIntoView can move an overflow:hidden parent. A swipe
+      // can only move a scrollable ancestor. Check the edges of the target too.
+      await expect.poll(() => control.evaluate(el => {
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (!['auto', 'scroll'].includes(getComputedStyle(p).overflowY) || p.scrollHeight <= p.clientHeight) continue
+          const box = p.getBoundingClientRect()
+          p.scrollTop += el.getBoundingClientRect().top - box.top - (box.height - el.clientHeight) / 2
+          break
+        }
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return Math.min(width, height) >= 44 && [0.05, 0.5, 0.95].every(t =>
+          el.contains(document.elementFromPoint(x + width / 2, y + height * t)))
+      })).toBe(true)
+    }
+    await expect(sheet.getByRole('button', { name: /^Close controls$/ })).toBeInViewport({ ratio: 1 })
+  })
+
   test('mobile: projects link visible in header', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await goToStudioMobile(page)

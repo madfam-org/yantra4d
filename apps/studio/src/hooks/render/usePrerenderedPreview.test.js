@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { usePrerenderedPreview } from './usePrerenderedPreview'
+import landing from '../../../../landing/public/models/manifest.json'
 import { resetPrerenderManifestCache } from '../../lib/prerenderedPreview'
 
 const manifest = {
@@ -21,6 +22,49 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('usePrerenderedPreview', () => {
+  it.each([
+    ['sheet', 'rectangular-sheet-stock', 'blank', { width: 1219.2, length: 2438.4, thickness: 12.7 }],
+    ['panel', 'rectangular-sheet-stock', 'blank', { width: 609.6, length: 304.8, thickness: 15.875 }],
+    ['roller', 'paint-roller', 'roller', { sleeve_width: 240, sleeve_diameter: 48, grip_length: 112 }],
+  ])('offers the bundled %s only for the entire matching example and falls back if it fails', async (name, slug, mode, params) => {
+    const pin = landing.source.commons_pin
+    const catalog = { version: 2, source: { commons_pin: pin }, models: [{ slug, lod0: { file: 'ordinary.glb' } }] }
+    fetch.mockResolvedValue({ ok: true, json: async () => catalog })
+    const selected = { mode, params }
+    const { result, rerender } = renderHook(selection => usePrerenderedPreview(slug, selection), { initialProps: selected })
+    const prefix = 'data:text/markdown;charset=utf-8,'
+    await waitFor(() => expect(result.current.current?.notice?.startsWith(prefix)).toBe(true))
+    const sources = decodeURIComponent(result.current.current.notice.slice(prefix.length))
+    expect(sources).toContain('CERN-OHL-W-2.0')
+    expect(sources).toContain(`/tree/${pin}/${slug}`)
+    const mesh = result.current.current.url
+    expect(mesh).toContain(name + '.glb')
+    const [k] = Object.keys(params)
+    for (const next of [
+      undefined, { mode: 'other', params }, { mode, params: { ...params, [k]: params[k] + 1 } },
+      { mode, params: { ...params, target_material: 'other' } },
+    ]) {
+      rerender(next)
+      expect(result.current.current?.url).toBe(BASE + 'ordinary.glb')
+      expect(result.current.current?.notice).toBeUndefined()
+    }
+    rerender(selected)
+    expect(result.current.current.url).toBe(mesh)
+    act(() => result.current.reportFailure(mesh))
+    expect(result.current.current.url).toBe(BASE + 'ordinary.glb')
+    expect(result.current.current.notice).toBeUndefined()
+  })
+
+  it.each([[manifest.source], [undefined]])('keeps the versioned default for another or absent source %j', async (source) => {
+    const slug = 'paint-roller'
+    fetch.mockResolvedValue({ ok: true, json: async () => ({ ...manifest, source, models: [{ slug, lod0: { file: 'ordinary.glb' } }] }) })
+    const { result } = renderHook(() => usePrerenderedPreview(slug, {
+      mode: 'roller', params: { sleeve_width: 240, sleeve_diameter: 48, grip_length: 112 },
+    }))
+    await waitFor(() => expect(result.current.current?.url).toBe(BASE + 'ordinary.glb?v=20260919184649'))
+    expect(result.current.current.notice).toBeUndefined()
+  })
+
   it('a manifest hit offers lod0 with the commons pin', async () => {
     const { result } = renderHook(() => usePrerenderedPreview('torus-knot'))
     await waitFor(() => expect(result.current.current).not.toBeNull())

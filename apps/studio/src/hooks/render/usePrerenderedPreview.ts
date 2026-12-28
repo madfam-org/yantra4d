@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { installationPreview, type PreviewSelection } from '../../lib/installationPreview'
 import {
   loadPrerenderManifest,
   previewFromManifest,
@@ -9,7 +10,7 @@ import {
 
 export interface PrerenderedPreviewState {
   /** The mesh to show now, or null (no manifest, slug not listed, every LOD failed). */
-  current: (PrerenderCandidate & Omit<PrerenderedPreviewInfo, 'candidates'>) | null
+  current: (PrerenderCandidate & Omit<PrerenderedPreviewInfo, 'candidates'> & { notice?: string }) | null
   /** The viewer could not load `current.url`: try the next LOD, else show nothing. */
   reportFailure: (url: string) => void
 }
@@ -17,10 +18,10 @@ export interface PrerenderedPreviewState {
 /**
  * The prerendered default preview for `slug` (see lib/prerenderedPreview.ts).
  *
- * lod0 first, lod1 when lod0 is absent from the manifest or fails to load.
+ * Selected installation illustration first, then the default lod0 and lod1 as labelled fallbacks.
  * Failures are silent: the stage simply stays as it was.
  */
-export function usePrerenderedPreview(slug: string | null | undefined): PrerenderedPreviewState {
+export function usePrerenderedPreview(slug: string | null | undefined, selection?: PreviewSelection): PrerenderedPreviewState {
   const [info, setInfo] = useState<{ slug: string; preview: PrerenderedPreviewInfo | null } | null>(null)
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -41,7 +42,10 @@ export function usePrerenderedPreview(slug: string | null | undefined): Prerende
   }, [])
 
   const preview = info && info.slug === slug ? info.preview : null
-  const candidate = preview?.candidates.find(c => !failed.has(c.url)) ?? null
+  const example = preview && selection ? installationPreview(preview.slug, preview.commonsPin, selection) : null
+  const candidate = example && !failed.has(example.url)
+    ? { ...example, lod: 'lod0' as const }
+    : preview?.candidates.find(c => !failed.has(c.url))
   return {
     current: preview && candidate
       ? { ...candidate, slug: preview.slug, commonsPin: preview.commonsPin, generated: preview.generated }

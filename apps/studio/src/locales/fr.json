@@ -1,4 +1,11 @@
 {
+  "sample.preview": "Illustration de cette sélection",
+  "sample.sources": "Sources et licence",
+  "sample.title": "Exemple temporaire",
+  "sample.instructions": "Ces ajustements ne modifient pas votre brouillon.",
+  "sample.open_project": "Ouvrir le projet",
+  "sample.invalid": "Impossible d’ouvrir cet exemple",
+  "sample.unavailable": "Le modèle ou ses dimensions sont indisponibles. Votre brouillon reste intact.",
   "btn.gen": "Générer",
   "btn.force_gen": "Forcer la régénération",
   "btn.proc": "Traitement...",

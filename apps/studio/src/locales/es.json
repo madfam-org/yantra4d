@@ -1,4 +1,11 @@
 {
+  "sample.preview": "Ilustración de esta selección",
+  "sample.sources": "Fuentes y licencia",
+  "sample.title": "Ejemplo temporal",
+  "sample.instructions": "Estos cambios no afectan tu borrador.",
+  "sample.open_project": "Abrir proyecto",
+  "sample.invalid": "No se pudo abrir el ejemplo",
+  "sample.unavailable": "El diseño o sus medidas no están disponibles. Tu borrador sigue intacto.",
   "btn.gen": "Generar",
   "btn.force_gen": "Forzar Regeneración",
   "btn.proc": "Procesando...",

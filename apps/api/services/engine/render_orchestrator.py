@@ -356,6 +356,9 @@ def extract_render_payload(data: dict) -> dict | RenderPayloadError:
         "s": scad_filename, "p": params, "mode": mode_id,
         "source": scad_content_hash, "revision": cache_revision(),
         "kernel": render_cache._engine_signature(),
+        # Conversions can share intermediate extensions. Keep the original STL
+        # stem and isolate other requests, including direct GLB vs the STL viewer.
+        **({"format": export_format} if export_format != "stl" else {}),
         # Absent for print (its URLs are unchanged); a preview artifact gets its own.
         **tessellation_key_fields(tessellation),
     }, sort_keys=True)

@@ -5,6 +5,7 @@ The rule every test here pins: a generated part carries ``sha256``,
 worker or from the cache, on the filesystem store and on an object store, and
 the sidecar it points at is stored, cached and collected with the artifact.
 """
+import hashlib
 import json
 import sys
 import time
@@ -127,7 +128,82 @@ def _store(kind, staging, s3_store):
     return FilesystemArtifactStore(staging) if kind == "fs" else s3_store
 
 
+def test_each_export_format_has_a_stable_distinct_stem(demo, events):
+    request = {"project": SLUG, "parameters": {"width": 42, "lid": True}, "mode": "unit"}
+
+    def stem(**kwargs):
+        return orch.extract_render_payload({**request, **kwargs})["stl_prefix"]
+
+    stems = {fmt: stem(export_format=fmt) for fmt in orch.ALLOWED_EXPORT_FORMATS}
+    assert stems["stl"] == stem() == stem(export_format="unsupported")
+    assert len(set(stems.values())) == len(stems)
+    for fmt, prefix in stems.items():
+        assert prefix == stem(export_format=fmt)
+
+
 class TestWorkerWritesTheSidecar:
+    @pytest.mark.parametrize("backend", ["fs", "s3"])
+    @pytest.mark.parametrize("order", [("glb", "stl"), ("stl", "glb")])
+    @pytest.mark.parametrize("stream", [False, True])
+    def test_direct_glb_and_stl_viewer_keep_their_own_bytes(self, staging, events, demo,
+                                                           monkeypatch, s3_store, backend, order, stream):
+        """A later export may not replace a previously returned GLB or invalidate its sidecar."""
+        store = _store(backend, staging, s3_store)
+        cache = RenderCache(store=store)
+        monkeypatch.setattr(render_worker, "get_artifact_store", lambda: store)
+        monkeypatch.setattr(render_worker, "render_cache", cache)
+        monkeypatch.setattr(orch, "render_cache", cache)
+
+        def render(output, **kwargs):
+            output.write_bytes(MESH if output.suffix == ".stl" else b"direct GLB")
+            return True, "render ok"
+
+        def render_stream(output, part, *args, **kwargs):
+            render(output)
+            yield json.dumps({"event": "part_done", "part": part})
+
+        def convert(_source, destination):
+            Path(destination).write_bytes(b"viewer GLB")
+            return True
+
+        monkeypatch.setattr(render_worker, "build_cadquery_command", lambda output, *args: Path(output))
+        monkeypatch.setattr(render_worker, "run_cadquery_render", render)
+        monkeypatch.setattr(render_worker, "stream_cadquery_render", render_stream)
+        monkeypatch.setattr(render_worker, "stl_to_glb", convert)
+
+        saved = {}
+        for fmt in order:
+            payload = orch.extract_render_payload({
+                "project": SLUG, "parameters": {"width": 42, "lid": True}, "mode": "unit", "export_format": fmt,
+            })
+            assert orch.cold_part_count(payload) == 1
+            name = f"{payload['stl_prefix']}{PART}.{fmt}"
+            task = _task(staging, demo, payload["generator_inputs"], stream=stream)
+            task.update(engine="cadquery", output_path=str(staging / name), export_format=fmt, payload=payload)
+            events.clear()
+            (render_worker.process_stream_task if stream else render_worker.process_sync_task)(task)
+            [done] = [event for event in events if event.get("event") == "part_done" and event.get("url")]
+            saved[fmt] = payload, done
+
+        for fmt, (payload, done) in saved.items():
+            assert orch.cold_part_count(payload) == 0
+            hit = orch._check_cache(payload, PART, fmt)
+            assert go.part_fields_from_cache(hit) == {k: done[k] for k in GOC_FIELDS}
+            with store.open(hit["variables_key"]) as f:
+                doc = json.loads(f.read())
+            for item in doc["geometry"]:
+                with store.open(item["path"]) as f:
+                    assert hashlib.sha256(f.read()).hexdigest() == item["sha256"]
+
+        direct, mesh = saved["glb"][1], saved["stl"][1]
+        assert direct["instance_id"] == mesh["instance_id"]
+        assert direct["url"] != mesh["viewer_url"]
+        assert direct["variables_url"] != mesh["variables_url"]
+        with store.open(direct["url"].removeprefix("/static/")) as f:
+            assert f.read() == b"direct GLB"
+        with store.open(mesh["viewer_url"].removeprefix("/static/")) as f:
+            assert f.read() == b"viewer GLB"
+
     @pytest.mark.parametrize("backend", ["fs", "s3"])
     @pytest.mark.parametrize("stream", [False, True])
     def test_sidecar_published_cached_and_announced(self, rendering, events, demo, inputs, monkeypatch,

@@ -41,6 +41,8 @@ Render caches are scoped to published renderer builds; see [release cache identi
 
 [Factory preset archives](docs/reference/factory-preset-archive.md) provide an opt-in local GLB/WebP and committed-SVG feed bound to exact public commons commits, requested/resolved parameters and explicit coordinate frames.
 
+[Instrument assemblies](docs/instrument-assemblies.md) connect 3,575 playing positions to named parts across 62 designs. Inspect dimensions and download geometry, source cartridges, parts lists and provenance in Studio.
+
 [Viewer resource ownership](docs/architecture/viewer-resource-ownership.md) documents the separate 32 MiB/16-entry artifact and assembly caches, per-consumer geometry, GLTF and animated-grid cleanup, and the limits of these budgets.
 
 [Publication source acceptance](docs/operations/release-source-gate.md) describes the exact-main CI gate, stale-source pin refusal and runtime verification boundary.

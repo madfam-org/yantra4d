@@ -60,6 +60,9 @@ class TestStorefrontAPI:
         mode = manifest["modes"][0]
         assert "scad_file" not in mode
         assert "estimate" not in mode
+        assert data["constraint_scope"] == {"default": ["dev_param", "normal_param"]}
+        assert "constraint_scope" not in manifest
+        assert all("visible_in_modes" not in p for p in params)
         
     def test_get_storefront_manifest_not_found(self, client):
         res = client.get("/api/projects/missing/storefront")
@@ -76,6 +79,85 @@ class TestStorefrontAPI:
         assert "dev_param" in param_ids
         assert "normal_param" in param_ids
         assert "mode_param" not in param_ids
+        assert data["constraint_scope"] == {"default": ["dev_param", "normal_param"]}
+
+    def test_constraint_scope_keeps_visibility_separate_from_axis_selection(self):
+        from routes.integrations.storefront import _constraint_scope, _sanitize_for_storefront
+
+        manifest = {
+            "modes": [{"id": "gears"}, {"id": "housing"}],
+            "parameters": [
+                {"id": "teeth", "visible_in_modes": ["gears"]},
+                {"id": "wall", "modes": ["housing"]},
+                {"id": "both"},
+                {"id": "private", "hidden": True},
+            ],
+        }
+        safe = _sanitize_for_storefront(manifest)
+        before = json.dumps(safe)
+        assert _constraint_scope(manifest, safe) == {
+            "gears": ["teeth", "both"], "housing": ["wall", "both"],
+        }
+        assert json.dumps(safe) == before
+        filtered = _sanitize_for_storefront(manifest, "housing")
+        assert _constraint_scope(manifest, filtered) == {
+            "gears": ["both"], "housing": ["wall", "both"],
+        }
+        manifest["parameters"][0]["visible_in_modes"] = "gears"
+        assert _constraint_scope(manifest, safe) is None
+
+    @pytest.mark.parametrize(
+        ("modes", "params"),
+        [
+            ([{"id": "a"}, {"id": "a"}], [{"id": "width"}]),
+            ([{"id": ""}], [{"id": "width"}]),
+            ([], [{"id": "width"}]),
+            ([{"id": "a"}], [{"id": ""}]),
+            ([{"id": "a"}], [{"label": "Missing"}]),
+            ([{"id": "a"}], [{"id": "width"}, {"id": "width"}]),
+            ([{"id": "a"}], [{"id": "width"}, {"id": "width", "hidden": True}]),
+            ([{"id": "a"}], [{"id": "width", "modes": ["a", None]}]),
+            ([{"id": "a"}], [{"id": "width", "visible_in_modes": "a"}]),
+        ],
+    )
+    def test_ambiguous_declarations_keep_the_manifest_but_omit_scope(self, modes, params):
+        from routes.integrations.storefront import _constraint_scope, _sanitize_for_storefront
+
+        original = {"modes": modes, "parameters": params}
+        safe = _sanitize_for_storefront(original)
+        before = json.dumps(safe)
+        assert _constraint_scope(original, safe) is None
+        assert json.dumps(safe) == before
+
+    def test_filtered_parameter_name_cannot_stand_for_two_inputs(self):
+        from routes.integrations.storefront import _constraint_scope, _sanitize_for_storefront
+
+        original = {
+            "modes": [{"id": "a"}, {"id": "b"}],
+            "parameters": [
+                {"id": "depth", "visible_in_modes": ["a"]},
+                {"id": "depth", "visible_in_modes": ["b"]},
+            ],
+        }
+        safe = _sanitize_for_storefront(original, "a")
+        assert safe["parameters"] == [{"id": "depth"}]
+        assert _constraint_scope(original, safe) is None
+
+    def test_ambiguous_parameters_have_no_public_scope(self, client, tmp_path):
+        original = {
+            "project": {"name": "Store Test", "slug": "store-test", "version": "1.0.0"},
+            "modes": [{"id": "default"}],
+            "parameters": [
+                {"id": "count", "hidden": True, "default": 17},
+                {"id": "count", "default": 3},
+            ],
+        }
+        (tmp_path / "store-test" / "project.json").write_text(json.dumps(original))
+        res = client.get("/api/projects/store-test/storefront")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["constraint_scope"] is None
+        assert data["manifest"]["parameters"] == [{"id": "count", "default": 3}]
 
     def test_get_share_url(self, client):
         res = client.get("/api/projects/store-test/share/p1")

@@ -4,7 +4,9 @@ Storefront Blueprint — customer-facing view of a project.
 Endpoints:
   GET /api/projects/<slug>/storefront
       Returns a storefront-safe manifest: developer fields stripped,
-      only customer-relevant data exposed.
+      only customer-relevant data exposed. The sibling constraint_scope
+      lists public parameter IDs per mode for cross-parameter review.
+      It is null when the scope cannot be determined.
 
   GET /api/projects/<slug>/share/<preset_id>
       Returns a shareable configuration URL for a specific preset.
@@ -77,6 +79,37 @@ def _sanitize_for_storefront(manifest: dict, mode_id: str | None = None) -> dict
     return m
 
 
+def _constraint_scope(manifest: dict, safe: dict) -> dict[str, list[str]] | None:
+    """Public parameter IDs usable together per mode, separate from the pinned manifest."""
+    modes = [mode.get("id") for mode in safe.get("modes", [])]
+    if not modes or not all(isinstance(mode, str) and mode.strip() for mode in modes):
+        return None
+    if len(set(modes)) != len(modes):
+        return None
+    scope = {mode: [] for mode in modes}
+    public = {p["id"] for p in safe["parameters"] if isinstance(p.get("id"), str)}
+    if len(public) != len(safe["parameters"]) or not all(key.strip() for key in public):
+        return None
+    assigned: set[str] = set()
+    for param in manifest.get("parameters", []):
+        key = param.get("id")
+        if not isinstance(key, str) or key not in public:
+            continue
+        # A filtered or hidden duplicate cannot attest to the public input.
+        if key in assigned or param.get("hidden"):
+            return None
+        assigned.add(key)
+        visible = param.get("visible_in_modes", modes)
+        applies = param.get("modes", [])
+        for names in (visible, applies):
+            if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+                return None
+        for mode in modes:
+            if mode in visible and (not applies or mode in applies):
+                scope[mode].append(key)
+    return scope if assigned == public else None
+
+
 @storefront_bp.route("/api/projects/<slug>/storefront", methods=["GET"])
 @require_valid_slug
 @require_project_access
@@ -97,6 +130,7 @@ def get_storefront_manifest(slug: str):
         "slug": slug,
         "storefront": True,
         "manifest": safe,
+        "constraint_scope": _constraint_scope(manifest, safe),
     })
 
 

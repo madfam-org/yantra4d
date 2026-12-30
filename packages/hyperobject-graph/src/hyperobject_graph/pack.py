@@ -44,9 +44,9 @@ __all__ = [
     "export_catalogue",
 ]
 
-#: The three commons kernels. A graph names one in ``kernel`` (format 1.2); a 1.0 or 1.1
+#: The supported graph kernels. A graph names one in ``kernel`` (format 1.2); a 1.0 or 1.1
 #: document predates the field and is a solid graph, the only kind that existed.
-KERNELS = ("solid", "soft", "sheet")
+KERNELS = ("solid", "soft", "sheet", "sound")
 
 
 @dataclass(frozen=True)

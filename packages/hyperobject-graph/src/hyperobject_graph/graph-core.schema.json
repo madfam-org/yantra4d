@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/madfam-org/hyperobjects-spec/blob/main/src/hyperobject_graph/graph-core.schema.json",
   "title": "Hyperobject Graph Document (core)",
-  "description": "The kernel-neutral graph format shared by the solid, soft and sheet commons (RFC 0067). Format 1.0 is nodes and outputs; 1.1 adds expressions (parameters, derived, {\"expr\"} inputs); 1.2 adds the core fields (kernel, declarations, licence, provenance) and the script node. Node types and their params are a kernel's node pack (published as its node catalogue); this schema constrains only what is common to every kernel. The enforcing validator is hyperobject_graph.validate, which also checks cycles, socket types, dangling references, unbound inputs and that every declared name is read.",
+  "description": "The kernel-neutral graph format shared by the solid, soft, sheet and sound packs (RFC 0067). Format 1.0 is nodes and outputs; 1.1 adds expressions (parameters, derived, {\"expr\"} inputs); 1.2 adds the core fields (kernel, declarations, licence, provenance) and the script node. Node types and their params are a kernel's node pack (published as its node catalogue); this schema constrains only what is common to every kernel. The enforcing validator is hyperobject_graph.validate, which also checks cycles, socket types, dangling references, unbound inputs and that every declared name is read.",
   "type": "object",
   "required": ["version", "nodes", "outputs"],
   "properties": {
@@ -13,7 +13,7 @@
     },
     "kernel": {
       "type": "string",
-      "enum": ["solid", "soft", "sheet"],
+      "enum": ["solid", "soft", "sheet", "sound"],
       "description": "The node pack this graph is written in. Required from format 1.2."
     },
     "units": { "type": "string", "enum": ["mm"], "default": "mm" },

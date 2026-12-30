@@ -1,6 +1,6 @@
 """hyperobject-graph — the kernel-neutral graph core of the hyperobjects commons.
 
-RFC 0067 (ruling G-2): one graph format, three node vocabularies. This package is the
+RFC 0067 (ruling G-2): one graph format, separate node vocabularies. This package is the
 shared half — the document format, typed sockets, parameters and derived values, the
 1.1 expression dialect, validation (cycles, socket types, dangling references, unbound
 inputs), declarations with i18n label keys, licence and provenance, the node-pack
@@ -68,7 +68,7 @@ from .validate import (
 
 #: The version of this package's contract. A kernel's vendored copy states it in its
 #: lock; a change that moves what a valid document is bumps it.
-CORE_VERSION = "1.3.0"
+CORE_VERSION = "1.4.0"
 
 __all__ = [
     "CORE_KEYS",

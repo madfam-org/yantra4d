@@ -35,7 +35,7 @@ boto3~=1.34
 paho-mqtt~=2.1
 # CadQuery 2.8 uses OCCT 7.9 and patched VTK wheels; keep the kernel explicit.
 cadquery==2.8.0
-cascadio~=0.0.17
+cascadio~=0.1.1
 openapi-schema-validator~=0.6.2
 # Parses docs/reference/openapi.yaml for /api/openapi.json (routes/core/api_docs.py).
 PyYAML>=6.0,<7

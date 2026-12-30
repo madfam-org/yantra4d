@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bell-grip",
+  "createdAt": "2026-12-30T07:27:33.667Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bell-grip",
+  "kernel": "cadquery",
+  "parts": [
+    "handle"
+  ],
+  "mode": "handle",
+  "sha256": "54321bece217c67388d74b009e0e0912b3ecfd0baf25c60d4d9b7b32c9bc9d04"
+}

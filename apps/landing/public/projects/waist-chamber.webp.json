@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs waist-chamber",
+  "createdAt": "2026-12-30T07:29:25.709Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/waist-chamber",
+  "kernel": "cadquery",
+  "parts": [
+    "shell"
+  ],
+  "mode": "shell",
+  "sha256": "54c16a8f5e7bb8bbbcc023d1aef81df1fb6469490303417c536915c253124377"
+}

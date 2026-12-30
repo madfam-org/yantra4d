@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs free-reed",
+  "createdAt": "2026-12-30T07:27:37.218Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/free-reed",
+  "kernel": "cadquery",
+  "parts": [
+    "reed"
+  ],
+  "mode": "reed",
+  "sha256": "a4d52b06792db7cde361f84799ec1daa6b481095d8a04017c8aa39e3ab731c30"
+}

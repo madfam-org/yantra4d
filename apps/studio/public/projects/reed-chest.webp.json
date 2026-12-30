@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs reed-chest",
+  "createdAt": "2026-12-30T07:27:42.246Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/reed-chest",
+  "kernel": "cadquery",
+  "parts": [
+    "chest"
+  ],
+  "mode": "chest",
+  "sha256": "a81237ad54b6c8d333b61b79a64d6c361240003433fbac2fece5c6745a21516a"
+}

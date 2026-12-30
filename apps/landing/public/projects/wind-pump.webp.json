@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs wind-pump",
+  "createdAt": "2026-12-30T07:29:26.218Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/wind-pump",
+  "kernel": "cadquery",
+  "parts": [
+    "pump"
+  ],
+  "mode": "pump",
+  "sha256": "b81d8c30b364aadf9a0fb7ae1ba02a10fa7ed3e185be38dee51586c9efe70e1e"
+}

@@ -18,7 +18,8 @@ cartridge's default mode, using the same engine contracts as production:
 Meshes are rasterized offscreen with matplotlib (Agg) using flat lambert
 shading, the manifest's ``iso`` camera view, per-part manifest colors, and a
 consistent neutral background, then written as 800x600 WEBP (or PNG when the
-manifest declares a .png thumbnail).
+manifest declares a .png thumbnail). For thin shells use --depth to select
+an orthographic depth buffer with the same camera and part colours.
 
 Run inside a venv that has: cadquery==2.7.0 trimesh numpy pillow matplotlib
 scikit-image (for the implicit engine) and optionally fast-simplification
@@ -26,7 +27,7 @@ scikit-image (for the implicit engine) and optionally fast-simplification
 
 Usage:
   render_commons_thumbnails.py render --worklist worklist.json --out STAGING \
-      [--slugs a,b,c] [--jobs 4] [--force] [--keep-work]
+      [--slugs a,b,c] [--jobs 4] [--force] [--keep-work] [--depth]
   render_commons_thumbnails.py publish --out STAGING [--sync-legacy]
   render_commons_thumbnails.py recount
 
@@ -422,6 +423,67 @@ def rasterize(meshes: list, cam: list, out_path: Path, fmt: str) -> None:
     _save_raster(img, out_path, fmt)
 
 
+def rasterize_depth(meshes: list, cam: list, out_path: Path, fmt: str) -> None:
+    """Supersampled orthographic view of thin shells and overlapping parts.
+
+    Sorting whole triangles by mean depth can expose the backs of soundboards
+    and bells. Interpolate camera depth at each covered sample instead. Keep
+    all triangles and the same manifest colours, light and camera direction.
+    """
+    import numpy as np
+    from PIL import Image, ImageOps
+
+    eye = np.array(cam, dtype=float)
+    if not np.isfinite(eye).all() or np.linalg.norm(eye) == 0:
+        raise ValueError("invalid camera")
+    eye /= np.linalg.norm(eye)
+    right = np.array([-eye[1], eye[0], 0.0])
+    if np.linalg.norm(right) == 0:
+        right[0] = 1.0
+    right /= np.linalg.norm(right)
+    axes = np.column_stack((right, np.cross(right, eye), eye))
+    light = eye * 0.55 + np.array([0.0, 0.0, 0.85])
+    light /= np.linalg.norm(light)
+    projected = [m.vertices @ axes for m, _ in meshes]
+    lo = np.min([v.min(axis=0) for v in projected], axis=0)
+    hi = np.max([v.max(axis=0) for v in projected], axis=0)
+    if not np.isfinite(hi - lo).all() or np.any(hi[:2] <= lo[:2]):
+        raise ValueError("degenerate projected mesh")
+    scale = float(np.min((np.array(THUMB_SIZE) * 2) / (hi - lo)[:2]))
+    width, height = np.ceil((hi - lo)[:2] * scale).astype(int) + 1
+    depth = np.full((height, width), -np.inf)
+    rgb = np.empty((height, width, 3), dtype=np.uint8)
+    rgb[:] = np.rint(np.array(hex_to_rgb(BACKGROUND, 0)) * 255)
+
+    for (mesh, colour), vertices in zip(meshes, projected):
+        vertices = (vertices - lo) * scale
+        shade = 0.34 + 0.64 * np.clip(mesh.face_normals @ light, 0.0, 1.0)
+        colours = np.rint(255 * shade[:, None] * colour).astype(np.uint8)
+        triangles = vertices[mesh.faces]
+        lower = np.maximum(0, np.floor(triangles.min(axis=1)[:, :2]).astype(int))
+        upper = np.ceil(triangles.max(axis=1)[:, :2]).astype(int)
+        for tri, (x0, y0), (x1, y1), ink in zip(triangles, lower, upper, colours):
+            (x, y, z), (dx, dy, dz), (ex, ey, ez) = tri[0], tri[1] - tri[0], tri[2] - tri[0]
+            det = dx * ey - dy * ex
+            if abs(det) < 1e-10:
+                continue
+            # Process wide triangles in strips to bound temporary arrays.
+            sx = np.arange(x0, x1 + 1) - x
+            for row in range(y0, y1 + 1, 64):
+                stop = min(row + 64, y1 + 1)
+                sy = np.arange(row, stop)[:, None] - y
+                u = (ey * sx - ex * sy) / det
+                v = (dx * sy - dy * sx) / det
+                d = z + u * dz + v * ez
+                target = depth[row:stop, x0:x1 + 1]
+                hit = (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (d > target)
+                target[hit] = d[hit]
+                rgb[row:stop, x0:x1 + 1][hit] = ink
+    if not np.any(np.isfinite(depth)):
+        raise ValueError("empty projection")
+    _save_raster(_frame(Image.fromarray(rgb), ImageOps), out_path, fmt)
+
+
 def _frame(img, ImageOps):
     """Tight-crop the render and recompose on a consistent 4:3 canvas."""
     from PIL import Image, ImageChops
@@ -465,7 +527,7 @@ def convert_png_file(src_png: Path, out_path: Path, fmt: str) -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 
 def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
-                keep_work: bool) -> dict:
+                keep_work: bool, depth: bool = False) -> dict:
     t0 = time.monotonic()
     entry = {"slug": slug, "status": "failed", "engine": None, "parts": [],
              "failed_parts": [], "method": "mesh", "error": None, "seconds": 0.0}
@@ -601,7 +663,11 @@ def render_slug(slug: str, out_dir: Path, work_root: Path, openscad: str | None,
 
         if meshes:
             with _RASTER_LOCK:
-                rasterize(meshes, cam, out_path, fmt)
+                if depth:
+                    rasterize_depth(meshes, cam, out_path, fmt)
+                    entry["projection"] = "orthographic-depth"
+                else:
+                    rasterize(meshes, cam, out_path, fmt)
             entry["status"] = "rendered" if not entry["failed_parts"] else "partial"
         elif engine == "openscad" and openscad:
             # Last resort: OpenSCAD's own preview rasterizer (real geometry, its colors)
@@ -671,7 +737,7 @@ def cmd_render(args) -> int:
     with open(log_path, "a", encoding="utf-8") as log, \
             ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = {pool.submit(render_slug, s, out_dir, work_root, openscad,
-                               args.keep_work): s for s in todo}
+                               args.keep_work, getattr(args, "depth", False)): s for s in todo}
         for fut in as_completed(futures):
             entry = fut.result()
             results.append(entry)
@@ -773,6 +839,7 @@ def main() -> int:
     r.add_argument("--openscad", help="path to OpenSCAD binary")
     r.add_argument("--force", action="store_true")
     r.add_argument("--keep-work", action="store_true")
+    r.add_argument("--depth", action="store_true", help="per-sample visibility for thin shells")
     r.add_argument("--log", help="JSONL log path (default: <out>/render-log.jsonl)")
     r.set_defaults(fn=cmd_render)
 

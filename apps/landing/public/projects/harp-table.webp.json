@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs harp-table",
+  "createdAt": "2026-12-30T07:27:38.740Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/harp-table",
+  "kernel": "cadquery",
+  "parts": [
+    "table"
+  ],
+  "mode": "table",
+  "sha256": "f74d08940f864e03291a563dc426debc529258a3408e60629cced3a57d9b21da"
+}

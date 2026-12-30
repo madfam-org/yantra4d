@@ -350,3 +350,43 @@ def test_graph_primary_never_reaches_a_script_renderer(monkeypatch, tmp_path, mo
     args.force = False
     assert previews.cmd_render(args) == 0
     assert len((tmp_path / "render-log.jsonl").read_text().splitlines()) == 1
+
+
+def test_depth_projection_resolves_intersecting_plates_in_both_orders(tmp_path):
+    """Mean triangle depth cannot show two different foreground colours."""
+    from types import SimpleNamespace
+
+    np = pytest.importorskip("numpy")
+    image = pytest.importorskip("PIL.Image")
+
+    def plate(slope, colour):
+        # Two coincident silhouettes. Their nearer surface switches at x=0.
+        vertices = np.array([[-1, -1, -slope], [1, -1, slope], [0, 1, 0]])
+        return SimpleNamespace(
+            vertices=vertices,
+            faces=np.array([[0, 1, 2]]),
+            face_normals=np.array([[-slope, 0, 1]]) / np.sqrt(2),
+        ), colour
+
+    meshes = [plate(1, (1, 0, 0)), plate(-1, (0, 0, 1))]
+    for i, order in enumerate([meshes, meshes[::-1]]):
+        target = tmp_path / f"overlap-{i}.png"
+        previews.rasterize_depth(order, [0, 0, 1], target, ".png")
+        with image.open(target) as img:
+            assert img.size == (800, 600)
+            assert img.getpixel((300, 420))[2] > 160
+            assert img.getpixel((500, 420))[0] > 160
+            assert img.getpixel((300, 57)) == (244, 244, 242)
+
+
+def test_edge_on_projection_cannot_overwrite_a_staged_image(tmp_path):
+    from types import SimpleNamespace
+
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("PIL.Image")
+    plate = SimpleNamespace(vertices=np.array([[-1, -1, 0], [1, -1, 0], [0, 1, 0]]))
+    target = tmp_path / "plate.webp"
+    target.write_bytes(b"old")
+    with pytest.raises(ValueError, match="degenerate projected mesh"):
+        previews.rasterize_depth([(plate, (1, 0, 0))], [1, 0, 0], target, ".webp")
+    assert target.read_bytes() == b"old"

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs banjo-bridge",
+  "createdAt": "2026-12-30T07:27:32.848Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/banjo-bridge",
+  "kernel": "cadquery",
+  "parts": [
+    "bridge"
+  ],
+  "mode": "bridge",
+  "sha256": "b0a65beb4c2444801e0df5f33b9502b9227a6fdd1e630b0d1394fdf8a8573709"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs jaw-tongue",
+  "createdAt": "2026-12-30T07:27:39.290Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/jaw-tongue",
+  "kernel": "cadquery",
+  "parts": [
+    "tongue"
+  ],
+  "mode": "tongue",
+  "sha256": "7c2d98271a3fe004835190885ae6bc81ef4c3a1bdcf20778776aa7f538eac832"
+}

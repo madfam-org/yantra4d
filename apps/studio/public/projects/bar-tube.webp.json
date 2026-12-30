@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bar-tube",
+  "createdAt": "2026-12-30T07:27:33.275Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bar-tube",
+  "kernel": "cadquery",
+  "parts": [
+    "resonator"
+  ],
+  "mode": "resonator",
+  "sha256": "0be60d1132f5fbde6cc20a2ff49f6d427475ad07524498457f38563fc473a465"
+}

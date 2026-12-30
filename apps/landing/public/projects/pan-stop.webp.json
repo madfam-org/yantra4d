@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs pan-stop",
+  "createdAt": "2026-12-30T07:27:41.268Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/pan-stop",
+  "kernel": "cadquery",
+  "parts": [
+    "stop"
+  ],
+  "mode": "stop",
+  "sha256": "97bf1b59779e7c31dc106a3c1ffc71a81d315be9fb997546a71f0b34ddba4660"
+}

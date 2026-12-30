@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs drum-pedal",
+  "createdAt": "2026-12-30T07:27:36.575Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/drum-pedal",
+  "kernel": "cadquery",
+  "parts": [
+    "pedal"
+  ],
+  "mode": "pedal",
+  "sha256": "19aa6b84e2d78fc9b6fae5338ba1942ed8c24acb190374a5054122299b3a2233"
+}

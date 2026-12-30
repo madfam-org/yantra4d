@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs slotted-rim",
+  "createdAt": "2026-12-30T07:27:43.105Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/slotted-rim",
+  "kernel": "cadquery",
+  "parts": [
+    "frame"
+  ],
+  "mode": "frame",
+  "sha256": "d7708bdaf96fbb4e8ae277097484cf6bfbb4019d453dee37966aad1fbebfe08e"
+}

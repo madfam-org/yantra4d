@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs drum-film",
+  "createdAt": "2026-12-30T07:27:36.431Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/drum-film",
+  "kernel": "cadquery",
+  "parts": [
+    "film"
+  ],
+  "mode": "film",
+  "sha256": "663064b87e095523f22603268923cb9e3e5b82b7a42697a66602effe3985a044"
+}

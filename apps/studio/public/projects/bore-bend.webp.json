@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bore-bend",
+  "createdAt": "2026-12-30T07:27:33.751Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bore-bend",
+  "kernel": "cadquery",
+  "parts": [
+    "bend"
+  ],
+  "mode": "bend",
+  "sha256": "6f06b3bcea3835d4465d5f3d11d73974df0fc9a0c255eb400d2eb0d42387da21"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs cimbalom-stand",
+  "createdAt": "2026-12-30T07:27:34.996Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/cimbalom-stand",
+  "kernel": "cadquery",
+  "parts": [
+    "stand"
+  ],
+  "mode": "stand",
+  "sha256": "8715b680c557a7133231930f7f5717ac61a412cbe15670cf14ee700e124d9957"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs saddle-rail",
+  "createdAt": "2026-12-30T07:27:42.481Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/saddle-rail",
+  "kernel": "cadquery",
+  "parts": [
+    "bridge"
+  ],
+  "mode": "bridge",
+  "sha256": "3be2faccee77baf1cb3939c484bb22c659aee3ad4529bc00b682ac597f3a1889"
+}

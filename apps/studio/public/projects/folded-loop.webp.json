@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs folded-loop",
+  "createdAt": "2026-12-30T07:27:37.141Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/folded-loop",
+  "kernel": "cadquery",
+  "parts": [
+    "loop"
+  ],
+  "mode": "loop",
+  "sha256": "4b0f266cebb0fce53c4b731d3028a4ad83b97b4afe106f9f00acc3a64f314e73"
+}

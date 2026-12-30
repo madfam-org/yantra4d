@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs jaw-fork",
+  "createdAt": "2026-12-30T07:27:39.189Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/jaw-fork",
+  "kernel": "cadquery",
+  "parts": [
+    "frame"
+  ],
+  "mode": "frame",
+  "sha256": "42c52021fe164b7faa650a2afd27cacf74277e95f6ef45e84bc6a3e9a9972fd9"
+}

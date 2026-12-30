@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs volume-loop",
+  "createdAt": "2026-12-30T07:29:25.621Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/volume-loop",
+  "kernel": "cadquery",
+  "parts": [
+    "loop"
+  ],
+  "mode": "loop",
+  "sha256": "9777df92246ccf2c88d126982724a09be1cedee61fdb9ffd40e48f4f4d8c3496"
+}

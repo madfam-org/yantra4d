@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs tangent-box",
+  "createdAt": "2026-12-30T07:27:43.875Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/tangent-box",
+  "kernel": "cadquery",
+  "parts": [
+    "box"
+  ],
+  "mode": "box",
+  "sha256": "8ebea4ac60cef36f2c4c39e45353193c0a60da943ffadfd0a45c4117c185e950"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs cimbalom-table",
+  "createdAt": "2026-12-30T07:27:35.082Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/cimbalom-table",
+  "kernel": "cadquery",
+  "parts": [
+    "table"
+  ],
+  "mode": "table",
+  "sha256": "82305b5b729562e64e6365f2b93aed728bbb30f33e93714faebdd42a002bfc27"
+}

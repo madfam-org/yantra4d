@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs trombone-slide",
+  "createdAt": "2026-12-30T07:27:44.274Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/trombone-slide",
+  "kernel": "cadquery",
+  "parts": [
+    "slide"
+  ],
+  "mode": "slide",
+  "sha256": "86cee4e686af02242fb1152131cb3befb4f22fa22e576f80924b60a9ca92d632"
+}

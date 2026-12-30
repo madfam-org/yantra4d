@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bowed-belly",
+  "createdAt": "2026-12-30T07:27:34.065Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bowed-belly",
+  "kernel": "cadquery",
+  "parts": [
+    "belly"
+  ],
+  "mode": "belly",
+  "sha256": "602288866b3e5d88e8b114de25d1a6f8f04779350dceae776da320cb7e15d0d1"
+}

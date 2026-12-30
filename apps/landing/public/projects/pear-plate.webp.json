@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs pear-plate",
+  "createdAt": "2026-12-30T07:27:41.446Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/pear-plate",
+  "kernel": "cadquery",
+  "parts": [
+    "plate"
+  ],
+  "mode": "plate",
+  "sha256": "e91c028c89a0f8d3bdd16cfdc06f27d5b0ff2aef87b1727902abaddb6311b66d"
+}

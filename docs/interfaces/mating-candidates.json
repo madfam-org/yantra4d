@@ -4,11 +4,11 @@
   "generated_by": "scripts/qa/derive_mating_candidates.py",
   "status": "proposed",
   "inputs": {
-    "cartridges_scanned": 693,
-    "cartridges_public_total": 693,
+    "cartridges_scanned": 844,
+    "cartridges_public_total": 844,
     "cartridges_out_of_scope": 0,
     "scope_note": "every projects/*/project.json is read; only the client-private slugs named in PRIVATE_EXCLUDED are skipped, and since RFC 0038 P2 those are not under projects/ at all (they mount at private-projects/). The commons is one submodule, so projects/ is either fully checked out or empty; validate_manifests.py's ratchet is what refuses the empty case",
-    "interfaces_declared": 1481,
+    "interfaces_declared": 2069,
     "interfaces_with_resolved_family": 382,
     "objects_with_resolved_family": 235,
     "author_declared_pairs_in_scope": 440,
@@ -22,7 +22,7 @@
     "edges": 454,
     "isolated_graph_nodes": 66,
     "density_pct_over_graph_nodes": 1.6512,
-    "density_pct_over_catalog": 0.1893,
+    "density_pct_over_catalog": 0.1276,
     "author_declared_pairs_reproduced": 176,
     "author_declared_pairs_missing": 264,
     "author_declared_pairs_without_shared_family": 241
@@ -43,7 +43,7 @@
       "graph_nodes": 235,
       "isolated_graph_nodes_after": 62,
       "density_pct_over_graph_nodes": 2.1822,
-      "density_pct_over_catalog": 0.2502
+      "density_pct_over_catalog": 0.1687
     },
     {
       "tranche": "plausible",
@@ -55,7 +55,7 @@
       "graph_nodes": 235,
       "isolated_graph_nodes_after": 51,
       "density_pct_over_graph_nodes": 2.2368,
-      "density_pct_over_catalog": 0.2565
+      "density_pct_over_catalog": 0.1729
     },
     {
       "tranche": "speculative",
@@ -67,13 +67,13 @@
       "graph_nodes": 235,
       "isolated_graph_nodes_after": 39,
       "density_pct_over_graph_nodes": 2.6659,
-      "density_pct_over_catalog": 0.3057
+      "density_pct_over_catalog": 0.206
     }
   ],
   "rejected_interfaces": {
     "counts": {
       "standard_absent": 26,
-      "standard_internal": 859,
+      "standard_internal": 1447,
       "standard_unrecognized": 214
     },
     "unrecognized_standards": [

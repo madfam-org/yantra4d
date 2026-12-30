@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs shamisen-box",
+  "createdAt": "2026-12-30T07:27:42.772Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/shamisen-box",
+  "kernel": "cadquery",
+  "parts": [
+    "rim"
+  ],
+  "mode": "rim",
+  "sha256": "074baa3e32cd780c3d4d46857c4d6db152db073bdd07c2879432a12969ce1664"
+}

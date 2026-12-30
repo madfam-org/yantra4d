@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bow-wheel",
+  "createdAt": "2026-12-30T07:27:33.913Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bow-wheel",
+  "kernel": "cadquery",
+  "parts": [
+    "wheel"
+  ],
+  "mode": "wheel",
+  "sha256": "cd3cd690a0b2f09d332f49f4d7f87b159980165ec149555dd8d9d3647b53d123"
+}

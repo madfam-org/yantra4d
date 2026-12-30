@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs tangent-key",
+  "createdAt": "2026-12-30T07:27:43.955Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/tangent-key",
+  "kernel": "cadquery",
+  "parts": [
+    "key"
+  ],
+  "mode": "key",
+  "sha256": "0d34d3556ff84d95c6673fe958551d589d488c814c28639a80829c85d679cda7"
+}

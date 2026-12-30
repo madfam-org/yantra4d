@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs brass-mouthpiece",
+  "createdAt": "2026-12-30T07:27:34.479Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/brass-mouthpiece",
+  "kernel": "cadquery",
+  "parts": [
+    "cup"
+  ],
+  "mode": "cup",
+  "sha256": "7f91639581309e36300852096458279d265c79020781b5b59089b6b33b86982a"
+}

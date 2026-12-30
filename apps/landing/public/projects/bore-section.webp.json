@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bore-section",
+  "createdAt": "2026-12-30T07:27:33.832Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bore-section",
+  "kernel": "cadquery",
+  "parts": [
+    "bore"
+  ],
+  "mode": "bore",
+  "sha256": "8fe4948116f77cac5a2227b43ac9514bb0d8d6feecffc07ccf7b81653e3b051c"
+}

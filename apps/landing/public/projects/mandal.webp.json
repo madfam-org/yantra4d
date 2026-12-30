@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs mandal",
+  "createdAt": "2026-12-30T07:27:40.188Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/mandal",
+  "kernel": "cadquery",
+  "parts": [
+    "crown"
+  ],
+  "mode": "crown",
+  "sha256": "9c59992cc9d9c64b27234ccd396a2133eb4739bcad8d8f0f458d9ac73407b51b"
+}

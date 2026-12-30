@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs cymbal-strap",
+  "createdAt": "2026-12-30T07:27:35.867Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/cymbal-strap",
+  "kernel": "cadquery",
+  "parts": [
+    "loop"
+  ],
+  "mode": "loop",
+  "sha256": "ff57d8714095c035ed8b1fc4720fbb031c13d20a579702f77cb3725e0f136ef6"
+}

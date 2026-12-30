@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs sound-post",
+  "createdAt": "2026-12-30T07:27:43.339Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/sound-post",
+  "kernel": "cadquery",
+  "parts": [
+    "post"
+  ],
+  "mode": "post",
+  "sha256": "e1d22444010c284478d2047a4d1ef6794f67094e09e52c40ea645929a756f06f"
+}

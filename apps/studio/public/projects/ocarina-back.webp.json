@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs ocarina-back",
+  "createdAt": "2026-12-30T07:27:40.679Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/ocarina-back",
+  "kernel": "cadquery",
+  "parts": [
+    "back"
+  ],
+  "mode": "back",
+  "sha256": "7c7a625fc91cec82924c6f9ce56bebc2a9e49261b07e6da6b24971983604cd85"
+}

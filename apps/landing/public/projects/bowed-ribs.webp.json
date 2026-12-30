@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bowed-ribs",
+  "createdAt": "2026-12-30T07:27:34.400Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bowed-ribs",
+  "kernel": "cadquery",
+  "parts": [
+    "ribs"
+  ],
+  "mode": "ribs",
+  "sha256": "a928835b7d64f24eed133fb133468a0fe31cafd70405010f3c196f89444f972b"
+}

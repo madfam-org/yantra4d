@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs gourd-plate",
+  "createdAt": "2026-12-30T07:27:37.575Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/gourd-plate",
+  "kernel": "cadquery",
+  "parts": [
+    "plate"
+  ],
+  "mode": "plate",
+  "sha256": "4abd0481989511512dbb7dbacbcc103d48a2acbb9171ffdb2b78a1b14e954ca0"
+}

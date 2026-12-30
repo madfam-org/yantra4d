@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs zither-table",
+  "createdAt": "2026-12-30T07:29:26.472Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/zither-table",
+  "kernel": "cadquery",
+  "parts": [
+    "table"
+  ],
+  "mode": "table",
+  "sha256": "d9073ccc3e8eddba8925587254d8a6bf6e6cbfaf01013fe1700f85009ddab3e8"
+}

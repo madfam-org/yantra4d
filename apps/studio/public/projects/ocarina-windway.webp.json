@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs ocarina-windway",
+  "createdAt": "2026-12-30T07:27:40.843Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/ocarina-windway",
+  "kernel": "cadquery",
+  "parts": [
+    "channel"
+  ],
+  "mode": "channel",
+  "sha256": "7e8cb339193b84886a1de465fe4b3f507ba3a5af5b95452f2bd015a2c6995707"
+}

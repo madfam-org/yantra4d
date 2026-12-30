@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs sawari-contact",
+  "createdAt": "2026-12-30T07:27:42.555Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/sawari-contact",
+  "kernel": "cadquery",
+  "parts": [
+    "rest"
+  ],
+  "mode": "rest",
+  "sha256": "3a9d5bfb9ce1f30cd0648e48a9fc02b2887c9e1b9e6dae1aaeab1756bb257d87"
+}

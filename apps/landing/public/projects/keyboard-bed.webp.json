@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs keyboard-bed",
+  "createdAt": "2026-12-30T07:27:39.601Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/keyboard-bed",
+  "kernel": "cadquery",
+  "parts": [
+    "bed"
+  ],
+  "mode": "bed",
+  "sha256": "e76c008c50f95b5ddcb3716c5253b48e8e4505fcadfbbf21013715568239b15c"
+}

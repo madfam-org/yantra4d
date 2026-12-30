@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs drum-stand",
+  "createdAt": "2026-12-30T07:27:36.752Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/drum-stand",
+  "kernel": "cadquery",
+  "parts": [
+    "stand"
+  ],
+  "mode": "stand",
+  "sha256": "414d8dc6024fec0a1400bf8b46d351234b161953fa2027e31e548a132921ae88"
+}

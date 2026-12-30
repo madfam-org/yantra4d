@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bowed-fingerboard",
+  "createdAt": "2026-12-30T07:27:34.234Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bowed-fingerboard",
+  "kernel": "cadquery",
+  "parts": [
+    "board"
+  ],
+  "mode": "board",
+  "sha256": "578c9a2fe5e1f92ad1303e64261b9563c5d8c214876ad124c2d3f3765c14f418"
+}

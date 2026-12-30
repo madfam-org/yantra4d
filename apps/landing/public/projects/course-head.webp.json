@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs course-head",
+  "createdAt": "2026-12-30T07:27:35.529Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/course-head",
+  "kernel": "cadquery",
+  "parts": [
+    "head"
+  ],
+  "mode": "head",
+  "sha256": "6b3d97f58a936c4e179290536225392a801c2b6d1761f20e23d2cbfd1db444ef"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs indexed-dial",
+  "createdAt": "2026-12-30T07:27:39.088Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/indexed-dial",
+  "kernel": "cadquery",
+  "parts": [
+    "dial"
+  ],
+  "mode": "dial",
+  "sha256": "20ca7d67bae8b13c9321c2af5aa03c74526dacfa67f0c0c4e82948f7bd655e64"
+}

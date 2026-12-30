@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs arched-stop",
+  "createdAt": "2026-12-30T07:27:32.753Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/arched-stop",
+  "kernel": "cadquery",
+  "parts": [
+    "fret"
+  ],
+  "mode": "fret",
+  "sha256": "dbb72397fe01006a52f36decc548eb074a89e4c469c7d4d4fa4f40a97adb5670"
+}

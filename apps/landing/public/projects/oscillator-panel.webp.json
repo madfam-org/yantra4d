@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs oscillator-panel",
+  "createdAt": "2026-12-30T07:27:41.092Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/oscillator-panel",
+  "kernel": "cadquery",
+  "parts": [
+    "panel"
+  ],
+  "mode": "panel",
+  "sha256": "e44c7c75c63acce7a4e3f49d31d31c8aef9b521e12754919aabf623da5e58e1d"
+}

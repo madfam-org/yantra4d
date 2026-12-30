@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs drone-reed",
+  "createdAt": "2026-12-30T07:27:36.286Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/drone-reed",
+  "kernel": "cadquery",
+  "parts": [
+    "socket"
+  ],
+  "mode": "socket",
+  "sha256": "704d64d80cc075b2a1663776733b10c7c8259fc047eda2753272ddb31cb9e251"
+}

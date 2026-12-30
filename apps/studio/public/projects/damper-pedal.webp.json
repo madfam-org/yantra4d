@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs damper-pedal",
+  "createdAt": "2026-12-30T07:27:35.952Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/damper-pedal",
+  "kernel": "cadquery",
+  "parts": [
+    "pedal"
+  ],
+  "mode": "pedal",
+  "sha256": "f86445a059a3c2c788ee67c33df4cce97c56847316e346e94d952e7af657365f"
+}

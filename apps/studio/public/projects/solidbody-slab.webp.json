@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs solidbody-slab",
+  "createdAt": "2026-12-30T07:27:43.265Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/solidbody-slab",
+  "kernel": "cadquery",
+  "parts": [
+    "body"
+  ],
+  "mode": "body",
+  "sha256": "38779ac4ab2339b2188770a8c8951e8af3f12afb39bdec10859931bd5319bcb3"
+}

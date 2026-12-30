@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs drum-riser",
+  "createdAt": "2026-12-30T07:27:36.640Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/drum-riser",
+  "kernel": "cadquery",
+  "parts": [
+    "deck"
+  ],
+  "mode": "deck",
+  "sha256": "5aea09e7c0f86b68ab0ee9406362673b899a0faaa604956befb11ae1a0116ba2"
+}

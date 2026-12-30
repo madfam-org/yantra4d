@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs course-bearing",
+  "createdAt": "2026-12-30T07:27:35.349Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/course-bearing",
+  "kernel": "cadquery",
+  "parts": [
+    "support"
+  ],
+  "mode": "support",
+  "sha256": "6b1048804051b65d4630b0825e50811fa325d61afd91ada2024a2a1350400f5d"
+}

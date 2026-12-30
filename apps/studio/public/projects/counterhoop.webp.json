@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs counterhoop",
+  "createdAt": "2026-12-30T07:27:35.265Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/counterhoop",
+  "kernel": "cadquery",
+  "parts": [
+    "hoop"
+  ],
+  "mode": "hoop",
+  "sha256": "1ec37d69b58121c7eddcce06c74f2299fba1a6e3f7ba3911365d4a42a5720227"
+}

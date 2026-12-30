@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs open-pot",
+  "createdAt": "2026-12-30T07:27:40.923Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/open-pot",
+  "kernel": "cadquery",
+  "parts": [
+    "pot"
+  ],
+  "mode": "pot",
+  "sha256": "ab98183620dd4b0bf01e96b5b408135f1a7f7e30335e65424d549407f2b128f3"
+}

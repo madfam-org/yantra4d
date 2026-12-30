@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs qanun-table",
+  "createdAt": "2026-12-30T07:27:42.076Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/qanun-table",
+  "kernel": "cadquery",
+  "parts": [
+    "table"
+  ],
+  "mode": "table",
+  "sha256": "017e3f8ae099344d7277de79f49f9938df920b0cedd737778ee4d6775eef4ba7"
+}

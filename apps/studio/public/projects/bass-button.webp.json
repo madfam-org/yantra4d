@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bass-button",
+  "createdAt": "2026-12-30T07:27:33.432Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bass-button",
+  "kernel": "cadquery",
+  "parts": [
+    "button"
+  ],
+  "mode": "button",
+  "sha256": "9fd008183111589909fa44ead93e5a5ba502052fc96bbbbd0836a6fcdd7844bb"
+}

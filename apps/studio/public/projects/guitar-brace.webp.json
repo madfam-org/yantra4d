@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs guitar-brace",
+  "createdAt": "2026-12-30T07:27:37.656Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/guitar-brace",
+  "kernel": "cadquery",
+  "parts": [
+    "brace"
+  ],
+  "mode": "brace",
+  "sha256": "65abf9a6f4291a968926fe8bc6bf66c0fd61ffdc1f30fdc1a01cfaff2931bd49"
+}

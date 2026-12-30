@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs jawari-face",
+  "createdAt": "2026-12-30T07:27:39.424Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/jawari-face",
+  "kernel": "cadquery",
+  "parts": [
+    "face"
+  ],
+  "mode": "face",
+  "sha256": "e93c380477f70259156de205f03b345c87d9667f4e283300db557da780d82781"
+}

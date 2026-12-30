@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs pluck-jack",
+  "createdAt": "2026-12-30T07:27:41.905Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/pluck-jack",
+  "kernel": "cadquery",
+  "parts": [
+    "jack"
+  ],
+  "mode": "jack",
+  "sha256": "d86f82bbc0b907db6015a1f21623053c656bb275bf310e5daf893c28feb760f7"
+}

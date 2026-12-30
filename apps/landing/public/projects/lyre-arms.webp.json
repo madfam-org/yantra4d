@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs lyre-arms",
+  "createdAt": "2026-12-30T07:27:39.924Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/lyre-arms",
+  "kernel": "cadquery",
+  "parts": [
+    "frame"
+  ],
+  "mode": "frame",
+  "sha256": "53bbfc97ff168c769483c2738855bd5235e0ca6928441597d30ac94b232bf57c"
+}

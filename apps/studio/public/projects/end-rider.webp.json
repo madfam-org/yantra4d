@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs end-rider",
+  "createdAt": "2026-12-30T07:27:36.909Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/end-rider",
+  "kernel": "cadquery",
+  "parts": [
+    "rider"
+  ],
+  "mode": "rider",
+  "sha256": "d8165ecc8e8e1650f11d833cbb3050ccf5de1667645272aac3dfd89ae8ccb13c"
+}

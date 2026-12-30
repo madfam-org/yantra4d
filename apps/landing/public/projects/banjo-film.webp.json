@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs banjo-film",
+  "createdAt": "2026-12-30T07:27:32.941Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/banjo-film",
+  "kernel": "cadquery",
+  "parts": [
+    "film"
+  ],
+  "mode": "film",
+  "sha256": "40f14eb1624ce008ca40b4b3acfb572f4277761ec58dfc157ffadd2532871789"
+}

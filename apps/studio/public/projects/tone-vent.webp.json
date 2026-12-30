@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs tone-vent",
+  "createdAt": "2026-12-30T07:27:44.110Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/tone-vent",
+  "kernel": "cadquery",
+  "parts": [
+    "vent"
+  ],
+  "mode": "vent",
+  "sha256": "ca9d74ab845c75edc6b1ae08e94caeac326f2e13e3229c0c748be4c6c6ddf0de"
+}

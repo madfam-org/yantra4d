@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bowed-neck",
+  "createdAt": "2026-12-30T07:27:34.322Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bowed-neck",
+  "kernel": "cadquery",
+  "parts": [
+    "neck"
+  ],
+  "mode": "neck",
+  "sha256": "79263bd0a66e9c4d807343588264959814503e615c59021b4d75f211a0157ab1"
+}

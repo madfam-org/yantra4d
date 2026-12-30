@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs hammer-head",
+  "createdAt": "2026-12-30T07:27:38.178Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/hammer-head",
+  "kernel": "cadquery",
+  "parts": [
+    "hammer"
+  ],
+  "mode": "hammer",
+  "sha256": "2ed6ed303753dddc530fa93b7d4c0d7cda350da81f7ed81b551198dbd010c572"
+}

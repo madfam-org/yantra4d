@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs accordion-bellows",
+  "createdAt": "2026-12-30T07:27:32.658Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/accordion-bellows",
+  "kernel": "cadquery",
+  "parts": [
+    "bellows"
+  ],
+  "mode": "bellows",
+  "sha256": "221463a28b0be0dcf17fea087eed547e441a5138b43c42a33cb38d03a4f2500b"
+}

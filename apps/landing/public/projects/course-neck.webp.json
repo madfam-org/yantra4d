@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs course-neck",
+  "createdAt": "2026-12-30T07:27:35.618Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/course-neck",
+  "kernel": "cadquery",
+  "parts": [
+    "neck"
+  ],
+  "mode": "neck",
+  "sha256": "018c6b2d085a9d189c95765a8a43e390317a8750907213892d9ff90ad1f7118b"
+}

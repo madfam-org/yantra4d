@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs crash-plate",
+  "createdAt": "2026-12-30T07:27:35.705Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/crash-plate",
+  "kernel": "cadquery",
+  "parts": [
+    "plate"
+  ],
+  "mode": "plate",
+  "sha256": "f1c821cd8fc29e8b4e73cd76bb2ef038b1c2be313e5d412eddad3b0dcd6ff173"
+}

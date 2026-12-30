@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bell-casting",
+  "createdAt": "2026-12-30T07:27:33.514Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bell-casting",
+  "kernel": "cadquery",
+  "parts": [
+    "bell"
+  ],
+  "mode": "bell",
+  "sha256": "5b90dfe0805eea3f29cddee22810c0ba7dce879cee4c40b1fd5a5fe43567dc39"
+}

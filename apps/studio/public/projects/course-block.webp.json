@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs course-block",
+  "createdAt": "2026-12-30T07:27:35.442Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/course-block",
+  "kernel": "cadquery",
+  "parts": [
+    "block"
+  ],
+  "mode": "block",
+  "sha256": "96aec5fb57a77e43dbed8293ea531b7c8f81256de086dddb4272e3f5dbe43d12"
+}

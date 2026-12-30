@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bar-stand",
+  "createdAt": "2026-12-30T07:27:33.193Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bar-stand",
+  "kernel": "cadquery",
+  "parts": [
+    "stand"
+  ],
+  "mode": "stand",
+  "sha256": "a57056918d3ed7c4591c48924b285c8ebed78248d84a4ecd276544b665735673"
+}

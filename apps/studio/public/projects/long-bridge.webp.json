@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs long-bridge",
+  "createdAt": "2026-12-30T07:27:39.847Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/long-bridge",
+  "kernel": "cadquery",
+  "parts": [
+    "bridge"
+  ],
+  "mode": "bridge",
+  "sha256": "13eed47fc4884e5778f0184c6f46e54b87dc650cf83e0bee51f80ed0a01ca397"
+}

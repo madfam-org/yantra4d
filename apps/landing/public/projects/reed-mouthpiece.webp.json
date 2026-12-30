@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs reed-mouthpiece",
+  "createdAt": "2026-12-30T07:27:42.325Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/reed-mouthpiece",
+  "kernel": "cadquery",
+  "parts": [
+    "mouthpiece"
+  ],
+  "mode": "mouthpiece",
+  "sha256": "00efb39b6847ea961e03b9230e2606460f4dd2bfc22ea95fcdea616674c8a400"
+}

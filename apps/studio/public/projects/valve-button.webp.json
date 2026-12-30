@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs valve-button",
+  "createdAt": "2026-12-30T07:29:25.449Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/valve-button",
+  "kernel": "cadquery",
+  "parts": [
+    "button"
+  ],
+  "mode": "button",
+  "sha256": "f9ba292a99c67d78a63a499786a57281118e8407ed3d30f76a65c1b8cf717119"
+}

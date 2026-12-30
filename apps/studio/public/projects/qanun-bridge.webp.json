@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs qanun-bridge",
+  "createdAt": "2026-12-30T07:27:41.996Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/qanun-bridge",
+  "kernel": "cadquery",
+  "parts": [
+    "bridge"
+  ],
+  "mode": "bridge",
+  "sha256": "63dfff9ad80098c96d9d53d479310ed03985b676f00b780ee47c19c994608716"
+}

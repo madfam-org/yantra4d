@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs flue-pipe",
+  "createdAt": "2026-12-30T07:27:37.060Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/flue-pipe",
+  "kernel": "cadquery",
+  "parts": [
+    "pipe"
+  ],
+  "mode": "pipe",
+  "sha256": "35a43550ef49338af6c4f001b681685ee8c248d4bad8668a65d5be5f7639ee6d"
+}

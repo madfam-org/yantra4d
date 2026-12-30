@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs magnetic-pickup",
+  "createdAt": "2026-12-30T07:27:40.083Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/magnetic-pickup",
+  "kernel": "cadquery",
+  "parts": [
+    "pickup"
+  ],
+  "mode": "pickup",
+  "sha256": "cb2819342df8b2f1933a4729aeebdce303c897a497c46e0a4eb8fd42095a6618"
+}

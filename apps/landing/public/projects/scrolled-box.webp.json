@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs scrolled-box",
+  "createdAt": "2026-12-30T07:27:42.647Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/scrolled-box",
+  "kernel": "cadquery",
+  "parts": [
+    "box"
+  ],
+  "mode": "box",
+  "sha256": "ce3a1116491f6a00dd47e2d9788462af64dd5d18fc7d1618d1dea86e727dc646"
+}

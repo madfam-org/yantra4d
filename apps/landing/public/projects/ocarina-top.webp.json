@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs ocarina-top",
+  "createdAt": "2026-12-30T07:27:40.763Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/ocarina-top",
+  "kernel": "cadquery",
+  "parts": [
+    "top"
+  ],
+  "mode": "top",
+  "sha256": "ddffffe176e196ab1fc529c73bab75ba4d49783826366f3a64e8e6d4c6645d8f"
+}

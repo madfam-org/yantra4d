@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs gourd-chamber",
+  "createdAt": "2026-12-30T07:27:37.487Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/gourd-chamber",
+  "kernel": "cadquery",
+  "parts": [
+    "shell"
+  ],
+  "mode": "shell",
+  "sha256": "7bcb7f10ce37614dacfc7e00742fa36068ee861851dceb69a49e0b982224907a"
+}

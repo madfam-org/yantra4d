@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs wheel-crank",
+  "createdAt": "2026-12-30T07:29:25.967Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/wheel-crank",
+  "kernel": "cadquery",
+  "parts": [
+    "crank"
+  ],
+  "mode": "crank",
+  "sha256": "9ad42cb7e58d87ce26b3a8a416cd7f8d3705c48e0f12cf3abd2e6cd009ca9e5a"
+}

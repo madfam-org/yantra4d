@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs pitch-aerial",
+  "createdAt": "2026-12-30T07:27:41.715Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/pitch-aerial",
+  "kernel": "cadquery",
+  "parts": [
+    "aerial"
+  ],
+  "mode": "aerial",
+  "sha256": "1e3a9bb8e443b0b39bf2d6aaf42c0caa4469b3df647f8bd7cb49b34363427934"
+}

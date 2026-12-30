@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs neck-gourd",
+  "createdAt": "2026-12-30T07:27:40.560Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/neck-gourd",
+  "kernel": "cadquery",
+  "parts": [
+    "bulb"
+  ],
+  "mode": "bulb",
+  "sha256": "ce2dd963f3657defed09767f5b5bd004265e6945a815f1bbe2dfb49146ce523b"
+}

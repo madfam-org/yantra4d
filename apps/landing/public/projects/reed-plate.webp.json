@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs reed-plate",
+  "createdAt": "2026-12-30T07:27:42.402Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/reed-plate",
+  "kernel": "cadquery",
+  "parts": [
+    "plate"
+  ],
+  "mode": "plate",
+  "sha256": "0e1bf4f6f60175bdef9eed26890f573d5ff7c404b88e263bd21d9dbaf8cd332c"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs harmonica-comb",
+  "createdAt": "2026-12-30T07:27:38.270Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/harmonica-comb",
+  "kernel": "cadquery",
+  "parts": [
+    "comb"
+  ],
+  "mode": "comb",
+  "sha256": "ac377f0233234a0f4a081911fae0c729fb9ea4a7d38aca658f8c13e5b7b2b6ac"
+}

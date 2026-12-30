@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs closed-drum",
+  "createdAt": "2026-12-30T07:27:35.176Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/closed-drum",
+  "kernel": "cadquery",
+  "parts": [
+    "bowl"
+  ],
+  "mode": "bowl",
+  "sha256": "533588851b29dfa5bbf346ca228446f53f3d3a58cf535a25d9d24fe3eac88821"
+}

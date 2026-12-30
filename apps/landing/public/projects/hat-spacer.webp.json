@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs hat-spacer",
+  "createdAt": "2026-12-30T07:27:38.826Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/hat-spacer",
+  "kernel": "cadquery",
+  "parts": [
+    "sleeve"
+  ],
+  "mode": "sleeve",
+  "sha256": "0a71f7a0fdbdcac46d9afca079fe3cb01fdea61726995882d0ada55c9f1d7b04"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs shamisen-skin",
+  "createdAt": "2026-12-30T07:27:42.855Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/shamisen-skin",
+  "kernel": "cadquery",
+  "parts": [
+    "skin"
+  ],
+  "mode": "skin",
+  "sha256": "a54b28a3adda76fd93b117315d27e9325539277fd85bf810144628f96d02bcec"
+}

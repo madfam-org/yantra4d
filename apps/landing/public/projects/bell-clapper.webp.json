@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bell-clapper",
+  "createdAt": "2026-12-30T07:27:33.587Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bell-clapper",
+  "kernel": "cadquery",
+  "parts": [
+    "clapper"
+  ],
+  "mode": "clapper",
+  "sha256": "c9a684c625e3ec57c5b29b8e69b43064022ee62309088154ddb211edcfea5456"
+}

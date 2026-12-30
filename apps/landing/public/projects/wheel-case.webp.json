@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs wheel-case",
+  "createdAt": "2026-12-30T07:29:25.882Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/wheel-case",
+  "kernel": "cadquery",
+  "parts": [
+    "shell"
+  ],
+  "mode": "shell",
+  "sha256": "1f44b4325773af512a4cfacd8c4f0e034d828e420779b4c3d97a9eb53ccd461e"
+}

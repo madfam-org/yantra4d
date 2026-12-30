@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs raised-tailpiece",
+  "createdAt": "2026-12-30T07:27:42.154Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/raised-tailpiece",
+  "kernel": "cadquery",
+  "parts": [
+    "tail"
+  ],
+  "mode": "tail",
+  "sha256": "e7f9f799bb0463999e883c49fc90dbc7cd2f9e3b0cd39b9500578ca32d12a7bd"
+}

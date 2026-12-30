@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs drum-pair",
+  "createdAt": "2026-12-30T07:27:36.505Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/drum-pair",
+  "kernel": "cadquery",
+  "parts": [
+    "stand"
+  ],
+  "mode": "stand",
+  "sha256": "197fa68d7c7900128d4f80b96be86f6ae1fb84c69d7ebcbfc2f2b78a2557aad3"
+}

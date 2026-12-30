@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs wing-rim",
+  "createdAt": "2026-12-30T07:29:26.304Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/wing-rim",
+  "kernel": "cadquery",
+  "parts": [
+    "rim"
+  ],
+  "mode": "rim",
+  "sha256": "6c9803fd56f799dad113411e8d8c6426063b91738b86b45ccb074f43f59b8a79"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs heterodyne-case",
+  "createdAt": "2026-12-30T07:27:38.910Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/heterodyne-case",
+  "kernel": "cadquery",
+  "parts": [
+    "case"
+  ],
+  "mode": "case",
+  "sha256": "2b24da92e1066c210ccc258eac6c20b127e09c11406412e2c79549038298e0fc"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs flared-bell",
+  "createdAt": "2026-12-30T07:27:36.984Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/flared-bell",
+  "kernel": "cadquery",
+  "parts": [
+    "bell"
+  ],
+  "mode": "bell",
+  "sha256": "d814d654f4a779a310f427c2bef394ea82a954a52f28bf7b58c75aeadd3429fb"
+}

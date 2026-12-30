@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs snare-strands",
+  "createdAt": "2026-12-30T07:27:43.187Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/snare-strands",
+  "kernel": "cadquery",
+  "parts": [
+    "wires"
+  ],
+  "mode": "wires",
+  "sha256": "b5f463b8c2a9a3c670fee35965100f7b8272715df3b6a9e2313bfae487e8b00c"
+}

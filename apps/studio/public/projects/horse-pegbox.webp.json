@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs horse-pegbox",
+  "createdAt": "2026-12-30T07:27:38.995Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/horse-pegbox",
+  "kernel": "cadquery",
+  "parts": [
+    "head"
+  ],
+  "mode": "head",
+  "sha256": "31423d214e7af2bcf54023f186fe518dce65cebc869a7fa893a4a587778c8cd3"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs lyre-bowl",
+  "createdAt": "2026-12-30T07:27:40.000Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/lyre-bowl",
+  "kernel": "cadquery",
+  "parts": [
+    "bowl"
+  ],
+  "mode": "bowl",
+  "sha256": "3e2e67c23d16670914ee1d79c6d77554a93c78e19c3684b845bed58876998416"
+}

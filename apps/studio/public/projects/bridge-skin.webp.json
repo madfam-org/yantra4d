@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bridge-skin",
+  "createdAt": "2026-12-30T07:27:34.651Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bridge-skin",
+  "kernel": "cadquery",
+  "parts": [
+    "skin"
+  ],
+  "mode": "skin",
+  "sha256": "68a922aff8a2ecfbc98859b7601b688cd3a1cf86571bf73be9c57b250b961423"
+}

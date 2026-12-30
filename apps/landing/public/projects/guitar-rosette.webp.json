@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs guitar-rosette",
+  "createdAt": "2026-12-30T07:27:37.994Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/guitar-rosette",
+  "kernel": "cadquery",
+  "parts": [
+    "rosette"
+  ],
+  "mode": "rosette",
+  "sha256": "7f15e0b34c345165c2d7a00eceb18ffbdaa4c9ffff7f1944b230f575d3ea7415"
+}

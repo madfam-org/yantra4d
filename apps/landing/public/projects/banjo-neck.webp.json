@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs banjo-neck",
+  "createdAt": "2026-12-30T07:27:33.024Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/banjo-neck",
+  "kernel": "cadquery",
+  "parts": [
+    "neck"
+  ],
+  "mode": "neck",
+  "sha256": "eb6b8d10c491b9aee9762acb2e4fee307925bc90bbe42cd0c57f0a9c6a3f235b"
+}

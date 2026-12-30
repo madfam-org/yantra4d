@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs tail-stud",
+  "createdAt": "2026-12-30T07:27:43.778Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/tail-stud",
+  "kernel": "cadquery",
+  "parts": [
+    "stud"
+  ],
+  "mode": "stud",
+  "sha256": "650d1f91ca42429f9f846a4a8aebdcc1222f0085e162d705ae65a7e2b4569828"
+}

@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs bar-return",
+  "createdAt": "2026-12-30T07:27:33.108Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/bar-return",
+  "kernel": "cadquery",
+  "parts": [
+    "resonator"
+  ],
+  "mode": "resonator",
+  "sha256": "30ece3aec44b07f51298ffadd7720a1806897cb11f35ac79b7a4b243958c8c2e"
+}

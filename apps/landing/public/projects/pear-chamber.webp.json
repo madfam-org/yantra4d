@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs pear-chamber",
+  "createdAt": "2026-12-30T07:27:41.353Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/pear-chamber",
+  "kernel": "cadquery",
+  "parts": [
+    "shell"
+  ],
+  "mode": "shell",
+  "sha256": "95ee9df95abf248ef1cf00c23071c6f892b7f406c0a98c71b8beb206c97f4cfd"
+}

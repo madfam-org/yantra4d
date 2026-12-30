@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs harp-eye",
+  "createdAt": "2026-12-30T07:27:38.452Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/harp-eye",
+  "kernel": "cadquery",
+  "parts": [
+    "anchor"
+  ],
+  "mode": "anchor",
+  "sha256": "996dd575098687992a29a3fc63f8728cf784e57fd4ef5f4c750ef868064461e4"
+}

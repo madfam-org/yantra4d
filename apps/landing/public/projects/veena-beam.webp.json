@@ -1,0 +1,11 @@
+{
+  "prompt": "python scripts/dev/render_commons_thumbnails.py render --depth --out STAGING --slugs veena-beam",
+  "createdAt": "2026-12-30T07:29:25.536Z",
+  "origin": "https://github.com/madfam-org/solid-hyperobjects/tree/da1730bee4dc17ac5fee09f3004f8b953a8e2601/veena-beam",
+  "kernel": "cadquery",
+  "parts": [
+    "neck"
+  ],
+  "mode": "neck",
+  "sha256": "ccb40c0507e821d63745884b47879c235a4d7dd1a41cf410f47d87d71bb81b02"
+}

@@ -654,6 +654,10 @@ export default function ProjectsView() {
             </span>
           )}
         </div>
+        <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary-readable hover:underline sm:ml-auto"
+          to="/projects?instrument=classical-guitar">
+          <Layers className="size-4" aria-hidden /> {t('instrument.browse')}
+        </Link>
         <AuthGate tier="pro">
           <Button
             variant="outline"

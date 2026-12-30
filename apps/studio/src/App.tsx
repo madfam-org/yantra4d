@@ -26,6 +26,7 @@ import SynthesisModal from './components/studio/SynthesisModal'
 import { ErrorBoundary } from './components/feedback/ErrorBoundary'
 import './index.css'
 
+const InstrumentSet = lazy(() => import('./components/instruments/InstrumentSet'))
 const NestingSet = lazy(() => import('./components/nesting/NestingSet'))
 const ProjectsView = lazy(() => import('./components/project/ProjectsView'))
 // Admins get the upload wizard; everyone else the pull-request route (OnboardRoute).
@@ -145,15 +146,17 @@ function App() {
 
   if (!isEmbed && currentView === 'projects') {
     const nestingSet = searchParams.get('set') === 'nesting-vessel'
+    const instrumentSet = !nestingSet && searchParams.has('instrument')
     return (
       <div className="flex flex-col h-dvh w-full bg-background text-foreground">
-        <SiteHeader catalog={!nestingSet} theme={theme} cycleTheme={cycleTheme} t={t} />
+        <SiteHeader catalog={!nestingSet && !instrumentSet} theme={theme} cycleTheme={cycleTheme} t={t} />
         {isDemo && <DemoBanner />}
         <RateLimitBanner />
         <main data-scroll-root className="flex-1 overflow-y-auto">
           <ErrorBoundary t={t}>
             <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground">{t('ui.loading')}</div>}>
-              {nestingSet ? <NestingSet showKit={searchParams.get('plates') === 'a1'} /> : <ProjectsView />}
+              {nestingSet ? <NestingSet showKit={searchParams.get('plates') === 'a1'} />
+                : instrumentSet ? <InstrumentSet /> : <ProjectsView />}
             </Suspense>
           </ErrorBoundary>
         </main>

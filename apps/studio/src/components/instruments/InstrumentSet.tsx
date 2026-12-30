@@ -1,0 +1,233 @@
+import { useEffect, useState, type ChangeEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowUpRight, ChevronDown, Download, FileDown, Layers, Network, Waves } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { encodeParams } from '@/hooks/project/useShareableUrl'
+import { useLanguage } from '@/contexts/system/LanguageProvider'
+import {
+  link, loadPack, models, nuit, resolve, target, text, vibes,
+  type Model, type Pack, type Part, type Selection, type Visibility,
+} from './inspection'
+import Viewport from './Viewport'
+import './instruments.css'
+
+function retrieve(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.download = name
+  a.href = url
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url),30000)
+}
+
+function studioPart(part: Part) {
+  const encoded = encodeParams(part.parameters,{})
+  const mode = part.mode ? '/' + part.mode : ''
+  return '/project/' + part.slug + mode + (encoded ? '?p=' + encoded : '')
+}
+
+function PartDetails({ part, pack }: { part: Part; pack: Pack }) {
+  const { t,language } = useLanguage()
+  const mm = (value: number) => value.toLocaleString(language,{ maximumFractionDigits: 3 })
+  const cartridge = part.type === 'cartridge'
+  const values = Object.entries(part.parameters)
+  return (
+    <div className="instrument-part">
+      <h3>{text(part.label,language)}</h3>
+      <span className="instrument-id">{part.id}</span>
+      <p>{t('instrument.dimensions')}</p>
+      <dl className="instrument-dims">
+        {part.mm.map((n,i) => <div key={i}>
+          <dt>{['X','Y','Z'][i]}</dt><dd>{mm(n)} <span>mm</span></dd>
+        </div>)}
+      </dl>
+      <div className="instrument-source">
+        <a href={part.source} target="_blank" rel="noreferrer">
+          {cartridge ? t('instrument.source') : t('instrument.standard')}
+          <ArrowUpRight aria-hidden />
+        </a>
+        <span className="instrument-id">{part.slug}</span>
+      </div>
+      {cartridge && <Link className="instrument-configure" to={studioPart(part)}>
+        {t('instrument.configure')}<ArrowUpRight aria-hidden />
+      </Link>}
+      {values.length > 0 && <details>
+        <summary>{t('instrument.inputs')}</summary>
+        <dl className="instrument-parameters">
+          {values.map(([key,val]) => <div key={key}><dt>{key}</dt><dd>{String(val)}</dd></div>)}
+        </dl>
+      </details>}
+      <details>
+        <summary>{t('instrument.provenance')}</summary>
+        <dl className="instrument-parameters">
+          <div><dt>{t('instrument.preset')}</dt><dd>{pack.inspection.instrument.preset}</dd></div>
+          <div><dt>{t('instrument.triangles')}</dt><dd>{part.triangles.toLocaleString(language)}</dd></div>
+          <div><dt>{t('instrument.revision')}</dt><dd>{pack.inspection.instrument.commit.slice(0,12)}</dd></div>
+        </dl>
+        <a href={pack.inspection.source} target="_blank" rel="noreferrer">
+          {t('instrument.assembly')}<ArrowUpRight aria-hidden />
+        </a>
+        <p>{t('instrument.precision')}</p>
+      </details>
+    </div>
+  )
+}
+
+function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model }) {
+  const { t,language } = useLanguage()
+  const navigate = useNavigate()
+  const [choice,setChoice] = useState<Selection>(() => target(pack.inspection,port))
+  const position = pack.inspection.positions[port]
+  const selected = choice.port === port ? choice : target(pack.inspection,port)
+  const part = pack.parts.get(selected.part)!
+  const related = new Set(position.related)
+  const relatedParts = position.related.map(id => pack.parts.get(id)!)
+  const others = pack.inspection.parts.filter(p => !related.has(p.id))
+  const spans = position.spans.filter(s => s.id === selected.part)
+  const span = spans[0] ?? (position.spans.length === 1 && related.has(selected.part) ? position.spans[0] : null)
+  const scale = pack.parts.get('neck')?.parameters.scale_length
+  const size = (x: number) => x.toLocaleString(language,{ maximumFractionDigits: 3 })
+  function choosePart(id: string) {
+    const view = selected.view === 'related' && !related.has(id) ? 'whole' : selected.view
+    setChoice({ port, part: id, view })
+  }
+  function changeView(view: Visibility) {
+    setChoice({ ...selected, view })
+  }
+  function changePort(e: ChangeEvent<HTMLSelectElement>) {
+    const value = resolve(model,e.target.value)
+    setChoice(target(pack.inspection,value))
+    navigate(link(model,value),{ replace:true })
+  }
+  const option = (p: Part) => <option value={p.id} key={p.id}>{text(p.label,language)} · {p.id}</option>
+  return (
+    <>
+      <div className="instrument-work">
+        <div className="instrument-setup">
+          <label>{t('instrument.position')}
+            <select value={port} onChange={changePort}>
+              {pack.inspection.positions.map((p,i) => <option key={i} value={i}>{text(p.label,language)}</option>)}
+            </select>
+            <ChevronDown className="instrument-arrow" aria-hidden />
+          </label>
+          <div className="instrument-related" role="group" aria-label={t('instrument.linked')}>
+            {relatedParts.map(p =>
+              <button key={p.id} type="button" aria-pressed={p.id === selected.part}
+                onClick={() => choosePart(p.id)}>
+                <span>{text(p.label,language)}</span>
+                <small>{t(p.id === position.primary ? 'instrument.control'
+                  : position.resonators.includes(p.id) ? 'instrument.resonator' : 'instrument.linked')}</small>
+              </button>)}
+          </div>
+        </div>
+        <div className="instrument-diagram">
+          <Viewport pack={pack} selection={selected} choosePart={choosePart} changeView={changeView} />
+          <div className="instrument-readings" aria-live="polite">
+            <div><span>{t('instrument.extent')}</span>
+              <strong>{model.mm.map(size).join(' × ')} mm</strong>
+            </div>
+            {span ? <div><span>{t('instrument.span')}</span><strong>{size(span.mm)} mm</strong></div>
+              : <div><span>{t('instrument.components')}</span><strong>{model.components.toLocaleString(language)}</strong></div>}
+            <div><span>{t('instrument.triangles')}</span><strong>{model.triangles.toLocaleString(language)}</strong></div>
+          </div>
+          {pack.warnings.map(message =>
+            <p className="instrument-warning" key={message}>
+              {message === "neck: constraint 'scale_length <= 420' does not hold" && typeof scale === 'number'
+                ? t('instrument.neckLimit',{ length: size(scale) })
+                : t('instrument.warning')+' '+message}
+            </p>)}
+        </div>
+        <div className="instrument-sources">
+          <label>{t('instrument.partlist',{ count: pack.parts.size })}
+            <select onChange={e => choosePart(e.target.value)} value={selected.part}>
+              <optgroup label={t('instrument.linked')}>{relatedParts.map(option)}</optgroup>
+              {!!others.length && <optgroup label={t('instrument.remaining')}>{others.map(option)}</optgroup>}
+            </select>
+            <ChevronDown className="instrument-arrow" aria-hidden />
+          </label>
+          <PartDetails part={part} pack={pack} />
+        </div>
+      </div>
+      <div className="instrument-handoff">
+        <div>
+          <a href={vibes(model,port)}><Waves aria-hidden />{t('instrument.lab')}</a>
+          <a href={nuit(model,port)}>{t('instrument.play')}<ArrowUpRight aria-hidden /></a>
+          <a href={pack.inspection.graph} target="_blank" rel="noreferrer"><Network aria-hidden />{t('instrument.graph')}</a>
+        </div>
+        <div>
+          <Button variant="outline" onClick={() => retrieve(pack.bill,model.slug+'.parts.csv')}>
+            <FileDown aria-hidden /> {t('instrument.bill')}
+          </Button>
+          <Button onClick={() => retrieve(pack.archive,model.slug+'.zip')}>
+            <Download aria-hidden /> {t('instrument.download')} · {(model.bytes/1000000).toLocaleString(language,{maximumFractionDigits:2})} MB
+          </Button>
+        </div>
+      </div>
+      <p className="instrument-footnote">{t('instrument.includes')}</p>
+    </>
+  )
+}
+
+function Ready({ model,port }: { model: Model; port: number }) {
+  const { t } = useLanguage()
+  const [pack,setPack] = useState<Pack | null>(null)
+  const [error,setError] = useState(false)
+  const [attempt,retry] = useState(0)
+  useEffect(() => {
+    const run = new AbortController()
+    // Fetch the renderer alongside the archive. The measurements work
+    // independently when a device cannot initialise WebGL.
+    void import('./viewer').catch(() => undefined)
+    loadPack(model,run.signal).then(
+      result => { if (!run.signal.aborted) setPack(result) },
+      () => { if (!run.signal.aborted) setError(true) },
+    )
+    return () => run.abort()
+  },[model,attempt])
+  if (error) return (
+    <div className="instrument-message">
+      <p role="alert">{t('instrument.error')}</p>
+      <Button onClick={() => { setError(false); retry(n => n+1) }}>{t('instrument.retry')}</Button>
+    </div>
+  )
+  if (!pack) return <div className="instrument-message" role="status">{t('instrument.opening')}</div>
+  return <Inspector pack={pack} port={port} model={model} />
+}
+
+export default function InstrumentSet() {
+  const { t,language } = useLanguage()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const key = params.get('instrument')
+  const model = models.find(m => m.slug === key) ?? models[0]
+  const port = resolve(model,params.get('port'))
+  function name(item: Model) {
+    const id = 'instrument.name.' + item.slug
+    const label = t(id)
+    return label === id ? text(item.name,language) : label
+  }
+  function change(e: ChangeEvent<HTMLSelectElement>) {
+    const next = models.find(m => m.slug === e.target.value)
+    if (next) navigate(link(next,next.start))
+  }
+  return (
+    <section className="instrument-set" aria-labelledby="instrument-title">
+      <Link to="/projects" className="instrument-back"><ArrowLeft aria-hidden />{t('instrument.back')}</Link>
+      <header>
+        <div>
+          <h1 id="instrument-title">{name(model)}</h1>
+          <p>{t('instrument.status')}</p>
+        </div>
+        <label><span><Layers aria-hidden /> {t('instrument.title',{ count: models.length })}</span>
+          <select value={model.slug} onChange={change}>
+            {[...models].sort((a,b) => name(a).localeCompare(name(b),language))
+              .map(m => <option value={m.slug} key={m.slug}>{name(m)}</option>)}
+          </select>
+          <ChevronDown className="instrument-arrow" aria-hidden />
+        </label>
+      </header>
+      {key && key !== model.slug && <p role="status">{t('instrument.unknown')}</p>}
+      <Ready key={model.slug} model={model} port={port} />
+    </section>
+  )
+}

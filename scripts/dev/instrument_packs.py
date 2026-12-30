@@ -30,7 +30,7 @@ from hyperobjects_sound.performance import check_geometry
 
 ROOT = Path(__file__).resolve().parents[2]
 STUDIO = ROOT / "apps/studio"
-SOUNDS = "a1231129f0fd4460326e57551295d2ba4cad3a0b"
+SOUNDS = "92bd6e3c8fde603daa2d3503355d00079f51c599"
 SPEC = "e13c4e7f87bc246eda9b32d32227d8ffb1f41d58"
 REPOS = "https://github.com/madfam-org/"
 CATALOGUE = "src/hyperobjects_standard_parts/parts/"

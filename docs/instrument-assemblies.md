@@ -39,6 +39,23 @@ string. For example, [25% on the stopped fourth string](https://app.yantra4d.com
 is about 144.78 mm from the second fret. Changing instruments clears the
 playing settings. Unknown, repeated or invalid settings are omitted.
 
+On the 230 tuned bars the line crosses the top face at the requested
+distance from the local −Y end. A drum's circle follows the vibrating
+radius inside its rim. On the tabla, only the off-centre load of the
+bayan gives the model a physical angle. The small ring there sits on the
+modelled membrane plane, including where a patch covers it. A paired stroke
+can have a different radius on each head. On a gong, bell or cymbal the
+distance runs along the approximate mid-surface of the metal from the
+crown or central opening. A bell's grip limits how close the mallet can
+land. When effort is missing and affects the result, Studio reports the
+range of possible distances. No particular angle is assumed for a circle.
+
+A directed stroke shows the order in which a course sounds.
+[Reverse on the stopped mandolin](https://app.yantra4d.com/projects?instrument=mandolin&port=7&stroke=reverse&contact=67)
+crosses `string_02` first and reaches `string_01` about 2.963 ms later.
+Forward follows the graph's source order. Times come from the distances
+between successive playing points at the player's specified 1 m/s.
+
 **Every design is unmeasured.** Dimensions come from the exported model.
 No completed specimen has been tested for dimensional fit, safe string load,
 playability or acoustic agreement. Check the warnings in `PROVENANCE.json`
@@ -79,6 +96,14 @@ The downloadable ZIP is the archive it inspected.
   The linked original sound graphs use MIT. Recording observations have
   separate attribution in the linked study notes. No audio ships in a pack.
 
+Studio's [playing coordinates](../apps/studio/src/components/instruments/playing.json)
+derive from the pinned public `sound-hyperobjects` graphs, © 2026 Innovaciones
+MADFAM S.A.S. de C.V. The file includes their MIT notice. Each model keeps
+the graph digest. The extractor checks the archive and graph digests, port
+order, speaking endpoints and bar axes before recording any coordinates.
+It retains 65 samples per metal profile and interpolates between adjacent
+stations. A revised graph requires a matching catalogue and archive.
+
 ## Reproduce a release
 
 Use a clean, fully fetched `projects` checkout at this release's public
@@ -103,13 +128,15 @@ SciPy 1.17.0 in an isolated environment. From the Yantra4D root run
 ```sh
 export PYTHONPATH="$SPEC/src:$SOUNDS/docs/instruments"
 python scripts/dev/instrument_packs.py --sounds "$SOUNDS" --packs "$TWINS"
-python -m pytest -q scripts/tests/test_instrument_packs.py scripts/tests/test_instrument_geometry.py
+python scripts/dev/instrument_playing.py --sounds "$SOUNDS"
+python -m pytest -q scripts/tests/test_instrument_packs.py scripts/tests/test_instrument_geometry.py scripts/tests/test_instrument_playing.py
 cd apps/studio
 npx --no-install vitest run src/components/instruments
 ```
 
-The first command checks the committed release. Add `--write` only when
-regenerating it. A different CAD kernel can change tessellation, vertex
+The two scripts check the committed release. Add `--write` to each when
+regenerating it. The playing coordinate check also runs independently on
+the committed archives with the Python standard library. A different CAD kernel can change tessellation, vertex
 order and digests. Investigate any mismatch before updating a release.
 
 ## Check the exported geometry against the sound model

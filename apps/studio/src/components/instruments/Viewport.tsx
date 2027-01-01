@@ -81,8 +81,9 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
   const count = view === 'part' ? 1 : view === 'related' ? linked.length : pack.parts.size
   const scope = view === 'whole' ? view : view+':'+(view === 'part' ? selection.part : selection.port)
   const contact = selection.contact
-  const wire = pack.inspection.positions[selection.port].spans.some(span =>
-    view === 'part' ? selection.part === span.id : view === 'related' || linked.includes(selection.part))
+  const visible = (id: string) => view === 'part' ? selection.part === id : view === 'related' || linked.includes(selection.part)
+  const wire = pack.inspection.positions[selection.port].spans.some(span => visible(span.id))
+  const impacts = selection.strikes?.filter(s => visible(s.part)) ?? []
   return (
     <div className="instrument-viewport">
       <div className="instrument-tools">
@@ -126,7 +127,15 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
       </div>
       <p className="instrument-hint" id="instrument-help">
         {t('instrument.help')} {t('instrument.finishes')}
-        {state === 'ready' && contact != null && wire && highlight && <> {t('instrument.drive',{ percent:contact })}</>}
+        {state === 'ready' && contact != null && wire && highlight &&
+          <> {t('instrument.drive',{ percent:contact.toLocaleString(language) })}</>}
+        {state === 'ready' && highlight && impacts.length > 0 && <>
+          {' '}{t('instrument.restMark')}
+          {impacts.some(s => s.kind === 'bar' || (s.kind === 'film' && s.angle === undefined)) &&
+            <> {t('instrument.locus')}</>}
+          {impacts.some(s => s.kind === 'film' && s.angle !== undefined) && <> {t('instrument.bassPoint')}</>}
+          {impacts.some(s => s.kind === 'shell') && <> {t('instrument.shellLine')}</>}
+        </>}
       </p>
     </div>
   )

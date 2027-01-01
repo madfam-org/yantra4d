@@ -10,6 +10,7 @@ import {
 } from './inspection'
 import Viewport from './Viewport'
 import { drive } from './handoff'
+import { crossings, displaySelection, playingCredit } from './playing'
 import './instruments.css'
 
 function retrieve(blob: Blob, name: string) {
@@ -73,6 +74,7 @@ function PartDetails({ part, pack }: { part: Part; pack: Pack }) {
           {t('instrument.assembly')}<ArrowUpRight aria-hidden />
         </a>
         <p>{t('instrument.precision')}</p>
+        <p lang="en">sound-hyperobjects · MIT<br />{playingCredit}</p>
       </details>
     </div>
   )
@@ -86,11 +88,13 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
   const [choice,setChoice] = useState<Selection>(() => target(pack.inspection,port))
   const position = pack.inspection.positions[port]
   const selected = choice.port === port ? choice : target(pack.inspection,port)
-  const contact = settings.get('contact')
-  const display = contact && position.spans.length ? { ...selected, contact: Number(contact) } : selected
+  const display = displaySelection(pack,selected,settings)
+  const order = crossings(position,display.contact,settings.get('stroke'))
+  const impacts = display.strikes ?? []
   const part = pack.parts.get(selected.part)!
   const related = new Set(position.related)
   const relatedParts = position.related.map(id => pack.parts.get(id)!)
+  const names = relatedParts.map(p => text(p.label,language))
   const others = pack.inspection.parts.filter(p => !related.has(p.id))
   const spans = position.spans.filter(s => s.id === selected.part)
   const span = spans[0] ?? (position.spans.length === 1 && related.has(selected.part) ? position.spans[0] : null)
@@ -120,10 +124,11 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
             <ChevronDown className="instrument-arrow" aria-hidden />
           </label>
           <div className="instrument-related" role="group" aria-label={t('instrument.linked')}>
-            {relatedParts.map(p =>
+            {relatedParts.map((p,i) =>
               <button key={p.id} type="button" aria-pressed={p.id === selected.part}
                 onClick={() => choosePart(p.id)}>
-                <span>{text(p.label,language)}</span>
+                <span>{names[i]}{names.indexOf(names[i]) !== names.lastIndexOf(names[i]) &&
+                  <span className="instrument-id">{p.id}</span>}</span>
                 <small>{t(p.id === position.primary ? 'instrument.control'
                   : position.resonators.includes(p.id) ? 'instrument.resonator' : 'instrument.linked')}</small>
               </button>)}
@@ -132,6 +137,14 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
         <div className="instrument-diagram">
           <Viewport pack={pack} selection={display} choosePart={choosePart} changeView={changeView} />
           <div className="instrument-readings" aria-live="polite">
+            {order.length > 0 && <div className="instrument-order">
+              <span id="instrument-order">{t('instrument.crossings')}</span>
+              <ol aria-labelledby="instrument-order">
+                {order.map(step => <li key={step.part}>
+                  <strong>{step.part}</strong> +{size(step.ms)} ms
+                </li>)}
+              </ol>
+            </div>}
             <div><span>{t('instrument.extent')}</span>
               <strong>{model.mm.map(size).join(' × ')} mm</strong>
             </div>
@@ -140,8 +153,17 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
             {span && display.contact !== undefined && <div><span>{t('instrument.distance')}</span>
               <strong>{size(span.mm*display.contact/100)} mm</strong>
             </div>}
+            {impacts.map(s => <div key={s.part}>
+              <span>{t(s.kind === 'bar' ? 'instrument.barDistance'
+                : s.kind === 'film' ? 'instrument.headRadius' : 'instrument.shellDistance')}
+                {impacts.length > 1 && <> · {s.part}</>}
+              </span>
+              <strong>{size(s.mm)}{s.kind === 'range' && '–'+size(s.max)} mm</strong>
+            </div>)}
             <div><span>{t('instrument.triangles')}</span><strong>{model.triangles.toLocaleString(language)}</strong></div>
           </div>
+          {impacts.some(s => s.kind === 'range') && <p className="instrument-hint">{t('instrument.effortRange')}</p>}
+          {impacts.some(s => s.kind === 'shell' && s.limited) && <p className="instrument-hint">{t('instrument.grip')}</p>}
           {pack.warnings.map(message =>
             <p className="instrument-warning" key={message}>
               {message === "neck: constraint 'scale_length <= 420' does not hold" && typeof scale === 'number'

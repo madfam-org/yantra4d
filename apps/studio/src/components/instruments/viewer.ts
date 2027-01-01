@@ -1,16 +1,20 @@
 import {
-  Box3, BufferGeometry, CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Mesh,
+  Box3, BufferGeometry, CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Matrix4, Mesh,
   MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, Raycaster, Scene, SphereGeometry, Vector2, Vector3,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { Line2 } from 'three/examples/jsm/lines/Line2.js'
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 import { ENVIRONMENT_HDRI_PATH, environmentFile } from '@/lib/environmentPresets'
-import { contact, drivePoint } from './contacts'
+import { contact, wirePoint } from './contacts'
 import { pose, windowSize } from './framing'
 import { decode, finishes } from './geometry'
 import type { Pack, Selection, Vector } from './inspection'
-import { createSection, initialCut, type Axis, type Cut } from './section'
+import { mark } from './playing'
+import { createSection, initialCut, radialCut, type Axis, type Cut } from './section'
 
 export type Viewer = Awaited<ReturnType<typeof createViewer>>
 
@@ -75,7 +79,19 @@ export async function createViewer(
   let palette = finishes(host,pack,model)
   const ink = new MeshBasicMaterial({ color: palette.selected, depthWrite: false, depthTest: false, toneMapped: false })
   const paper = new MeshBasicMaterial({ color: palette.ground, depthWrite: false, depthTest: false, toneMapped: false })
-  const slice = createSection(scene,model,[ink,paper],renderer.getContext().getContextAttributes()?.stencil === true)
+  // Reuse the same loop and line materials across radii, components and
+  // sections. Width is in CSS pixels, while the radius stays in local mm.
+  const loop = new LineGeometry()
+  const vertices: number[] = []
+  for (let i=0; i<=192; i++) {
+    const a = 2*Math.PI*i/192
+    vertices.push(Math.cos(a),Math.sin(a),0)
+  }
+  loop.setPositions(vertices)
+  const style = { depthWrite:false, depthTest:false, toneMapped:false }
+  const under = new LineMaterial({ ...style, linewidth:5, color:palette.ground })
+  const trace = new LineMaterial({ ...style, linewidth:2.5, color:palette.selected })
+  const slice = createSection(scene,model,[ink,paper,under,trace],renderer.getContext().getContextAttributes()?.stencil === true)
   const marks = new Group()
   scene.add(marks)
   const dot = new SphereGeometry(1,20,12)
@@ -94,8 +110,22 @@ export async function createViewer(
     add(dot,at,width+2,4)
     add(dot,at,width,5)
   }
+  function playingPoint(at: Vector3) {
+    add(dot,at,9,6)
+    add(dot,at,7,7)
+    add(dot,at,4,8)
+  }
+  function segment(a: Vector3, b: Vector3, width: number) {
+    const mid = a.clone().lerp(b,0.5)
+    const axis = b.clone().sub(a).normalize()
+    for (const layer of [2,3]) {
+      const line = add(rod,mid,width+(layer===2 ? 1.1 : 0),layer,a.distanceTo(b))
+      line.quaternion.setFromUnitVectors(new Vector3(0,1,0),axis)
+    }
+  }
 
   let active: Selection | undefined
+  let circle: { mesh: Mesh; z: number } | undefined
   let pending = 0
   let disposed = false
   const groupBox = new Box3()
@@ -184,26 +214,34 @@ export async function createViewer(
     }
     palette.highlight(marks.visible ? selection.part : null,related)
     markers.length = 0
+    circle = undefined
     marks.clear()
-    const spans = position.spans.filter(s => model.meshes.get(s.id)?.visible)
-    if ((related.has(selection.part) || selection.view === 'related') && spans.length) {
+    if (related.has(selection.part) || selection.view === 'related') {
+      const spans = position.spans.filter(s => model.meshes.get(s.id)?.visible)
       for (const span of spans) {
         const [a,b] = span.ends.map(point)
-        const mid = a.clone().lerp(b,0.5)
-        const axis = b.clone().sub(a).normalize()
-        const width = span.id === selection.part || spans.length === 1 ? 1.85 : 1
-        for (const layer of [2,3]) {
-          const line = add(rod,mid,width+(layer===2 ? 1.1 : 0),layer,a.distanceTo(b))
-          line.quaternion.setFromUnitVectors(new Vector3(0,1,0),axis)
-        }
+        segment(a,b,span.id === selection.part || spans.length === 1 ? 1.85 : 1)
         pin(a,4)
         pin(b,4)
-        if (selection.contact !== undefined) {
-          const at = point(drivePoint(span,selection.contact))
-          // A ring distinguishes the requested drive from a stop or saddle.
-          add(dot,at,9,6)
-          add(dot,at,7,7)
-          add(dot,at,4,8)
+        if (selection.contact !== undefined) playingPoint(point(wirePoint(span,selection.contact/100)))
+      }
+      for (const strike of selection.strikes ?? []) {
+        const mesh = model.meshes.get(strike.part)
+        if (!mesh?.visible || !mesh.geometry.boundingBox) continue
+        const path = mark(strike,mesh.geometry.boundingBox)
+        const local = (v: Vector) => new Vector3(...v).applyMatrix4(mesh.matrixWorld)
+        if (path?.kind === 'line') segment(local(path.from),local(path.to),1.85)
+        if (path?.kind === 'point') playingPoint(local(path.at))
+        if (path?.kind === 'circle') {
+          if (!circle || strike.part === selection.part) circle = { mesh, z:path.z }
+          const transform = new Matrix4().makeTranslation(0,0,path.z).scale(new Vector3(path.radius,path.radius,1))
+          for (const material of [under,trace]) {
+            const ring = new Line2(loop,material)
+            ring.matrixAutoUpdate = false
+            ring.matrix.multiplyMatrices(mesh.matrixWorld,transform)
+            ring.renderOrder = material === under ? 2 : 3
+            marks.add(ring)
+          }
         }
       }
     }
@@ -227,7 +265,9 @@ export async function createViewer(
     draw()
   }
   function initialSection(axis?: Axis) {
-    const cut = initialCut(groupBox,model.root.matrixWorld,camera.position.clone().sub(orbit.target),axis)
+    const eye = camera.position.clone().sub(orbit.target)
+    if (!axis && circle) return radialCut(groupBox,model.root.matrixWorld,eye,circle.mesh.matrix,circle.z)
+    const cut = initialCut(groupBox,model.root.matrixWorld,eye,axis)
     // A flared bell can move the box centre completely outside the main
     // bore. Start the longitudinal cut through the selected head instead.
     if (!axis && active?.view === 'whole' && active.part === 'head' && cut.axis !== 'z' &&
@@ -247,6 +287,8 @@ export async function createViewer(
     slice.refresh(palette.section)
     ink.color.copy(palette.selected)
     paper.color.copy(palette.ground)
+    trace.color.copy(palette.selected)
+    under.color.copy(palette.ground)
     if (active) set(active)
   })
   theme.observe(document.documentElement,{ attributes: true, attributeFilter: ['class','data-theme'] })
@@ -294,7 +336,7 @@ export async function createViewer(
     scene.environment?.dispose()
     for (const g of new Set([...model.meshes.values()].map(m => m.geometry))) g.dispose()
     palette.dispose()
-    for (const item of [ink,paper,dot,rod]) item.dispose()
+    for (const item of [ink,paper,dot,rod,loop,trace,under]) item.dispose()
     key.shadow.dispose()
     renderer.dispose()
     renderer.forceContextLoss()

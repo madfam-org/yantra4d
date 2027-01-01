@@ -19,8 +19,13 @@ export function drivePoint(span: Position['spans'][number], contact: number): Ve
   if (!Number.isInteger(contact) || contact < 2 || contact > 98) {
     throw new RangeError('Wire contact must be an integer from 2 to 98 percent')
   }
+  return wirePoint(span,contact/100)
+}
+
+/** A graph's default pluck can sit between whole percent steps. */
+export function wirePoint(span: Position['spans'][number], t: number): Vector {
+  if (!(t >= 0 && t <= 1)) throw new RangeError('Point outside the speaking length')
   const [start, end] = span.ends
-  const t = contact / 100
   return [
     start[0] + (end[0] - start[0]) * t,
     start[1] + (end[1] - start[1]) * t,

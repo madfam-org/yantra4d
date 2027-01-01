@@ -1,15 +1,5 @@
 import type { Inspection } from './inspection'
-
-// The 44 graphs with reference response IDs at the catalogue's sound revision.
-// The sealed geometry archives contain the playing map, not the recordings.
-const calibrated = new Set([
-  'accordion','bagpipe','banjo','bass-guitar','bassoon','bell','cello','clarinet',
-  'classical-guitar','cymbal','didgeridoo','double-bass','drum-kit','electric-guitar',
-  'flute','glockenspiel','gong','harmonica','harp','harpsichord','horn','jaw-harp',
-  'lyre','marimba','oboe','ocarina','piano','pipe-organ','qanun','recorder','saxophone',
-  'sitar','tabla','tambourine','timpani','trombone','trumpet','tuba','ukulele',
-  'vibraphone','viola','violin','xylophone','zither',
-])
+import { playingMap } from './playing'
 
 /** Rebuild an allowlisted query for this destination position. In particular
  * changing instrument, landing on a fallback or moving to the end of a sweep
@@ -22,7 +12,8 @@ export function drive(data: Inspection, params: URLSearchParams, port: number) {
     const values = params.getAll(name)
     return values.length === 1 ? values[0] : ''
   }
-  if (!position || single('instrument') !== slug) return result
+  const map = playingMap(data)
+  if (!map || !position || single('instrument') !== slug) return result
 
   function integer(key: string, min: number, max: number, step = 1) {
     const value = single(key)
@@ -35,23 +26,30 @@ export function drive(data: Inspection, params: URLSearchParams, port: number) {
   }
 
   add('effort',1,100)
-  if (calibrated.has(slug)) add('fit',0,100)
+  if (map.fit) add('fit',0,100)
   const clean = slug === 'electric-guitar' && single('signal') === 'clean'
+  const technique = clean ? '' : single('technique')
+  const fixed = position.spans.length && map.actuator === 'pluck'
+    ? technique === 'tasto' ? '52' : technique === 'nail' ? '88' : ''
+    : ''
+  const hardness = integer('hardness',0,100)
+  const natural = fixed && technique === 'nail' ? 0.89 : map.hardness
+  if (family !== 'electronic' && hardness && Number(hardness)/100 !== natural) result.set('hardness',hardness)
   if (!position.controls.shake && (position.spans.length || family === 'beam' || family === 'percussion')) {
-    add('contact',2,98)
-    const technique = single('technique')
-    if (!clean && ['tasto','nail','pizzicato','short','mute'].includes(technique)) {
-      result.set('technique',technique)
-    }
+    if (fixed) result.set('contact',fixed)
+    else add('contact',2,98)
+  }
+  if (fixed || (family === 'bowed' && technique === 'pizzicato') ||
+      technique === (map.sustain ? 'short' : 'mute')) {
+    result.set('technique',technique)
   }
   const stroke = single('stroke')
-  if (['mandolin','lute','oud','qanun','baglama','charango'].includes(slug) &&
-      (stroke === 'forward' || stroke === 'reverse')) result.set('stroke',stroke)
+  if (map.course && (stroke === 'forward' || stroke === 'reverse')) result.set('stroke',stroke)
   const shift = single('shift')
   if (/^-?(?:0|[1-9][0-9]{0,3})(?:\.[0-9]{1,6})?$/.test(shift) && Math.abs(Number(shift)) <= 1200) {
     result.set('shift',shift)
   }
-  if (['brass','free-reed','pipe','woodwind'].includes(family)) add('air',10,2000,10)
+  if (['jet','lip','flue','single-reed','double-reed','breath','bellows'].includes(map.actuator)) add('air',10,2000,10)
   if (clean) result.set('signal','clean')
   if (slug === 'reed-organ' && single('register') === 'main') result.set('register','main')
   if (slug === 'synthesizer') add('mix',0,100)

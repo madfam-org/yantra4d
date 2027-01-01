@@ -85,6 +85,7 @@
 }
 .instrument-related button {
   display: flex;
+  min-width: 44px;
   padding: 6px 10px;
   gap: 8px;
   text-align: left;
@@ -101,6 +102,7 @@
   font-weight: 600;
 }
 .instrument-related small { font-size: 12px; color: var(--sub); font-weight: 400; }
+.instrument-related .instrument-id { display: block; font-weight: 400; }
 .instrument-sources { padding-block: 0 14px; }
 .instrument-sources > label { padding-top: 14px; border-top: var(--rule); }
 .instrument-part { margin-top: 12px; }
@@ -267,6 +269,16 @@
 .instrument-readings { border-top: var(--rule); margin-top: 16px; padding-top: 16px; }
 .instrument-readings span { display: block; margin-bottom: 6px; font-size: 12px; color: var(--sub); }
 .instrument-readings strong { font-weight: 550; font-size: 14px; }
+.instrument-order { flex-basis: 100%; margin-bottom: 4px; }
+.instrument-order ol {
+  display: flex;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  list-style: decimal inside;
+  font: 12px/1.5 var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.instrument-order li::marker { color: var(--sub); }
 .instrument-warning { color: hsl(var(--warning-readable)); margin-top: 16px; font-size: 13px; }
 .instrument-handoff { margin-top: 15px; }
 .instrument-handoff > div:last-child { gap: 8px; }

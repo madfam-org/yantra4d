@@ -27,12 +27,12 @@ vi.mock('./viewer', () => ({
 
 const guitar = api.models.find(m => m.slug === 'classical-guitar')!
 
-async function fixture() {
-  const zip = await JSZip.loadAsync(new Uint8Array(readFileSync('public'+api.url(guitar))))
+async function fixture(model = guitar) {
+  const zip = await JSZip.loadAsync(new Uint8Array(readFileSync('public'+api.url(model))))
   const inspection: api.Inspection = JSON.parse(await zip.file('inspection.json')!.async('string'))
   return {
     inspection, playables: [], surfaces: new Map(), model: new ArrayBuffer(0),
-    warnings: ["neck: constraint 'scale_length <= 420' does not hold"],
+    warnings: model === guitar ? ["neck: constraint 'scale_length <= 420' does not hold"] : [],
     parts: new Map(inspection.parts.map(p => [p.id,p])),
     bill: new Blob(['bill']), archive: new Blob(['archive']),
   }
@@ -161,6 +161,32 @@ describe('InstrumentSet', () => {
     expect(href('Play in Nuit One')).toBe(api.nuit(guitar,61)+settings)
     click('Highlights')
     expect(screen.queryByText(/ring marks the playing point/)).toBeNull()
+  })
+
+  it('distinguishes both heads of the tabla and keeps the two distances without WebGL', async () => {
+    const row = api.models.find(m => m.slug === 'tabla')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    visit(api.link(row,4)+'&contact=50')
+    await screen.findByRole('button',{ name:'Highlights' })
+    expect(screen.getByRole('button',{ name:/dayan_skin/ })).toBeTruthy()
+    expect(screen.getByRole('button',{ name:/bayan_skin/ })).toBeTruthy()
+    expect(screen.getByText(/small ring marks the bass strike/)).toBeTruthy()
+    click('Isolate part')
+    expect(screen.queryByText(/small ring marks the bass strike/)).toBeNull()
+    act(() => viewer.lost())
+    expect(screen.getByText('35 mm')).toBeTruthy()
+    expect(screen.getByText('54.75 mm')).toBeTruthy()
+  })
+
+  it('lists the actual string crossings in reverse order at the prescribed speed', async () => {
+    const row = api.models.find(m => m.slug === 'qanun')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    visit(api.link(row,0)+'&stroke=reverse')
+    const order = await screen.findByRole('list',{ name:'String order at 1 m/s' })
+    expect([...order.children].map(el => el.textContent)).toEqual([
+      'string_03 +0 ms','string_02 +3.62 ms','string_01 +7.24 ms',
+    ])
+    expect(await screen.findByText(/ring marks the playing point at 79\.5%/)).toBeTruthy()
   })
 
   it('keeps source, measurements and download available without WebGL', async () => {

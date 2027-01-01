@@ -28,6 +28,20 @@ export function cutPlane(cut: Cut, root: Matrix4) {
   return new Plane(normal,-sign*cut.value).applyMatrix4(root)
 }
 
+/** Cut across the active circle. A camera-facing cut through the assembly
+ * centre can otherwise remove the entire plate of a suspended gong. */
+export function radialCut(bounds: Box3, root: Matrix4, eye: Vector3, local: Matrix4, z: number) {
+  const aim = eye.clone().transformDirection(root.clone().invert())
+  const normal = new Vector3(0,0,1).transformDirection(local)
+  // Keep at least half the diameter projected on the chosen assembly axis.
+  const candidates = axes.filter(k => normal[k]**2 <= 0.75)
+  const axis = candidates.reduce((a,b) => Math.abs(aim[a]) >= Math.abs(aim[b]) ? a : b)
+  const cut = initialCut(bounds,root,eye,axis)
+  const center = new Vector3(0,0,z).applyMatrix4(local)
+  cut.value = Math.max(cut.min,Math.min(cut.max,Math.round(center[axis]*1000)/1000))
+  return cut
+}
+
 function mask(plane: Plane, back: boolean) {
   const op = back ? IncrementWrapStencilOp : DecrementWrapStencilOp
   return new MeshBasicMaterial({

@@ -19,9 +19,12 @@ describe('Playing controls across services', () => {
     expect(guitar('effort=1&fit=0&contact=2&shift=-1200.000000')).toBe('effort=1&fit=0&contact=2&shift=-1200.000000')
     expect(guitar('effort=100&fit=100&contact=98&shift=1200')).toBe('effort=100&fit=100&contact=98&shift=1200')
     expect(guitar('shift=0.000001&tracking=1')).toBe('shift=0.000001')
-    for (const value of ['tasto','nail','pizzicato','short','mute']) {
-      expect(guitar('technique='+value)).toBe('technique='+value)
-    }
+    expect(guitar('technique=tasto&contact=2')).toBe('contact=52&technique=tasto')
+    expect(guitar('technique=nail&hardness=89')).toBe('contact=88&technique=nail')
+    expect(guitar('technique=nail&hardness=0')).toBe('hardness=0&contact=88&technique=nail')
+    expect(guitar('technique=short')).toBe('')
+    expect(guitar('technique=mute')).toBe('technique=mute')
+    expect(guitar('technique=pizzicato')).toBe('')
   })
 
   it('drops repeated, noncanonical, unsupported and out-of-range settings independently', async () => {
@@ -33,6 +36,7 @@ describe('Playing controls across services', () => {
       'effort=3e1&fit=10&fit=10&contact=8&contact=8&shift=%2B2',
       'shift=.5','shift=0.0000001','shift=5.','shift=-2&shift=3','technique=nail&technique=tasto',
       'signal=clean&register=main&to=10&sweep=200&air=40&mix=0&stroke=forward',
+      'hardness=101','hardness=00','hardness=2.5','hardness=-1','hardness=0&hardness=0',
     ]) expect(guitar(bad)).toBe('')
     expect(guitar('fit=0&effort=12&effort=13&contact=90')).toBe('fit=0&contact=90')
     expect(guitar('instrument=classical-guitar&effort=8')).toBe('')
@@ -50,19 +54,30 @@ describe('Playing controls across services', () => {
   it('admits only supported controls on the actual destination', async () => {
     const electric = await listener('electric-guitar')
     expect(electric('signal=clean&contact=25&technique=nail')).toBe('contact=25&signal=clean')
+    expect(electric('signal=clean&contact=25&technique=mute')).toBe('contact=25&signal=clean')
+    expect(electric('contact=25&technique=nail')).toBe('contact=25')
     expect(electric('signal=none&signal=clean')).toBe('')
     const organ = await listener('reed-organ')
     expect(organ('register=main&air=2000&contact=24&technique=nail&fit=0')).toBe('air=2000&register=main')
     expect(organ('register=all&air=10')).toBe('air=10')
     for (const air of [0,9,25,2010]) expect(organ('air='+air)).toBe('')
     const synth = await listener('synthesizer')
-    expect(synth('mix=0&fit=0&contact=22')).toBe('mix=0')
+    expect(synth('mix=0&fit=0&contact=22&hardness=11')).toBe('mix=0')
     expect(synth('mix=100')).toBe('mix=100')
     const frame = await listener('tambourine')
-    expect(frame('contact=32&technique=short',0)).toBe('contact=32&technique=short')
+    expect(frame('contact=32&technique=short',0)).toBe('contact=32')
     expect(frame('contact=32&technique=short',1)).toBe('')
+    expect(frame('contact=32&technique=mute',1)).toBe('technique=mute')
     const beam = await listener('celesta')
     expect(beam('fit=24&contact=35')).toBe('contact=35')
+    const wind = await listener('clarinet')
+    expect(wind('contact=32&technique=short&hardness=100')).toBe('hardness=100&technique=short')
+    expect(wind('technique=mute')).toBe('')
+    const violin = await listener('violin')
+    expect(violin('technique=pizzicato&contact=33')).toBe('contact=33&technique=pizzicato')
+    const bell = await listener('bell')
+    expect(bell('hardness=46&effort=89')).toBe('effort=89')
+    expect(bell('hardness=47&effort=89')).toBe('effort=89&hardness=47')
   })
 
   it('forwards an entire theremin sweep only with a unique start and distinct endpoint', async () => {

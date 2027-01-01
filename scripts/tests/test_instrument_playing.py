@@ -81,6 +81,18 @@ def course():
     return graph, inspection
 
 
+def test_mute_requires_a_named_gesture_independent_of_sustain():
+    graph, inspection = course()
+    graph["nodes"][2]["params"]["actuator"]["sustain"] = True
+    gestures = [{"name": "short"}, {"name": "unmute"}]
+    graph["nodes"].append({"params": {"response": {"gestures": gestures}}})
+    assert "declaresMute" not in playing.extract(graph, inspection)
+    gestures.append({"name": "mute"})
+    row = playing.extract(graph, inspection)
+    assert row["declaresMute"] is True
+    assert row["sustain"] is True
+
+
 def test_course_requires_exact_span_order_and_endpoints():
     graph, inspection = course()
     assert playing.extract(graph, inspection)["course"] == 0.791

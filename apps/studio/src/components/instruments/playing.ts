@@ -10,6 +10,7 @@ type PlayingMap = {
   actuator: string
   hardness: number
   sustain: boolean
+  declaresMute?: boolean
   fit: boolean
   course?: number
   surfaces?: Record<string, Membrane | Shell>

@@ -51,6 +51,17 @@ describe('Playing controls across services', () => {
     expect(play('stroke=down')).toBe('')
   })
 
+  it('preserves a declared mute independently of a sustained short note', async () => {
+    const trumpet = await listener('trumpet')
+    expect(trumpet('technique=mute&air=140&effort=45',6)).toBe('effort=45&technique=mute&air=140')
+    expect(trumpet('technique=short',6)).toBe('technique=short')
+    expect(trumpet('technique=mute&technique=short&air=140',6)).toBe('air=140')
+    expect(trumpet('technique=Mute',6)).toBe('')
+    const lyre = await listener('lyre')
+    expect(lyre('technique=mute')).toBe('technique=mute')
+    expect(lyre('technique=short')).toBe('')
+  })
+
   it('admits only supported controls on the actual destination', async () => {
     const electric = await listener('electric-guitar')
     expect(electric('signal=clean&contact=25&technique=nail')).toBe('contact=25&signal=clean')

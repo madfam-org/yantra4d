@@ -40,7 +40,8 @@ export function drive(data: Inspection, params: URLSearchParams, port: number) {
     else add('contact',2,98)
   }
   if (fixed || (family === 'bowed' && technique === 'pizzicato') ||
-      technique === (map.sustain ? 'short' : 'mute')) {
+      (technique === 'short' && map.sustain) ||
+      (technique === 'mute' && (!map.sustain || map.declaresMute))) {
     result.set('technique',technique)
   }
   const stroke = single('stroke')

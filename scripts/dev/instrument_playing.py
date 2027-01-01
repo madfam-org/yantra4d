@@ -78,6 +78,8 @@ def extract(graph, inspection):
         "sustain": actuator["sustain"],
         "fit": bool(response.get("ids")),
     }
+    if any(g["name"] == "mute" for g in response.get("gestures") or []):
+        row["declaresMute"] = True
     surfaces = {}
     shared_pluck = True
     for port, position in zip(ports, inspection["positions"]):

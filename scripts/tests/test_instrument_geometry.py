@@ -101,6 +101,44 @@ def test_closed_string_cut_planes_and_speaking_pitch_are_independent():
         audit.wire(wire, wire, system, {"ends_mm": list(reversed(binding["ends_mm"]))})
 
 
+@pytest.mark.parametrize("kind", ["mandal", "tangent-key"])
+def test_stop_closes_the_rest_gap_at_full_travel(kind):
+    wire = SimpleNamespace(
+        name="wire",
+        surface=SimpleNamespace(bounds=np.array([[0, -1, -1], [1000, 1, 1]])),
+        local=lambda p: np.asarray(p)[:, [1, 0, 2]],
+    )
+    # A stop face at X = 3 mm approaches a wire of radius 1 mm along -X.
+    stop = SimpleNamespace(
+        name="stop",
+        slug=kind,
+        surface=tetrahedron(),
+        local=lambda p: np.asarray(p) - [3, 499.75, -0.25],
+    )
+    binding = {"ends_mm": [[0, 0, 0], [0, 1000, 0]]}
+    system = {
+        "attributes": {
+            "gauge_mm": 2,
+            "length_mm": 500,
+            "tension_n": 100,
+            "linear_kg_m": 0.01,
+            "bending_nm2": 0,
+        },
+        "motion": {"start_mm": [0, 500, 0]},
+        "hz": 100,
+    }
+    move = {"mode": "travel", "direction": [-1, 0, 0], "depth": 2}
+    audit = geometry.GeometryAudit()
+    audit.wire(wire, stop, system, binding, move)
+    assert audit.counts["moving_stop_contacts"] == 1
+    with pytest.raises(ValueError, match="missing stop travel"):
+        audit.wire(wire, stop, system, binding)
+    with pytest.raises(ValueError, match="stop_clearance_mm"):
+        audit.wire(wire, stop, system, binding, {**move, "depth": 1})
+    with pytest.raises(ValueError, match="stop_contact_mm"):
+        audit.wire(wire, stop, system, binding, {**move, "direction": [1, 0, 0]})
+
+
 def test_folded_valve_adds_path_only_when_its_button_is_pressed():
     audit = geometry.GeometryAudit()
     head = SimpleNamespace(

@@ -156,9 +156,13 @@ triangles, 1,599 control locations and 4,673 systems over 3,575 positions.
   motion axis lengths must be within 0.0002 of one.
 - For 3,566 speaking spans, the builder compares the open wire ends to
   the cut planes and computes the length from the nut or active stop to
-  the saddle. At 1,482 crown contacts the wire centreline should clear
-  the surface by half the wire diameter. It recomputes the fundamental
-  from length, tension, bending stiffness and linear density.
+  the saddle. At 1,482 fixed crown contacts the wire centreline should
+  clear the surface by half the wire diameter. At another 321 contacts,
+  each qanun lever should close the gap to three strings and each
+  hurdy-gurdy key to two. The check compares the gap at rest with the
+  declared stroke and tests the moving surface against each wire at full
+  travel. It recomputes the fundamental from length, tension, bending
+  stiffness and linear density.
 - Other families use their own dimensions and controls. For example,
   a slide extends both legs of the bore, while a valve contributes only
   the length of the selected loop. Electronic keys retain the declared
@@ -167,5 +171,5 @@ triangles, 1,599 control locations and 4,673 systems over 3,575 positions.
 The comparison limits are 0.002 mm for lengths, 0.002 cm³ for the vessel
 volume and 0.001 cents for the wire fundamental. They accommodate rounding
 in the files. They do not describe machining tolerances or measured pitch.
-The checks use the assembly at rest. Check travel against the mating solids
-separately, especially for hinged keys.
+The assembly meshes describe the rest pose. Check travel against the
+mating solids separately, especially for hinged keys.

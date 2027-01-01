@@ -85,7 +85,7 @@ class GeometryAudit:
         ):
             self.limit(part.name, "surface_mm", surface_distance(part.surface, point))
 
-    def wire(self, part, source, system, binding):
+    def wire(self, part, source, system, binding, movement=None):
         self.counts["spans"] += 1
         attr = system["attributes"]
         ends = binding["ends_mm"]
@@ -100,6 +100,20 @@ class GeometryAudit:
             gap = surface_distance(source.surface, source.local(start))
             self.limit(part.name, "crown_mm", gap - attr["gauge_mm"] / 2)
             self.counts["crown_contacts"] += 1
+        elif source.slug in {"mandal", "tangent-key"}:
+            if not movement or movement["mode"] != "travel":
+                raise ValueError(f"{source.name}: missing stop travel")
+            # Translate the wire centre back along the declared stroke to
+            # test the original mesh. Check both endpoints so a reversed
+            # axis or a lever already touching the wire cannot pass.
+            radius = attr["gauge_mm"] / 2
+            depth = movement["depth"]
+            point = np.asarray(start) - np.asarray(movement["direction"]) * depth
+            rest = surface_distance(source.surface, source.local(start))
+            full = surface_distance(source.surface, source.local(point))
+            self.limit(source.name, "stop_clearance_mm", rest - radius - depth)
+            self.limit(source.name, "stop_contact_mm", full - radius)
+            self.counts["moving_stop_contacts"] += 1
         # Fundamental of the tensioned, bending wire over the actual
         # speaking length, before any performance or response adjustment.
         metres = length / 1000
@@ -118,8 +132,11 @@ class GeometryAudit:
         )
         for i, surface in model.meshes.items():
             closed_mesh(surface, f"{model.slug} mesh {i}")
+        travels = {}
         for target in model.targets:
             self.contact(model[target["node"]], target)
+            if target["movement"]["mode"] == "travel":
+                travels[target["node"]] = target["movement"]
         columns = {}
         if net["family"] in {"brass", "woodwind"}:
             from design.duct import read_path
@@ -157,7 +174,7 @@ class GeometryAudit:
                 motion = system.get("motion", {})
                 if motion.get("kind") == "wire":
                     binding = net["structure"]["contacts"][motion["contact"]]
-                    self.wire(part, primary, system, binding)
+                    self.wire(part, primary, system, binding, travels.get(primary.name))
                 else:
                     self.dimensions(model, part, system, port, columns)
 

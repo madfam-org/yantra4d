@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Box, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Focus, Minus, Plus } from 'lucide-react'
+import { Box, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Focus, Highlighter, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/contexts/system/LanguageProvider'
 import { text, type Pack, type Selection, type Visibility } from './inspection'
 import type { Viewer } from './viewer'
+import SectionTool from './SectionTool'
 
 const actions = [
   { key: 'ArrowLeft', label: 'left', Icon: ChevronLeft, run: (viewer: Viewer | null) => viewer?.turn(-1,0) },
@@ -29,6 +30,7 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
   const stage = useRef<Viewer | null>(null)
   const [state,setState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [attempt,retry] = useState(0)
+  const [highlight,setHighlight] = useState(true)
   const current = useRef(selection)
   const pick = useRef(choosePart)
   useEffect(() => {
@@ -61,6 +63,10 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
     }
   },[pack,attempt])
 
+  useEffect(() => {
+    if (state === 'ready') stage.current?.highlight(highlight)
+  },[highlight,state])
+
   function keyboard(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return
     const action = actions.find(a => a.key === (event.key === '=' ? '+' : event.key))
@@ -73,6 +79,10 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
   const linked = pack.inspection.positions[selection.port].related
   const hidden = view === 'related' && !linked.includes(selection.part)
   const count = view === 'part' ? 1 : view === 'related' ? linked.length : pack.parts.size
+  const scope = view === 'whole' ? view : view+':'+(view === 'part' ? selection.part : selection.port)
+  const contact = selection.contact
+  const wire = pack.inspection.positions[selection.port].spans.some(span =>
+    view === 'part' ? selection.part === span.id : view === 'related' || linked.includes(selection.part))
   return (
     <div className="instrument-viewport">
       <div className="instrument-tools">
@@ -99,16 +109,25 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
           <p role="status">{t('instrument.unavailable')}</p>
           <Button variant="outline" onClick={() => { setState('loading'); retry(n => n+1) }}>{t('instrument.retry')}</Button>
         </div>}
-        {state === 'ready' && <div className="instrument-orbit" role="group" aria-label={t('instrument.orbit')}>
-          {actions.map(({ label,Icon,run }) => (
-            <Button key={label} type="button" size="icon" variant="ghost" onClick={() => run(stage.current)}
-              aria-label={t(`instrument.${label}`)} title={t(`instrument.${label}`)}>
-              <Icon aria-hidden />
-            </Button>
-          ))}
+        {state === 'ready' && <div className="instrument-dock">
+          <div className="instrument-orbit" role="group" aria-label={t('instrument.orbit')}>
+            {actions.map(({ label,Icon,run }) => (
+              <Button key={label} type="button" size="icon" variant="ghost" onClick={() => run(stage.current)}
+                aria-label={t(`instrument.${label}`)} title={t(`instrument.${label}`)}>
+                <Icon aria-hidden />
+              </Button>
+            ))}
+          </div>
+          <button type="button" aria-pressed={highlight} onClick={() => setHighlight(show => !show)}>
+            <Highlighter aria-hidden /> {t('instrument.highlights')}
+          </button>
+          <SectionTool stage={stage} key={scope} />
         </div>}
       </div>
-      <p className="instrument-hint" id="instrument-help">{t('instrument.help')}</p>
+      <p className="instrument-hint" id="instrument-help">
+        {t('instrument.help')} {t('instrument.finishes')}
+        {state === 'ready' && contact != null && wire && highlight && <> {t('instrument.drive',{ percent:contact })}</>}
+      </p>
     </div>
   )
 }

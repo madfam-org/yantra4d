@@ -9,6 +9,7 @@ import {
   type Model, type Pack, type Part, type Selection, type Visibility,
 } from './inspection'
 import Viewport from './Viewport'
+import { drive } from './handoff'
 import './instruments.css'
 
 function retrieve(blob: Blob, name: string) {
@@ -33,13 +34,17 @@ function PartDetails({ part, pack }: { part: Part; pack: Pack }) {
   const values = Object.entries(part.parameters)
   return (
     <div className="instrument-part">
-      <h3>{text(part.label,language)}</h3>
+      <h2>{text(part.label,language)}</h2>
       <span className="instrument-id">{part.id}</span>
       <p>{t('instrument.dimensions')}</p>
       <dl className="instrument-dims">
         {part.mm.map((n,i) => <div key={i}>
           <dt>{['X','Y','Z'][i]}</dt><dd>{mm(n)} <span>mm</span></dd>
         </div>)}
+      </dl>
+      <dl className="instrument-measures">
+        <div><dt>{t('instrument.area')}</dt><dd>≈ {mm(part.area_mm2)} mm²</dd></div>
+        <div><dt>{t('instrument.volume')}</dt><dd>≈ {mm(part.volume_mm3)} mm³</dd></div>
       </dl>
       <div className="instrument-source">
         <a href={part.source} target="_blank" rel="noreferrer">
@@ -76,9 +81,13 @@ function PartDetails({ part, pack }: { part: Part; pack: Pack }) {
 function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model }) {
   const { t,language } = useLanguage()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const settings = drive(pack.inspection,params,port)
   const [choice,setChoice] = useState<Selection>(() => target(pack.inspection,port))
   const position = pack.inspection.positions[port]
   const selected = choice.port === port ? choice : target(pack.inspection,port)
+  const contact = settings.get('contact')
+  const display = contact && position.spans.length ? { ...selected, contact: Number(contact) } : selected
   const part = pack.parts.get(selected.part)!
   const related = new Set(position.related)
   const relatedParts = position.related.map(id => pack.parts.get(id)!)
@@ -97,7 +106,7 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
   function changePort(e: ChangeEvent<HTMLSelectElement>) {
     const value = resolve(model,e.target.value)
     setChoice(target(pack.inspection,value))
-    navigate(link(model,value),{ replace:true })
+    navigate(link(model,value,drive(pack.inspection,params,value)),{ replace:true })
   }
   const option = (p: Part) => <option value={p.id} key={p.id}>{text(p.label,language)} · {p.id}</option>
   return (
@@ -121,13 +130,16 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
           </div>
         </div>
         <div className="instrument-diagram">
-          <Viewport pack={pack} selection={selected} choosePart={choosePart} changeView={changeView} />
+          <Viewport pack={pack} selection={display} choosePart={choosePart} changeView={changeView} />
           <div className="instrument-readings" aria-live="polite">
             <div><span>{t('instrument.extent')}</span>
               <strong>{model.mm.map(size).join(' × ')} mm</strong>
             </div>
             {span ? <div><span>{t('instrument.span')}</span><strong>{size(span.mm)} mm</strong></div>
               : <div><span>{t('instrument.components')}</span><strong>{model.components.toLocaleString(language)}</strong></div>}
+            {span && display.contact !== undefined && <div><span>{t('instrument.distance')}</span>
+              <strong>{size(span.mm*display.contact/100)} mm</strong>
+            </div>}
             <div><span>{t('instrument.triangles')}</span><strong>{model.triangles.toLocaleString(language)}</strong></div>
           </div>
           {pack.warnings.map(message =>
@@ -150,8 +162,8 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
       </div>
       <div className="instrument-handoff">
         <div>
-          <a href={vibes(model,port)}><Waves aria-hidden />{t('instrument.lab')}</a>
-          <a href={nuit(model,port)}>{t('instrument.play')}<ArrowUpRight aria-hidden /></a>
+          <a href={vibes(model,port,settings)}><Waves aria-hidden />{t('instrument.lab')}</a>
+          <a href={nuit(model,port,settings)}>{t('instrument.play')}<ArrowUpRight aria-hidden /></a>
           <a href={pack.inspection.graph} target="_blank" rel="noreferrer"><Network aria-hidden />{t('instrument.graph')}</a>
         </div>
         <div>

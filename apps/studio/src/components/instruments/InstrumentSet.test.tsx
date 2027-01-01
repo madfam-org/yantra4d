@@ -10,6 +10,8 @@ import * as api from './inspection'
 
 const viewer = vi.hoisted(() => ({
   set: vi.fn(), zoom: vi.fn(), turn: vi.fn(), fit: vi.fn(), dispose: vi.fn(),
+  highlight: vi.fn(), section: vi.fn(),
+  initialSection: vi.fn((axis = 'z') => ({ axis, min:-95, max:15, value:-40, reverse:false })),
   pick: (id: string): void => { throw new Error('Viewer not ready for '+id) }, lost: () => {}, fail: false,
 }))
 vi.mock('./viewer', () => ({
@@ -29,7 +31,8 @@ async function fixture() {
   const zip = await JSZip.loadAsync(new Uint8Array(readFileSync('public'+api.url(guitar))))
   const inspection: api.Inspection = JSON.parse(await zip.file('inspection.json')!.async('string'))
   return {
-    inspection, model: new ArrayBuffer(0), warnings: ["neck: constraint 'scale_length <= 420' does not hold"],
+    inspection, playables: [], surfaces: new Map(), model: new ArrayBuffer(0),
+    warnings: ["neck: constraint 'scale_length <= 420' does not hold"],
     parts: new Map(inspection.parts.map(p => [p.id,p])),
     bill: new Blob(['bill']), archive: new Blob(['archive']),
   }
@@ -66,6 +69,8 @@ describe('InstrumentSet', () => {
     visit()
     await screen.findByRole('button',{ name: 'Zoom in' },{ timeout: 12000 })
     expect(screen.getByText('579.118 mm')).toBeTruthy()
+    expect(screen.getByText('≈ 481.416 mm²')).toBeTruthy()
+    expect(screen.getByText('≈ 154.839 mm³')).toBeTruthy()
     expect(screen.getByText(/650 mm scale exceeds/)).toBeTruthy()
     expect(href('Standard part source')).toContain('/parts/fret-wire.json')
     click(/String 4/)
@@ -118,6 +123,44 @@ describe('InstrumentSet', () => {
     expect(screen.getByText(/3D viewer is unavailable/)).toBeTruthy()
     tree.unmount()
     expect(viewer.dispose).toHaveBeenCalled()
+  })
+
+  it('sections the current scope, retains the selected component and reveals its underlying finish', async () => {
+    visit()
+    await screen.findByRole('button',{ name:'Highlights' })
+    click('Highlights')
+    expect(viewer.highlight).toHaveBeenLastCalledWith(false)
+    click('Section')
+    expect(viewer.section).toHaveBeenLastCalledWith({ axis:'z', min:-95, max:15, value:-40, reverse:false })
+    select(/Section axis/,'x')
+    const input = screen.getByRole('spinbutton',{ name:/Section position/ })
+    fireEvent.change(input,{ target:{ value:'-16.703' } })
+    click('Flip side')
+    expect(viewer.section).toHaveBeenLastCalledWith(expect.objectContaining({ axis:'x', value:-16.703, reverse:true }))
+    fireEvent.change(input,{ target:{ value:'999' } })
+    fireEvent.blur(input)
+    expect((input as HTMLInputElement).value).toBe('-16.703')
+    fireEvent.change(screen.getByRole('slider'),{ target:{ value:'4.0317' } })
+    expect((input as HTMLInputElement).value).toBe('4.032')
+    click('Isolate part')
+    expect(viewer.section).toHaveBeenLastCalledWith(null)
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(screen.getByRole('button',{ name:'Highlights' }).getAttribute('aria-pressed')).toBe('false')
+    expect(viewer.set).toHaveBeenLastCalledWith({ port:62, part:'fret_2', view:'part' })
+  })
+
+  it('passes the verified wire contact to the renderer and forwards only applicable settings', async () => {
+    visit(api.link(guitar,62)+'&effort=89&fit=0&contact=88&technique=nail&shift=-10.125&air=20&other=1')
+    await screen.findByRole('button',{ name:'Highlights' })
+    expect(viewer.set).toHaveBeenLastCalledWith({ port:62, part:'fret_2', view:'whole', contact:88 })
+    expect(screen.getByText(/ring marks the playing point at 88%/)).toBeTruthy()
+    expect(screen.getByText('509.623 mm')).toBeTruthy()
+    select(/^Playing position/,'61')
+    const settings = '&effort=89&fit=0&contact=88&technique=nail&shift=-10.125'
+    expect(href('Inspect in Vibes')).toBe('https://vibes-lab.madfam.io/?port=61'+settings+'#classical-guitar')
+    expect(href('Play in Nuit One')).toBe(api.nuit(guitar,61)+settings)
+    click('Highlights')
+    expect(screen.queryByText(/ring marks the playing point/)).toBeNull()
   })
 
   it('keeps source, measurements and download available without WebGL', async () => {

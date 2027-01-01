@@ -1,0 +1,84 @@
+import type { Assembly } from './geometry'
+import type { Pack, Part, Position, Selection, Vector } from './inspection'
+
+// The contact belongs to the assembled twin. A mated component can declare
+// it on a different mesh (e.g. a vent and its pad). IDs are local to the
+// declaring component, so "key" alone cannot identify one piano key.
+export type Playable = {
+  component: string
+  node: string
+  id: string
+  role: string
+  origin: Vector
+}
+
+/** The player measures excitation from the active nut or stop toward the
+ * saddle, in percent of this wire's speaking length. Keep all three axes
+ * in assembly millimetres so a stopped string follows its deflected line. */
+export function drivePoint(span: Position['spans'][number], contact: number): Vector {
+  if (!Number.isInteger(contact) || contact < 2 || contact > 98) {
+    throw new RangeError('Wire contact must be an integer from 2 to 98 percent')
+  }
+  const [start, end] = span.ends
+  const t = contact / 100
+  return [
+    start[0] + (end[0] - start[0]) * t,
+    start[1] + (end[1] - start[1]) * t,
+    start[2] + (end[2] - start[2]) * t,
+  ]
+}
+
+function triple(value: unknown): value is Vector {
+  return Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
+}
+
+export function readPlayables(raw: unknown, parts: ReadonlyMap<string, Part>): Playable[] {
+  if (!Array.isArray(raw) || !raw.length) throw new Error('Missing assembly contacts')
+  const seen = new Set<string>()
+  return raw.map(entry => {
+    const { component, node, id, role, contact } = entry ?? {}
+    const { origin, normal } = contact ?? {}
+    if (![component, node, id, role].every(key => typeof key === 'string' && key.length) ||
+        !parts.has(node) || !parts.has(component) || !triple(origin) || !triple(normal) ||
+        Math.abs(Math.hypot(...normal) - 1) > 0.0002) {
+      throw new Error('Invalid assembly contact')
+    }
+    const key = JSON.stringify([component, id])
+    if (seen.has(key)) throw new Error('Duplicate assembly contact')
+    seen.add(key)
+    return { component, node, id, role, origin }
+  })
+}
+
+/** Return the selected control's rest datum in Z-up assembly mm. Aperture
+ * centres can be in free space. A control does not specify the trajectory
+ * of a hand, or the point where a moving actuator hits its resonator. */
+export function contact(pack: Pack, selection: Selection, model: Assembly): Vector | null {
+  const { port, part } = selection
+  const position = pack.inspection.positions[port]
+  if (!position?.related.includes(part)) return null
+  const mesh = model.meshes.get(part)
+  const box = mesh?.geometry.boundingBox
+  if (!mesh || !box) return null
+  let candidates = pack.playables.filter(t => t.node === part)
+  const { channel, radius } = position.controls
+  const kind = pack.parts.get(part)?.slug
+  if (kind === 'harmonica-comb') {
+    // Blow and draw on the same chamber share the exact inlet.
+    candidates = candidates.filter(t => t.id === 'hole_' + String(channel).padStart(2, '0'))
+  } else if (kind === 'gong-plate') {
+    // The two gestures in the pinned graph bind to the boss and rim.
+    // An unfamiliar radius must not silently pick either control.
+    const id = radius === 0.017 ? 'centre' : radius === 0.902 ? 'rim' : null
+    candidates = candidates.filter(t => t.id === id)
+  }
+  if (candidates.length !== 1) return null
+  const { role, origin } = candidates[0]
+  // The actual speaking endpoints already show the played stop. A fret
+  // reference at the middle of the board would point to another string.
+  if (role === 'string' || role === 'fret') return null
+  // Test the oriented part bounds, before any display rotation. The twin
+  // rounds assembly coordinates to 0.0001 mm, the GLB stores float32 mm.
+  const local = mesh.position.clone().fromArray(origin).applyMatrix4(mesh.matrix.clone().invert())
+  return box.distanceToPoint(local) <= 0.002 ? origin : null
+}

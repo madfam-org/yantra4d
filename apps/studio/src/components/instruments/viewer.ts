@@ -1,12 +1,16 @@
 import {
-  Box3, BufferGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
-  MeshBasicMaterial, OrthographicCamera, PCFShadowMap, Raycaster, Scene, SphereGeometry, Vector2, Vector3,
+  Box3, BufferGeometry, CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Mesh,
+  MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, Raycaster, Scene, SphereGeometry, Vector2, Vector3,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
+import { ENVIRONMENT_HDRI_PATH, environmentFile } from '@/lib/environmentPresets'
+import { contact, drivePoint } from './contacts'
 import { pose, windowSize } from './framing'
 import { decode, finishes } from './geometry'
 import type { Pack, Selection, Vector } from './inspection'
+import { createSection, initialCut, type Axis, type Cut } from './section'
 
 export type Viewer = Awaited<ReturnType<typeof createViewer>>
 
@@ -21,7 +25,10 @@ export async function createViewer(
   signal.throwIfAborted()
   const scene = new Scene()
   scene.add(model.scene)
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false })
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: false })
+  renderer.localClippingEnabled = true
+  renderer.toneMapping = NeutralToneMapping
+  renderer.toneMappingExposure = 0.9
   const canvas = renderer.domElement
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1))
   host.appendChild(canvas)
@@ -37,11 +44,11 @@ export async function createViewer(
   let orbit = controls()
   // Keep a wide fill for bores and thin plates. The light follows the eye so
   // a view from underneath does not lose all of its visible structure.
-  const key = new DirectionalLight(undefined,2.35)
-  const fill = new DirectionalLight(undefined,0.95)
+  const key = new DirectionalLight(undefined,2.1)
+  const fill = new DirectionalLight(undefined,0.75)
   fill.position.set(0.8,0.35,-0.47)
   camera.add(fill,fill.target)
-  scene.add(camera,key,key.target,new HemisphereLight(undefined,undefined,1.1))
+  scene.add(camera,key,key.target,new HemisphereLight(undefined,undefined,0.8))
   const reach = model.extent.getSize(new Vector3()).length()
   const direction = new Vector3(-0.62,0.85,1).setLength(reach*1.3)
   model.extent.getCenter(key.target.position)
@@ -65,9 +72,10 @@ export async function createViewer(
     for (const mesh of model.meshes.values()) mesh.castShadow = mesh.receiveShadow = true
   }
 
-  let palette = finishes(host)
-  const ink = new MeshBasicMaterial({ color: palette.selected, depthWrite: false, depthTest: false })
-  const paper = new MeshBasicMaterial({ color: palette.ground, depthWrite: false, depthTest: false })
+  let palette = finishes(host,pack,model)
+  const ink = new MeshBasicMaterial({ color: palette.selected, depthWrite: false, depthTest: false, toneMapped: false })
+  const paper = new MeshBasicMaterial({ color: palette.ground, depthWrite: false, depthTest: false, toneMapped: false })
+  const slice = createSection(scene,model,[ink,paper],renderer.getContext().getContextAttributes()?.stencil === true)
   const marks = new Group()
   scene.add(marks)
   const dot = new SphereGeometry(1,20,12)
@@ -110,6 +118,15 @@ export async function createViewer(
     })
   }
   orbit.addEventListener('change',draw)
+  // The same local studio reflections as the project editor. Keep the
+  // direct lights usable while loading and when the HDR is unavailable.
+  void new HDRLoader().loadAsync(ENVIRONMENT_HDRI_PATH+environmentFile('studio')).then(map => {
+    if (disposed) return map.dispose()
+    map.mapping = EquirectangularReflectionMapping
+    scene.environmentIntensity = 0.16
+    scene.environment = map
+    draw()
+  }, () => undefined)
   const frameBox = new Box3()
   function size() {
     const width = host.clientWidth, height = host.clientHeight
@@ -128,7 +145,8 @@ export async function createViewer(
     if (!active || groupBox.isEmpty()) return
     frameBox.copy(groupBox)
     const distance = reach
-    const { eye,up } = pose(frameBox,host.clientWidth < host.clientHeight,oblique)
+    const assembly = active.view === 'whole' ? pack.inspection.instrument : undefined
+    const { eye,up } = pose(frameBox,host.clientWidth < host.clientHeight,oblique,assembly)
     const reorient = !camera.up.equals(up)
     const center = frameBox.getCenter(new Vector3())
     camera.up.copy(up)
@@ -162,9 +180,9 @@ export async function createViewer(
         (selection.view === 'related' ? related.has(id) : selection.part === id)
       if (!mesh.visible) continue
       groupBox.union(model.bounds.get(id)!)
-      mesh.material = palette.material(pack.parts.get(id)!,selection.part,related)
       visible.push(mesh)
     }
+    palette.highlight(marks.visible ? selection.part : null,related)
     markers.length = 0
     marks.clear()
     const spans = position.spans.filter(s => model.meshes.get(s.id)?.visible)
@@ -180,12 +198,44 @@ export async function createViewer(
         }
         pin(a,4)
         pin(b,4)
+        if (selection.contact !== undefined) {
+          const at = point(drivePoint(span,selection.contact))
+          // A ring distinguishes the requested drive from a stop or saddle.
+          add(dot,at,9,6)
+          add(dot,at,7,7)
+          add(dot,at,4,8)
+        }
       }
-    } else if (selection.view !== 'part' && model.meshes.get(selection.part)?.visible) {
-      pin(point(pack.parts.get(selection.part)!.center))
+    }
+    if (model.meshes.get(selection.part)?.visible) {
+      const control = contact(pack,selection,model)
+      if (control) pin(point(control))
     }
     if (reset) fit()
     else draw()
+  }
+
+  function highlight(show: boolean) {
+    marks.visible = show
+    if (active) {
+      palette.highlight(show ? active.part : null,new Set(pack.inspection.positions[active.port].related))
+      draw()
+    }
+  }
+  function section(cut: Cut | null) {
+    slice.set(cut,palette.section)
+    draw()
+  }
+  function initialSection(axis?: Axis) {
+    const cut = initialCut(groupBox,model.root.matrixWorld,camera.position.clone().sub(orbit.target),axis)
+    // A flared bell can move the box centre completely outside the main
+    // bore. Start the longitudinal cut through the selected head instead.
+    if (!axis && active?.view === 'whole' && active.part === 'head' && cut.axis !== 'z' &&
+        ['brass','woodwind'].includes(pack.inspection.instrument.family)) {
+      const center = pack.parts.get(active.part)!.center[cut.axis === 'x' ? 0 : 1]
+      cut.value = Math.round(center*1000)/1000
+    }
+    return cut
   }
 
   const resize = new ResizeObserver(size)
@@ -193,7 +243,8 @@ export async function createViewer(
   const theme = new MutationObserver(() => {
     if (disposed) return
     palette.dispose()
-    palette = finishes(host)
+    palette = finishes(host,pack,model)
+    slice.refresh(palette.section)
     ink.color.copy(palette.selected)
     paper.color.copy(palette.ground)
     if (active) set(active)
@@ -209,7 +260,7 @@ export async function createViewer(
         Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY) > 5) return
     const r = canvas.getBoundingClientRect()
     ray.setFromCamera(new Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera)
-    const hit = ray.intersectObjects(visible,false)[0]
+    const hit = ray.intersectObjects(visible,false).find(result => slice.visible(result.point))
     if (hit) pick(hit.object.name)
   }
   canvas.addEventListener('pointerdown',down)
@@ -239,6 +290,8 @@ export async function createViewer(
     canvas.removeEventListener('pointerdown',down)
     canvas.removeEventListener('webglcontextlost',lost)
     orbit.dispose()
+    slice.dispose()
+    scene.environment?.dispose()
     for (const g of new Set([...model.meshes.values()].map(m => m.geometry))) g.dispose()
     palette.dispose()
     for (const item of [ink,paper,dot,rod]) item.dispose()
@@ -248,5 +301,5 @@ export async function createViewer(
     canvas.remove()
   }
   signal.addEventListener('abort',dispose,{ once: true })
-  return { set, zoom, turn, fit, dispose }
+  return { set, zoom, turn, fit, highlight, section, initialSection, dispose }
 }

@@ -208,8 +208,43 @@
 .instrument-set .instrument-section select { margin: 0; }
 .instrument-section input { height: 44px; accent-color: var(--blue); }
 .instrument-section input[type=range] { min-width: 90px; flex: 1 1 0; cursor: pointer; }
+/* WebKit's native track disappears against the dark workbench. Keep the
+   full touch target, with a token-coloured rail in both themes. */
+@media (forced-colors: none) {
+  .instrument-section input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+  .instrument-section input[type=range]::-webkit-slider-runnable-track {
+    height: 6px;
+    background: hsl(var(--muted-foreground) / .8);
+    border-radius: 3px;
+  }
+  .instrument-section input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+    background: var(--blue);
+    border: 2px solid hsl(var(--background));
+    border-radius: 50%;
+  }
+  .instrument-section input[type=range]::-moz-range-track {
+    height: 6px;
+    background: hsl(var(--muted-foreground) / .8);
+    border-radius: 3px;
+  }
+  .instrument-section input[type=range]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: var(--blue);
+    border: 2px solid hsl(var(--background));
+    border-radius: 50%;
+  }
+}
 .instrument-section input[type=number] {
-  width: 12ch;
+  width: 13ch;
   margin-right: 6px;
   padding: 0 6px;
   border: 1px solid hsl(var(--input));
@@ -262,8 +297,8 @@
   .instrument-tools > span { display: none; }
   .instrument-dock { padding-inline: 0; }
   .instrument-dock > button { margin-inline: 4px; }
-  .instrument-section { gap: 0 6px; padding-inline: 6px; }
-  .instrument-section input[type=number] { font-size: 16px; width: 11ch; }
+  .instrument-section { gap: 4px 6px; padding-inline: 6px; }
+  .instrument-section input[type=number] { font-size: 16px; }
   .instrument-readings { gap: 12px; }
   .instrument-handoff > div { gap: 4px 14px; }
   .instrument-handoff > div:last-child { width: 100%; }

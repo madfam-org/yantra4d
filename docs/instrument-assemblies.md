@@ -12,12 +12,32 @@ the guitar. A link to a different instrument opens that model directly.
 2. Switch between the whole assembly, the related parts and just the selected
    part. Select a part in the view or the parts list. The list also
    works without a 3D context. Use the dimensions and resolved parameters to
-   check the part, then open the source cartridge. Repeated instances have
-   separate IDs and may use different dimensions.
-3. Download the complete geometry pack or the parts list. Follow the graph
+   check the part, then open the source cartridge. Surface area and volume
+   are estimates from the archived mesh in `inspection.json`. They stay
+   the same when you cut the view. Repeated instances have separate IDs
+   and may use different dimensions.
+3. Turn off **Highlights** to examine the finishes. They illustrate the
+   roles and source colours of the parts. They do not certify materials.
+   Turn highlights back on for the selected part, its linked components
+   and playing marks. A dot on a control shows its rest position from the
+   instrument twin. A distributed gesture such as shaking a tambourine
+   has no single contact point.
+4. Enable **Section** to look inside. Choose X, Y or Z, move the slider or
+   enter a position in assembly millimetres. **Flip side** exchanges the
+   retained and removed halves. A device with a stencil buffer colours cut
+   walls while leaving cavities open. Changing the set of visible parts
+   clears the section. The section and lighting affect only the view.
+5. Download the complete geometry pack or the parts list. Follow the graph
    link for the corresponding native sound definition. [Vibes Lab](https://vibes-lab.madfam.io/?port=62#classical-guitar)
    opens the frequency response and [Nuit One](https://nuit.one/practice/synesthesia?instrument=classical-guitar&port=62)
    opens practice at the same zero-based position. Nuit requires sign-in.
+
+Links from the players keep supported settings when you change position
+on the same instrument. On a wire, the ring marks a supplied `contact`
+percentage from the active stop or nut towards the saddle on each sounding
+string. For example, [25% on the stopped fourth string](https://app.yantra4d.com/projects?instrument=classical-guitar&port=62&contact=25)
+is about 144.78 mm from the second fret. Changing instruments clears the
+playing settings. Unknown, repeated or invalid settings are omitted.
 
 **Every design is unmeasured.** Dimensions come from the exported model.
 No completed specimen has been tested for dimensional fit, safe string load,
@@ -35,6 +55,10 @@ The downloadable ZIP is the archive it inspected.
 - The `.glb` model, the instrument twin and `PROVENANCE.json` are the original
   analysis export. The GLB root transforms the Z-up assembly to the Y-up
   viewer. The model uses **millimetres** throughout.
+- The viewer preserves the source positions, indices and component frames.
+  At a shared corner of one mesh it blends the exported normals within
+  Studio's 20° crease angle. Grain and weave use the local part coordinates.
+  The finishes and section plane are absent from the downloadable geometry.
 - `assembly.json` and any preset resolve the components and connections.
   `source/solid-hyperobjects/` includes the assembly, part manifests, editable
   graph definitions and build scripts at the revision in the certificate.
@@ -79,7 +103,7 @@ SciPy 1.17.0 in an isolated environment. From the Yantra4D root run
 ```sh
 export PYTHONPATH="$SPEC/src:$SOUNDS/docs/instruments"
 python scripts/dev/instrument_packs.py --sounds "$SOUNDS" --packs "$TWINS"
-python -m pytest -q scripts/tests/test_instrument_packs.py
+python -m pytest -q scripts/tests/test_instrument_packs.py scripts/tests/test_instrument_geometry.py
 cd apps/studio
 npx --no-install vitest run src/components/instruments
 ```
@@ -87,3 +111,34 @@ npx --no-install vitest run src/components/instruments
 The first command checks the committed release. Add `--write` only when
 regenerating it. A different CAD kernel can change tessellation, vertex
 order and digests. Investigate any mismatch before updating a release.
+
+## Check the exported geometry against the sound model
+
+The builder runs the [geometry checks](../scripts/dev/instrument_geometry.py)
+before accepting an archive. Its final JSON line reports the number of
+elements checked and the largest absolute error in each comparison.
+For the current release the checks cover 4,919 part instances, 9,921,448
+triangles, 1,599 control locations and 4,673 systems over 3,575 positions.
+
+- Identical vertex positions on a mesh are joined for the edge test.
+  Every triangle must have positive area. Every edge must occur twice
+  with opposite directions. This preserves cracks even at hard edges.
+- Controls must lie within the oriented bounds of their parts. Solid
+  contacts must also lie on the surface. Inlet and open hole centres
+  can lie in air. The fret datum lies inside the crown. Normal and
+  motion axis lengths must be within 0.0002 of one.
+- For 3,566 speaking spans, the builder compares the open wire ends to
+  the cut planes and computes the length from the nut or active stop to
+  the saddle. At 1,482 crown contacts the wire centreline should clear
+  the surface by half the wire diameter. It recomputes the fundamental
+  from length, tension, bending stiffness and linear density.
+- Other families use their own dimensions and controls. For example,
+  a slide extends both legs of the bore, while a valve contributes only
+  the length of the selected loop. Electronic keys retain the declared
+  note and dip.
+
+The comparison limits are 0.002 mm for lengths, 0.002 cm³ for the vessel
+volume and 0.001 cents for the wire fundamental. They accommodate rounding
+in the files. They do not describe machining tolerances or measured pitch.
+The checks use the assembly at rest. Check travel against the mating solids
+separately, especially for hinged keys.

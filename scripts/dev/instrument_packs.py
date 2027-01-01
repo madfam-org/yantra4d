@@ -28,6 +28,11 @@ from hyperobjects_sound import read_complex
 from hyperobjects_sound.graph import compile_program
 from hyperobjects_sound.performance import check_geometry
 
+if __package__:
+    from .instrument_geometry import GeometryAudit
+else:
+    from instrument_geometry import GeometryAudit
+
 ROOT = Path(__file__).resolve().parents[2]
 STUDIO = ROOT / "apps/studio"
 SOUNDS = "92bd6e3c8fde603daa2d3503355d00079f51c599"
@@ -202,7 +207,7 @@ def geometry_source(solid, cert):
     return result
 
 
-def archive(slug, args):
+def archive(slug, args, audit):
     folder = args.packs / slug
     model = Instrument(folder, args.solid)
     cert = model.cert
@@ -213,6 +218,7 @@ def archive(slug, args):
     program = compile_program(item["graph"])
     net = program["instrument"]
     check_geometry(program, model.twin, cert)
+    audit.instrument(model, net)
     require(
         model.slug == slug and cert["status"] == "unmeasured" and cert["source"]["clean"]
         and cert["source"]["repository"] == REPOS + "solid-hyperobjects"
@@ -313,6 +319,7 @@ def selected(sounds):
 
 
 def bundle(args):
+    audit = GeometryAudit()
     catalogue = []
     public = args.studio / "public/instruments"
     index = args.studio / "src/components/instruments/catalog.json"
@@ -320,7 +327,7 @@ def bundle(args):
         public.mkdir(parents=True, exist_ok=True)
         index.parent.mkdir(parents=True, exist_ok=True)
     for key in selected(args.sounds):
-        info, files = archive(key, args)
+        info, files = archive(key, args, audit)
         path = public / (key + ".zip")
         if args.write:
             path.write_bytes(zip_bytes(files))
@@ -337,6 +344,7 @@ def bundle(args):
     if args.write:
         index.write_bytes(canonical_json(body) + b"\n")
     require(json.loads(index.read_bytes()) == body, "Refresh catalog.json")
+    print(json.dumps({"verified": audit.counts, "max_error": audit.maximum}, sort_keys=True))
 
 
 def main():

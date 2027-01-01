@@ -32,6 +32,10 @@ the guitar. A link to a different instrument opens that model directly.
    opens the frequency response and [Nuit One](https://nuit.one/practice/synesthesia?instrument=classical-guitar&port=62)
    opens practice at the same zero-based position. Nuit requires sign-in.
 
+The diagram and both player links follow each position as you move.
+After a rapid change, pause briefly before copying the browser address.
+Switching instruments saves the last position for **Back**.
+
 Links from the players keep supported settings when you change position
 on the same instrument. On a wire, the ring marks a supplied `contact`
 percentage from the active stop or nut towards the saddle on each sounding
@@ -55,6 +59,36 @@ A directed stroke shows the order in which a course sounds.
 crosses `string_02` first and reaches `string_01` about 2.963 ms later.
 Forward follows the graph's source order. Times come from the distances
 between successive playing points at the player's specified 1 m/s.
+
+## Inspect a fingering or a distance
+
+**Inspect tone holes** shows a fixed fingering for the current note.
+Select a number to find the corresponding hole or pad. Use the playing
+position selector to change the note. A filled circle means covered,
+an outline means open and a split circle means partly open. The split
+symbol is the same for every partial opening. The percentage gives the
+open area. At [clarinet port 36](https://app.yantra4d.com/projects?instrument=clarinet&port=36),
+only 0.18% of hole 2 is open. This value describes the acoustic model.
+It gives no pad height. Selecting an open hole outside the linked parts
+returns to the whole assembly. The ocarina numbers its eight top holes
+first and its two back holes last.
+
+**Inspect valves** lists the buttons in playing order. For example,
+[trumpet port 4](https://app.yantra4d.com/projects?instrument=trumpet&port=4)
+uses button 1. Select it to compare its 15.4 mm travel with the 179.897 mm
+of extra air path through the loop. On the
+[trombone](https://app.yantra4d.com/projects?instrument=trombone&port=0),
+the added path is twice the slide extension. Lines show the declared
+travel and the mesh stays at rest. These marks say nothing about the
+clearance of hidden linkages or the seal of a moving piston.
+
+For a [theremin sweep](https://app.yantra4d.com/projects?instrument=theremin&port=33&to=45&sweep=1000),
+the pitch antenna gap goes from 137.879 to 70.766 mm over one second.
+Follow the line from the antenna to the starting dot and the final ring.
+The model supplies a distance along the normal of the pitch antenna.
+It does not place the other hand. The assembly dimensions exclude these
+marks. On the jaw harp, the readings give the partial number and the
+model's formant frequency for that playing position.
 
 **Every design is unmeasured.** Dimensions come from the exported model.
 No completed specimen has been tested for dimensional fit, safe string load,

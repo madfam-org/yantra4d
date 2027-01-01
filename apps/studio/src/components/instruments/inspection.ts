@@ -3,6 +3,7 @@ import catalog from './catalog.json'
 import { readPlayables, type Playable } from './contacts'
 import { readSurfaces, type Surface } from './surfaces'
 import type { Strike } from './playing'
+import type { ControlGuide } from './controls'
 
 export type Vector = [number, number, number]
 export const axes = ['x','y','z'] as const
@@ -52,7 +53,15 @@ export type Pack = {
   archive: Blob
 }
 export type Visibility = 'whole' | 'related' | 'part'
-export type Selection = { port: number; part: string; view: Visibility; contact?: number; strikes?: Strike[] }
+export type Selection = {
+  port: number
+  part: string
+  view: Visibility
+  contact?: number
+  strikes?: Strike[]
+  guide?: ControlGuide
+  finger?: number
+}
 
 export const models: Model[] = catalog.items
 export const text = (label: Label, lang: string) => label[lang] || label.en

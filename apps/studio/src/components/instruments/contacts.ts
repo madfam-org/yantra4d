@@ -10,6 +10,8 @@ export type Playable = {
   id: string
   role: string
   origin: Vector
+  normal: Vector
+  travel?: { direction: Vector; depth: number }
 }
 
 /** The player measures excitation from the active nut or stop toward the
@@ -41,7 +43,7 @@ export function readPlayables(raw: unknown, parts: ReadonlyMap<string, Part>): P
   if (!Array.isArray(raw) || !raw.length) throw new Error('Missing assembly contacts')
   const seen = new Set<string>()
   return raw.map(entry => {
-    const { component, node, id, role, contact } = entry ?? {}
+    const { component, node, id, role, contact, movement } = entry ?? {}
     const { origin, normal } = contact ?? {}
     if (![component, node, id, role].every(key => typeof key === 'string' && key.length) ||
         !parts.has(node) || !parts.has(component) || !triple(origin) || !triple(normal) ||
@@ -51,7 +53,14 @@ export function readPlayables(raw: unknown, parts: ReadonlyMap<string, Part>): P
     const key = JSON.stringify([component, id])
     if (seen.has(key)) throw new Error('Duplicate assembly contact')
     seen.add(key)
-    return { component, node, id, role, origin }
+    const result: Playable = { component, node, id, role, origin, normal }
+    if (movement?.mode === 'travel') {
+      const { direction, depth } = movement
+      if (!triple(direction) || Math.abs(Math.hypot(...direction) - 1) > 0.0002 ||
+          !Number.isFinite(depth) || depth <= 0) throw new Error('Invalid control travel')
+      result.travel = { direction, depth }
+    }
+    return result
   })
 }
 

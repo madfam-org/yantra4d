@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, ChevronDown, Download, FileDown, Layers, Network, Waves } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { encodeParams } from '@/hooks/project/useShareableUrl'
@@ -9,6 +9,7 @@ import {
   type Model, type Pack, type Part, type Selection, type Visibility,
 } from './inspection'
 import Viewport from './Viewport'
+import FingeringTool, { ControlReadings } from './FingeringTool'
 import { drive } from './handoff'
 import { crossings, displaySelection, playingCredit } from './playing'
 import './instruments.css'
@@ -80,10 +81,15 @@ function PartDetails({ part, pack }: { part: Part; pack: Pack }) {
   )
 }
 
-function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model }) {
+type PositionProps = {
+  model: Model
+  port: number
+  params: URLSearchParams
+  onPosition: (port: number, settings: URLSearchParams) => void
+}
+
+function Inspector({ pack,port,model,params,onPosition }: PositionProps & { pack: Pack }) {
   const { t,language } = useLanguage()
-  const navigate = useNavigate()
-  const [params] = useSearchParams()
   const settings = drive(pack.inspection,params,port)
   const [choice,setChoice] = useState<Selection>(() => target(pack.inspection,port))
   const position = pack.inspection.positions[port]
@@ -100,9 +106,9 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
   const span = spans[0] ?? (position.spans.length === 1 && related.has(selected.part) ? position.spans[0] : null)
   const scale = pack.parts.get('neck')?.parameters.scale_length
   const size = (x: number) => x.toLocaleString(language,{ maximumFractionDigits: 3 })
-  function choosePart(id: string) {
+  function choosePart(id: string, finger?: number) {
     const view = selected.view === 'related' && !related.has(id) ? 'whole' : selected.view
-    setChoice({ port, part: id, view })
+    setChoice({ port, part: id, view, finger })
   }
   function changeView(view: Visibility) {
     setChoice({ ...selected, view })
@@ -110,7 +116,7 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
   function changePort(e: ChangeEvent<HTMLSelectElement>) {
     const value = resolve(model,e.target.value)
     setChoice(target(pack.inspection,value))
-    navigate(link(model,value,drive(pack.inspection,params,value)),{ replace:true })
+    onPosition(value,drive(pack.inspection,params,value))
   }
   const option = (p: Part) => <option value={p.id} key={p.id}>{text(p.label,language)} · {p.id}</option>
   return (
@@ -136,7 +142,9 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
         </div>
         <div className="instrument-diagram">
           <Viewport pack={pack} selection={display} choosePart={choosePart} changeView={changeView} />
+          <FingeringTool pack={pack} selection={display} inspect={choosePart} />
           <div className="instrument-readings" aria-live="polite">
+            <ControlReadings pack={pack} selection={display} />
             {order.length > 0 && <div className="instrument-order">
               <span id="instrument-order">{t('instrument.crossings')}</span>
               <ol aria-labelledby="instrument-order">
@@ -202,7 +210,8 @@ function Inspector({ pack,port,model }: { pack: Pack; port: number; model: Model
   )
 }
 
-function Ready({ model,port }: { model: Model; port: number }) {
+function Ready(props: PositionProps) {
+  const { model } = props
   const { t } = useLanguage()
   const [pack,setPack] = useState<Pack | null>(null)
   const [error,setError] = useState(false)
@@ -225,16 +234,42 @@ function Ready({ model,port }: { model: Model; port: number }) {
     </div>
   )
   if (!pack) return <div className="instrument-message" role="status">{t('instrument.opening')}</div>
-  return <Inspector pack={pack} port={port} model={model} />
+  return <Inspector pack={pack} {...props} />
 }
 
 export default function InstrumentSet() {
   const { t,language } = useLanguage()
-  const [params] = useSearchParams()
+  const [address] = useSearchParams()
+  const entry = useLocation()
   const navigate = useNavigate()
+  // A held arrow key can exhaust WebKit's history budget. The diagram
+  // and player links track every change, but only a settled position
+  // replaces the address. Back and Forward invalidate any pending edit.
+  const [edit,setEdit] = useState<{ entry: typeof entry; href: string; params: URLSearchParams }>()
+  const pending = edit?.entry === entry ? edit : undefined
+  const params = pending?.params ?? address
+  useEffect(() => {
+    if (!pending) return
+    const from = window.location.href
+    const timer = window.setTimeout(() => {
+      // A slow frame can delay this effect's cleanup until after the browser
+      // has changed routes. Never replace a newer history entry.
+      if (window.location.href === from) navigate(pending.href,{ replace:true })
+    },350)
+    return () => window.clearTimeout(timer)
+  },[pending,navigate])
   const key = params.get('instrument')
   const model = models.find(m => m.slug === key) ?? models[0]
   const port = resolve(model,params.get('port'))
+  function onPosition(next: number, settings: URLSearchParams) {
+    const href = link(model,next,settings)
+    setEdit({ entry, href, params:new URLSearchParams(href.split('?')[1]) })
+  }
+  function savePosition() {
+    // Leaving during a rapid change should restore the last played note
+    // when returning to this instrument.
+    if (pending) navigate(pending.href,{ replace:true })
+  }
   function name(item: Model) {
     const id = 'instrument.name.' + item.slug
     const label = t(id)
@@ -242,10 +277,15 @@ export default function InstrumentSet() {
   }
   function change(e: ChangeEvent<HTMLSelectElement>) {
     const next = models.find(m => m.slug === e.target.value)
-    if (next) navigate(link(next,next.start))
+    if (next) {
+      savePosition()
+      navigate(link(next,next.start))
+    }
   }
   return (
-    <section className="instrument-set" aria-labelledby="instrument-title">
+    <section className="instrument-set" aria-labelledby="instrument-title" onClickCapture={e => {
+      if (e.target instanceof Element && e.target.closest('a')) savePosition()
+    }}>
       <Link to="/projects" className="instrument-back"><ArrowLeft aria-hidden />{t('instrument.back')}</Link>
       <header>
         <div>
@@ -261,7 +301,7 @@ export default function InstrumentSet() {
         </label>
       </header>
       {key && key !== model.slug && <p role="status">{t('instrument.unknown')}</p>}
-      <Ready key={model.slug} model={model} port={port} />
+      <Ready key={model.slug} model={model} port={port} params={params} onPosition={onPosition} />
     </section>
   )
 }

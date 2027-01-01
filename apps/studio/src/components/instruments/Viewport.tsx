@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/contexts/system/LanguageProvider'
 import { text, type Pack, type Selection, type Visibility } from './inspection'
 import type { Viewer } from './viewer'
+import { selectedStop } from './controls'
 import SectionTool from './SectionTool'
 
 const actions = [
@@ -81,6 +82,9 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
   const count = view === 'part' ? 1 : view === 'related' ? linked.length : pack.parts.size
   const scope = view === 'whole' ? view : view+':'+(view === 'part' ? selection.part : selection.port)
   const contact = selection.contact
+  const guide = selection.guide
+  const stop = selectedStop(selection)
+  const partVisible = (id: string) => view === 'part' ? selection.part === id : view === 'whole' || linked.includes(id)
   const visible = (id: string) => view === 'part' ? selection.part === id : view === 'related' || linked.includes(selection.part)
   const wire = pack.inspection.positions[selection.port].spans.some(span => visible(span.id))
   const impacts = selection.strikes?.filter(s => visible(s.part)) ?? []
@@ -127,6 +131,12 @@ export default function Viewport({ pack, selection, choosePart, changeView }: Pr
       </div>
       <p className="instrument-hint" id="instrument-help">
         {t('instrument.help')} {t('instrument.finishes')}
+        {state === 'ready' && highlight && guide?.kind === 'field' && partVisible(guide.part) &&
+          <> {t(guide.sweep ? 'instrument.sweepGuide' : 'instrument.fieldGuide')}</>}
+        {state === 'ready' && highlight && (
+          (guide?.kind === 'slide' && partVisible(guide.part) && guide.mm > 0) ||
+          (stop?.state === 'pressed' && partVisible(selection.part))
+        ) && <> {t('instrument.travelGuide')}</>}
         {state === 'ready' && contact != null && wire && highlight &&
           <> {t('instrument.drive',{ percent:contact.toLocaleString(language) })}</>}
         {state === 'ready' && highlight && impacts.length > 0 && <>

@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs'
 import JSZip from 'jszip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { LanguageProvider } from '@/contexts/system/LanguageProvider'
 import { getSharedParams } from '@/hooks/project/useShareableUrl'
 import InstrumentSet from './InstrumentSet'
+import { readPlayables } from './contacts'
 import * as api from './inspection'
 
 const viewer = vi.hoisted(() => ({
@@ -30,16 +31,24 @@ const guitar = api.models.find(m => m.slug === 'classical-guitar')!
 async function fixture(model = guitar) {
   const zip = await JSZip.loadAsync(new Uint8Array(readFileSync('public'+api.url(model))))
   const inspection: api.Inspection = JSON.parse(await zip.file('inspection.json')!.async('string'))
+  const twin = JSON.parse(await zip.file(/\.twin\.json$/)[0].async('string'))
+  const parts = new Map(inspection.parts.map(p => [p.id,p]))
   return {
-    inspection, playables: [], surfaces: new Map(), model: new ArrayBuffer(0),
+    inspection, playables:readPlayables(twin.playables,parts), surfaces: new Map(), model: new ArrayBuffer(0),
     warnings: model === guitar ? ["neck: constraint 'scale_length <= 420' does not hold"] : [],
-    parts: new Map(inspection.parts.map(p => [p.id,p])),
+    parts,
     bill: new Blob(['bill']), archive: new Blob(['archive']),
   }
 }
 
+function Address() {
+  const location = useLocation()
+  return <span hidden data-testid="instrument-address">{location.search}</span>
+}
+
 function visit(path = api.link(guitar,62), language = 'en') {
   return render(<MemoryRouter initialEntries={[path]}>
+    <Address />
     <LanguageProvider defaultLanguage={language} storageKey="instrument-test-language">
       <InstrumentSet />
     </LanguageProvider>
@@ -60,6 +69,7 @@ describe('InstrumentSet', () => {
   })
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     window.history.replaceState(null,'','/')
@@ -176,6 +186,101 @@ describe('InstrumentSet', () => {
     act(() => viewer.lost())
     expect(screen.getByText('35 mm')).toBeTruthy()
     expect(screen.getByText('54.75 mm')).toBeTruthy()
+  })
+
+  it('identifies a small opening and inspects an unlinked open pad without changing pitch', async () => {
+    const row = api.models.find(m => m.slug === 'clarinet')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    visit(api.link(row,36))
+    await screen.findByRole('button',{ name:'Highlights' })
+    expect(screen.getByText('2 · 0.18% open area')).toBeTruthy()
+    click('Linked parts')
+    click(/^2 · .*0\.18% open area/)
+    expect(viewer.set).toHaveBeenLastCalledWith(expect.objectContaining({ port:36, part:'pad_02', finger:2, view:'related' }))
+    click(/^1 · .*Open$/)
+    expect(viewer.set).toHaveBeenLastCalledWith(expect.objectContaining({ port:36, part:'pad_01', finger:1, view:'whole' }))
+    expect(screen.getByRole('button',{ name:/^1 · .*Open$/ })).toHaveAttribute('aria-current','true')
+    select(/Playing position/,'0')
+    expect(screen.queryByText(/open area/)).toBeNull()
+    expect(screen.getByRole('button',{ name:/^1 · .*Covered$/ })).not.toHaveAttribute('aria-current')
+  })
+
+  it('uses separate addresses for holes in the same ocarina face', async () => {
+    const row = api.models.find(m => m.slug === 'ocarina')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    visit(api.link(row,0))
+    await screen.findByRole('button',{ name:'Highlights' })
+    click(/^8 · .*Covered$/)
+    expect(viewer.set).toHaveBeenLastCalledWith(expect.objectContaining({ part:'top', finger:8 }))
+    click(/^9 · .*Covered$/)
+    expect(viewer.set).toHaveBeenLastCalledWith(expect.objectContaining({ part:'back', finger:9 }))
+    expect(screen.getByRole('button',{ name:/^8 · .*Covered$/ })).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps the added path separate from a valve button’s mechanical travel', async () => {
+    const row = api.models.find(m => m.slug === 'trumpet')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    visit(api.link(row,4))
+    await screen.findByRole('button',{ name:'Highlights' })
+    click(/^1 · .*Pressed$/)
+    expect(screen.getByText('15.4 mm')).toBeTruthy()
+    expect(screen.getByText('179.897 mm')).toBeTruthy()
+    expect(screen.getByText(/line marks the declared travel/)).toBeTruthy()
+    click(/^3 · .*Released$/)
+    expect(screen.getByText('0 mm')).toBeTruthy()
+    expect(screen.queryByText(/line marks the declared travel/)).toBeNull()
+  })
+
+  it('updates the links at every step while combining rapid position changes in history', async () => {
+    const row = api.models.find(m => m.slug === 'theremin')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    const original = api.link(row,33)+'&effort=42&to=45&sweep=1000'
+    visit(original)
+    await screen.findByRole('button',{ name:'Highlights' })
+    const address = () => screen.getByTestId('instrument-address').textContent
+    vi.useFakeTimers()
+    for (const i of [43,44,45,46]) {
+      select(/^Playing position/,String(i))
+      expect(href('Inspect in Vibes')).toBe(api.vibes(row,i,
+        new URLSearchParams(i < 45 ? 'effort=42&to=45&sweep=1000' : 'effort=42')))
+      expect(viewer.set).toHaveBeenLastCalledWith(expect.objectContaining({ port:i }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+      expect(address()).toBe(original.slice(original.indexOf('?')))
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(address()).toBe('?instrument=theremin&port=46&effort=42')
+  })
+
+  it('does not overwrite a navigation while the previous instrument is still on screen', async () => {
+    const row = api.models.find(m => m.slug === 'theremin')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    visit(api.link(row,33))
+    await screen.findByRole('button',{ name:'Highlights' })
+    const { href } = window.location
+    const state = window.history.state
+    const address = screen.getByTestId('instrument-address')
+    const before = address.textContent
+    vi.useFakeTimers()
+    try {
+      select(/^Playing position/,'19')
+      // The history API runs synchronously, before the router commits its next view.
+      window.history.replaceState(null,'','/projects?instrument=trumpet&port=13')
+      await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+      expect(address.textContent).toBe(before)
+    } finally {
+      window.history.replaceState(state,'',href)
+    }
+  })
+
+  it('keeps both theremin distances in the readings if the viewer is lost', async () => {
+    const row = api.models.find(m => m.slug === 'theremin')!
+    vi.mocked(api.loadPack).mockResolvedValue(await fixture(row))
+    visit(api.link(row,33)+'&to=45&sweep=1000')
+    await screen.findByRole('button',{ name:'Highlights' })
+    expect(screen.getByText(/ring marks the final gap/)).toBeTruthy()
+    act(() => viewer.lost())
+    expect(screen.queryByText(/ring marks the final gap/)).toBeNull()
+    expect(screen.getByText('137.879 mm → 70.766 mm · 1,000 ms')).toBeTruthy()
   })
 
   it('lists the actual string crossings in reverse order at the prescribed speed', async () => {

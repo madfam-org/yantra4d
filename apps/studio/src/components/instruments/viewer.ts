@@ -10,6 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 import { ENVIRONMENT_HDRI_PATH, environmentFile } from '@/lib/environmentPresets'
 import { contact, wirePoint } from './contacts'
+import { selectedStop } from './controls'
 import { pose, windowSize } from './framing'
 import { decode, finishes } from './geometry'
 import type { Pack, Selection, Vector } from './inspection'
@@ -245,9 +246,38 @@ export async function createViewer(
         }
       }
     }
+    const { guide } = selection
+    if (guide && 'start' in guide && model.meshes.get(guide.part)?.visible) {
+      // The rod gap and slide travel can leave the assembly bounds. Fit
+      // their full range once, so changing notes retains the camera pose.
+      groupBox.expandByPoint(point(guide.limit))
+      const a = point(guide.start)
+      const b = point(guide.end)
+      if (guide.kind === 'slide') pin(a,4)
+      if (guide.mm > 0) segment(a,b,1.85)
+      if (guide.sweep) {
+        const destination = point(guide.sweep.end)
+        if (guide.sweep.mm > guide.mm) segment(b,destination,1.85)
+        pin(b)
+        playingPoint(destination)
+      } else playingPoint(b)
+    }
     if (model.meshes.get(selection.part)?.visible) {
-      const control = contact(pack,selection,model)
-      if (control) pin(point(control))
+      const stop = selectedStop(selection)
+      if (stop) {
+        const a = point(stop.control.origin)
+        if (stop.state === 'pressed') {
+          const b = point(stop.end)
+          groupBox.expandByPoint(b)
+          segment(a,b,1.85)
+          pin(a,4)
+          playingPoint(b)
+        } else if (stop.state === 'open' || stop.state === 'partial') playingPoint(a)
+        else pin(a)
+      } else if (!guide || !('start' in guide) || guide.part !== selection.part) {
+        const control = contact(pack,selection,model)
+        if (control) pin(point(control))
+      }
     }
     if (reset) fit()
     else draw()

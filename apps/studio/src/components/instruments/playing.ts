@@ -1,5 +1,6 @@
 import type { Box3 } from 'three'
 import { wirePoint } from './contacts'
+import { controlGuide } from './controls'
 import type { Inspection, Pack, Position, Selection, Vector } from './inspection'
 import coordinates from './playing.json'
 
@@ -114,6 +115,8 @@ export function displaySelection(pack: Pack, selected: Selection, settings: URLS
     const contact = settings.has('contact') ? Number(settings.get('contact')) : natural && natural*100
     return contact ? { ...selected, contact } : selected
   }
+  const guide = controlGuide(pack,selected.port,settings)
+  if (guide) return { ...selected, guide }
   const impacts = strikes(pack,position,settings)
   return impacts.length ? { ...selected, strikes:impacts } : selected
 }

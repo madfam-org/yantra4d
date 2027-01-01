@@ -118,6 +118,12 @@ def test_folded_valve_adds_path_only_when_its_button_is_pressed():
     }
     port = {"controls": {"valves": 1, "slide_mm": 0}}
     audit.dimensions(None, head, system, port, {"head": bore})
+    port["controls"]["valves"] = 1.0
+    audit.dimensions(None, head, system, port, {"head": bore})
+    for invalid in (-1, 1.5, 2, True, "1", math.inf, math.nan):
+        port["controls"]["valves"] = invalid
+        with pytest.raises(ValueError, match="valve"):
+            audit.dimensions(None, head, system, port, {"head": bore})
     port["controls"]["valves"] = 0
     with pytest.raises(ValueError, match="length_mm"):
         audit.dimensions(None, head, system, port, {"head": bore})

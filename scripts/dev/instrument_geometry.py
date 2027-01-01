@@ -171,13 +171,18 @@ class GeometryAudit:
         if columns:
             column = columns[part.name]
             slide = controls["slide_mm"]
-            if not 0 <= slide <= column.slide or controls["valves"] >= 1 << len(
-                column.valves
+            # The native solver emits numerical controls as floats. Canonical
+            # pack JSON represents whole valve masks as integers.
+            valves = controls["valves"]
+            if (
+                not 0 <= slide <= column.slide
+                or type(valves) not in (int, float)
+                or not 0 <= valves < 1 << len(column.valves)
+                or int(valves) != valves
             ):
                 raise ValueError(f"{part.name}: impossible valve or slide setting")
-            extra = sum(
-                mm for i, mm in column.valves.items() if controls["valves"] & (1 << i)
-            )
+            mask = int(valves)
+            extra = sum(mm for i, mm in column.valves.items() if mask & (1 << i))
             expected = {
                 "length_mm": column.mm + extra + 2 * slide,
                 "inlet_mm": 2000 * column.sections[0].inlet,

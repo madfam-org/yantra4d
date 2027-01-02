@@ -40,6 +40,14 @@ export const PKCE_STORAGE_KEYS = {
   state: 'janua_pkce_state',
 } as const
 
+// An explicit root launch must not overwrite a pending manual sign-in (which
+// may finish in another tab via an emailed link) or its project return path.
+const LAUNCH_KEYS = {
+  codeVerifier: 'yantra4d_launch_verifier',
+  state: 'yantra4d_launch_state',
+} as const
+type PkceKeys = typeof PKCE_STORAGE_KEYS | typeof LAUNCH_KEYS
+
 /** localStorage keys the SDK's `JanuaProvider` hydrates its session from. */
 export const TOKEN_STORAGE_KEYS = {
   accessToken: 'janua_access_token',
@@ -277,9 +285,9 @@ function currentPath(): string {
   return `${pathname}${search}${hash}`
 }
 
-function clearPkce(): void {
-  localStorage.removeItem(PKCE_STORAGE_KEYS.codeVerifier)
-  localStorage.removeItem(PKCE_STORAGE_KEYS.state)
+function clearPkce(keys: PkceKeys): void {
+  localStorage.removeItem(keys.codeVerifier)
+  localStorage.removeItem(keys.state)
 }
 
 export interface BeginSignInOptions {
@@ -298,17 +306,20 @@ export interface BeginSignInOptions {
 export async function beginJanuaSignIn(
   config: JanuaSsoConfig,
   options: BeginSignInOptions = {},
+  keys: PkceKeys = PKCE_STORAGE_KEYS,
 ): Promise<string> {
   const verifier = generateCodeVerifier()
   const challenge = await generateCodeChallenge(verifier)
   const state = generateState()
 
-  localStorage.setItem(PKCE_STORAGE_KEYS.codeVerifier, verifier)
-  localStorage.setItem(PKCE_STORAGE_KEYS.state, state)
+  localStorage.setItem(keys.codeVerifier, verifier)
+  localStorage.setItem(keys.state, state)
 
-  const returnTo = sanitizeReturnPath(options.returnTo ?? currentPath())
-  if (returnTo) localStorage.setItem(RETURN_PATH_KEY, returnTo)
-  else localStorage.removeItem(RETURN_PATH_KEY)
+  if (keys === PKCE_STORAGE_KEYS) {
+    const returnTo = sanitizeReturnPath(options.returnTo ?? currentPath())
+    if (returnTo) localStorage.setItem(RETURN_PATH_KEY, returnTo)
+    else localStorage.removeItem(RETURN_PATH_KEY)
+  }
 
   const url = buildJanuaAuthorizeUrl({
     baseURL: config.baseURL,
@@ -349,20 +360,21 @@ export async function completeJanuaSignIn(
   code: string,
   state: string,
   fetchImpl: typeof fetch = fetch,
+  keys: PkceKeys = PKCE_STORAGE_KEYS,
 ): Promise<JanuaTokens> {
-  const storedState = localStorage.getItem(PKCE_STORAGE_KEYS.state)
-  const verifier = localStorage.getItem(PKCE_STORAGE_KEYS.codeVerifier)
+  const storedState = localStorage.getItem(keys.state)
+  const verifier = localStorage.getItem(keys.codeVerifier)
 
   if (!code) {
-    clearPkce()
+    clearPkce(keys)
     throw new JanuaSignInError('Authorization code is missing from the callback')
   }
   if (!storedState || storedState !== state) {
-    clearPkce()
+    clearPkce(keys)
     throw new JanuaSignInError('Sign-in state did not match — the flow was not started from this browser')
   }
   if (!verifier) {
-    clearPkce()
+    clearPkce(keys)
     throw new JanuaSignInError('PKCE verifier is missing — start the sign-in again')
   }
 
@@ -380,9 +392,11 @@ export async function completeJanuaSignIn(
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
+      // A stalled exchange must eventually release the catalog at startup.
+      signal: AbortSignal.timeout?.(15_000),
     })
   } finally {
-    clearPkce()
+    if (localStorage.getItem(keys.state) === state) clearPkce(keys)
   }
 
   if (!response.ok) {
@@ -409,4 +423,82 @@ export function consumeReturnPath(): string | null {
   const stored = localStorage.getItem(RETURN_PATH_KEY)
   localStorage.removeItem(RETURN_PATH_KEY)
   return sanitizeReturnPath(stored)
+}
+
+function supportsStudioIssuer(baseURL: string, origin: string): boolean {
+  try {
+    const issuer = new URL(baseURL)
+    return !issuer.username && !issuer.password && !issuer.search && !issuer.hash &&
+      (issuer.protocol === 'https:' || issuer.origin === origin)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Run once before mounting the router, SDK or analytics. Only an explicit,
+ * top-level root launch opts in. The registered root also receives callbacks
+ * for manual sign-in, including links opened in a new tab.
+ */
+export async function prepareStudioEntry(
+  config: JanuaSsoConfig | undefined,
+  navigate = (target: string) => window.location.replace(target),
+): Promise<'ready' | 'leaving' | 'failed'> {
+  const { pathname, search, hash, origin } = window.location
+  if (pathname !== '/') return 'ready'
+  const params = new URLSearchParams(search)
+  const callback = params.has('code') || params.has('error')
+  const embedded = window.top !== window || params.get('embed') === 'true'
+  const launch = !embedded && search === '?sso=1' && !hash
+  const state = params.get('state')
+  if (!launch && !callback && (!state || embedded)) return 'ready'
+
+  // Strip a response even on an unconfigured deployment. Never let the SDK
+  // or analytics see it, and never turn an embedded view into a sign-in.
+  if (launch || callback) {
+    const retained = new URLSearchParams(search)
+    for (const key of ['sso', 'code', 'state', 'error', 'error_description', 'error_uri', 'iss', 'session_state', 'scope']) {
+      retained.delete(key)
+    }
+    const cleanPath = '/' + (retained.size ? '?' + retained.toString() : '') + hash
+    try {
+      window.history.replaceState(null, '', cleanPath)
+    } catch {
+      // A locked history still needs a clean page before SDK initialization.
+      navigate(cleanPath)
+      return 'leaving'
+    }
+  }
+  if (embedded) return 'ready'
+
+  try {
+    const configured = !!config?.baseURL && !!config.clientId?.trim() && config.redirectUri === origin
+    if (launch) {
+      if (!configured || hasStoredJanuaSession()) return 'ready'
+      if (!supportsStudioIssuer(config.baseURL, origin)) return 'failed'
+      await beginJanuaSignIn(config, { navigate }, LAUNCH_KEYS)
+      return 'leaving'
+    }
+
+    if (!state || params.getAll('state').length !== 1) return 'failed'
+    const keys = localStorage.getItem(LAUNCH_KEYS.state) === state ? LAUNCH_KEYS : PKCE_STORAGE_KEYS
+    if (localStorage.getItem(keys.state) !== state) return callback ? 'failed' : 'ready'
+    // A lone state is only an incomplete callback when this browser owns it.
+    if (!callback) window.history.replaceState(null, '', '/')
+    const code = params.get('code')
+    if (!configured || !supportsStudioIssuer(config.baseURL, origin) ||
+        params.has('error') || !code || params.getAll('code').length !== 1) {
+      clearPkce(keys)
+      return 'failed'
+    }
+    await completeJanuaSignIn(config, code, state, fetch, keys)
+    if (keys === PKCE_STORAGE_KEYS) {
+      const path = consumeReturnPath()
+      if (path) window.history.replaceState(null, '', path)
+    }
+    return 'ready'
+  } catch {
+    // The catalog stays available. Never echo provider or browser errors.
+    return 'failed'
+  }
 }

@@ -74,7 +74,7 @@ function AuthBypassProvider({ children }: AuthProviderProps) {
  * Bridge component: always renders inside JanuaProvider,
  * always calls useJanua(), and writes the result to AuthContext.
  */
-const SSO_CONFIG = {
+export const SSO_CONFIG = {
   baseURL: JANUA_BASE_URL ?? '',
   clientId: JANUA_CLIENT_ID,
   redirectUri: JANUA_REDIRECT_URI,

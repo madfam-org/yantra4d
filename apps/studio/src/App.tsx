@@ -37,7 +37,8 @@ const AiChatPanel = lazy(() => import('./components/ai/AiChatPanel'))
 const ForkDialog = lazy(() => import('./components/project/ForkDialog'))
 const StorefrontView = lazy(() => import('./components/storefront/StorefrontView'))
 
-function App() {
+function App({ signInFailed = false }: { signInFailed?: boolean }) {
+  const [showSignInFailure, setShowSignInFailure] = useState(signInFailed)
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
 
@@ -150,6 +151,15 @@ function App() {
     return (
       <div className="flex flex-col h-dvh w-full bg-background text-foreground">
         <SiteHeader catalog={!nestingSet && !instrumentSet} theme={theme} cycleTheme={cycleTheme} t={t} />
+        {showSignInFailure && (
+          <div className="flex items-center justify-between gap-2 bg-destructive/10 pl-4 pr-2 text-sm text-destructive-readable">
+            <p role="alert">{t('auth.sign_in_failed')}</p>
+            <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]"
+              aria-label={t('a11y.dismiss_banner')} onClick={() => setShowSignInFailure(false)}>
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+        )}
         {isDemo && <DemoBanner />}
         <RateLimitBanner />
         <main data-scroll-root className="flex-1 overflow-y-auto">

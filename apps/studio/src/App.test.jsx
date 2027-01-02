@@ -323,6 +323,14 @@ describe('App', { timeout: 30000 }, () => {
     })
   })
 
+  it('keeps the public catalog usable and lets a visitor dismiss a failed sign-in', async () => {
+    await act(async () => { renderWithProviders(<App signInFailed />) })
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign-in failed')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss banner' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('main')).toBeVisible()
+  })
+
   it('storefront mode renders StorefrontView', async () => {
     await renderApp(['/project/gridfinity?mode=storefront'])
     await waitFor(() => {

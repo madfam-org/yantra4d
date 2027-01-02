@@ -2,9 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { initPostHog } from "./lib/analytics";
-initPostHog();
 import { ThemeProvider } from "./contexts/system/ThemeProvider"
-import { AuthProvider } from "./contexts/auth/AuthProvider"
+import { AuthProvider, SSO_CONFIG } from "./contexts/auth/AuthProvider"
 import { ManifestProvider } from "./contexts/project/ManifestProvider"
 import { SampleBoundary } from "./components/studio/SampleBoundary"
 import { ProjectProvider } from "./contexts/project/ProjectProvider"
@@ -16,11 +15,11 @@ import { PlatformProvider } from "./contexts/system/PlatformProvider"
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { setTokenGetter } from './services/core/apiClient'
-import { getStoredAccessToken } from './lib/januaSso'
+import { getStoredAccessToken, prepareStudioEntry } from './lib/januaSso'
 
 // Pre-mount hash-to-path redirect: convert legacy hash URLs (e.g. /#/slug/preset/mode)
 // to BrowserRouter-compatible paths before React mounts (no flash).
-;(function redirectHashToPath() {
+function redirectHashToPath() {
   const { hash, search } = window.location
   if (!hash || !hash.startsWith('#/')) return
   const segments = hash.slice(2).split('/').filter(Boolean)
@@ -34,7 +33,7 @@ import { getStoredAccessToken } from './lib/januaSso'
     newPath = '/project/' + segments.join('/')
   }
   window.history.replaceState(null, '', newPath + search)
-})()
+}
 
 // Suppress harmless opentype.js font parser warnings from Three.js.
 // These fire for advanced OpenType features (GPOS/GSUB) in system fonts
@@ -58,7 +57,7 @@ console.warn = (...args: unknown[]) => {
 // context mounts; both read the same stored token.
 setTokenGetter(async () => getStoredAccessToken())
 
-createRoot(document.getElementById('root')!).render(
+const studio = (signInFailed: boolean) => (
   <StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
@@ -71,7 +70,7 @@ createRoot(document.getElementById('root')!).render(
                     <UpgradePromptProvider>
                       <SampleBoundary>
                         <ProjectProvider>
-                          <App />
+                          <App signInFailed={signInFailed} />
                         </ProjectProvider>
                       </SampleBoundary>
                     </UpgradePromptProvider>
@@ -83,16 +82,25 @@ createRoot(document.getElementById('root')!).render(
         </ThemeProvider>
       </BrowserRouter>
     </ErrorBoundary>
-  </StrictMode>,
+  </StrictMode>
 )
 
-// Remove Layer 1 HTML splash after React mounts
-requestAnimationFrame(() => {
-  const splash = document.getElementById('yantra4d-splash')
-  if (splash) {
-    splash.classList.add('yantra4d-splash--exiting')
-    const remove = () => { if (splash.parentNode) splash.remove() }
-    splash.addEventListener('animationend', remove, { once: true })
-    setTimeout(remove, 500)
-  }
+// Keep the existing HTML splash until the first usable view. Run outside
+// StrictMode so a double mount cannot start or exchange a second time.
+void prepareStudioEntry(SSO_CONFIG).then(entry => {
+  if (entry === 'leaving') return
+  // Let the root consume a callback before a legacy hash can change its path.
+  redirectHashToPath()
+  initPostHog()
+  createRoot(document.getElementById('root')!).render(studio(entry === 'failed'))
+
+  requestAnimationFrame(() => {
+    const splash = document.getElementById('yantra4d-splash')
+    if (splash) {
+      splash.classList.add('yantra4d-splash--exiting')
+      const remove = () => { if (splash.parentNode) splash.remove() }
+      splash.addEventListener('animationend', remove, { once: true })
+      setTimeout(remove, 500)
+    }
+  })
 })
